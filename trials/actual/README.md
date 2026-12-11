@@ -17,16 +17,16 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
    PORT=3001 REACT_APP_BACKEND_WORKER_HASH=dev node ../../.yarn/releases/yarn-4.19.0.cjs vite --mode=browser --port 3001
    ```
 
-2. 試しを流す。`--driver random` は Jev を呼ばない（道具を確かめるとき）。
+2. 試しを流す（リポジトリの一番上から）。`trial.cjs` は最初の試しで、field_plan の `jev.mjs` を読む。`--driver random` は Jev を呼ばない（道具を確かめるとき）。
 
    ```
-   node trial.cjs --driver random --steps 10
-   TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node trial.cjs --driver jev --steps 15
+   node trials/actual/trial.mjs --driver random --steps 10
+   TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node trials/actual/trial.mjs --driver jev --steps 15
    ```
 
    `runs/` に、手ごとの記録（候補の数、選んだ手、Jev の確率の上位 3 つ）と、終わりの画面の写しを残す。
 
-## 道具の作り
+## 最初の試し（trial.cjs）の作り
 
 - 候補: 読み上げの木の、押せる・入れられる部品（button、link、textbox、checkbox など）すべて。入力欄には、目的に出てくる値を入れる手（Enter を押す・押さない）を足す。名前のない部品は「unnamed button (line n)」と出す。ほかに Escape と Enter。
 - 窓（モーダル）が開いて後ろの画面が inert のときは、いちばん上の窓の中だけを読む。`ariaSnapshot()` は inert の部品も出すので、そのままだと押せない後ろの部品まで候補になった。

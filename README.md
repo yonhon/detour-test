@@ -14,15 +14,19 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 
 - `src/compare-core.mjs`、`src/jev.mjs`: field_plan（`yonhon/field_plan` の c8008b1）の `tests/random/` から写した、動かし手（決まり、Jev、でたらめ）を比べる部品と、Jev の呼び出し。コメントは field_plan の文書を指したまま。
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。
-- `test/compare-core.test.mjs`: 上の部品のテスト（field_plan の `tests/compare-core.test.mjs`）。
-- `trials/actual/`: Actual Budget の作り物の家計簿で、読み上げの木だけから候補を作って Jev に操作させた試し（`third_party/jev-trial` から写した）。
+- `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文（6000 字まで）・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。画面のハッシュ（パスと木）も作る。
+- `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。
+- `test/`: 上の部品のテスト。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
+- `trials/actual/`: Actual Budget の作り物の家計簿での試し。`trial.mjs` が今の作り。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+
+`src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
 ## これからの予定
 
-1. 画面の読み取りを、要素の表・画面の文・通知に分けて全部渡す。
-2. 問いを 2 段（操作の種類、その対象と `none`）にする。
-3. 画面のハッシュで、変化なしと行き詰まりを見る。
-4. Actual の g1〜g5 で、試しと比べる。
+1. ~~画面の読み取りを、要素の表・画面の文・通知に分けて全部渡す。~~（2026-12-12）
+2. ~~問いを 2 段（操作の種類、その対象と `none`）にする。~~（2026-12-12）
+3. ~~画面のハッシュで、変化なしと行き詰まりを見る。~~（2026-12-12）
+4. Actual の g1〜g5 で、最初の試しと比べる。
 
 ## テスト
 
