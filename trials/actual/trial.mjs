@@ -146,8 +146,14 @@ async function solve(browser, goalId, run, jev) {
     if (choice.terminal === "done" || choice.none) {
       // 届いていないのに done、または合う対象がない。画面は変えずに、直前の操作の欄に残して続ける
       const note = choice.none ? "no target fit; nothing done" : "claimed done, but the goal is not reached";
+      // 画面が変わらない手として、行き詰まりにも数える（数えないと、同じ問いを上限までくり返す。2026-12-12 の g4・g5）
       history.push({ action: actionText(choice), result: note });
       steps.push({ ...record, outcome: choice.none ? "none" : "false-done", changed: false });
+      same += 1;
+      if (same >= STUCK) {
+        result = "stuck";
+        break;
+      }
       continue;
     }
     const before = screen.hash;
