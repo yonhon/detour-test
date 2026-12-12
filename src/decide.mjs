@@ -10,7 +10,8 @@ const RECENT = 10;
 const MAX_OPTIONS = 255;
 
 const OPERATIONS = {
-  tap: "Activate a button, link, tab, menu item, option, checkbox, or field.",
+  // 入力欄も tap の対象だが、ここには書かない。e2e が Jev で測ったところ、書くと、文字を入れる欄を押す手が増えた
+  tap: "Activate a button, link, tab, menu item, option, or checkbox.",
   type: "Type a value the goal names into a text field.",
   submit: "Type a value the goal names into a text field, then press Enter.",
   escape: "Press Escape, for example to close a menu or a dialog.",
