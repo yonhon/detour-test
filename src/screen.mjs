@@ -89,7 +89,7 @@ export function parseTree(tree) {
       continue;
     }
     if (live && node.depth <= live.depth) {
-      statuses.push(live.parts.join(" ").trim());
+      pushStatus(statuses, live);
       live = null;
     }
     if (node.prop) {
@@ -135,10 +135,17 @@ export function parseTree(tree) {
     }
   }
   if (live) {
-    statuses.push(live.parts.join(" ").trim());
+    pushStatus(statuses, live);
   }
   const joined = text.join("\n");
   return { elements, pageText: joined.length > TEXT_LIMIT ? `${joined.slice(0, TEXT_LIMIT)}…` : joined, statuses };
+}
+
+// 通知を足す。役割の名前（「status:」）だけで中身のない通知は入れない（Actual は空の status を常に置いている）
+function pushStatus(statuses, live) {
+  if (live.parts.length > 1) {
+    statuses.push(live.parts.join(" ").trim());
+  }
 }
 
 // 画面のハッシュ。パスと木から作る（木には部品の id が出ないので、そのまま使える）

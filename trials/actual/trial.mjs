@@ -157,7 +157,7 @@ async function solve(browser, goalId, run, jev) {
       const picked = flat[Math.floor(random() * flat.length)];
       choice = { op: picked.op, target: picked.target, asked: [] };
     }
-    const record = { step, elements: screen.elements.length, actions: flat.length, modal: screen.modal, chosen: actionText(choice), asked: choice.asked };
+    const record = { step, elements: screen.elements.length, actions: flat.length, modal: screen.modal, chosen: actionText(choice), asked: choice.asked, ...(choice.state ? { state: choice.state } : {}) };
     if (choice.terminal === "blocked" || choice.terminal === "failed") {
       steps.push({ ...record, outcome: choice.terminal });
       result = choice.terminal;

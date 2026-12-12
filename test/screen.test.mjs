@@ -22,6 +22,7 @@ const TREE = [
   '- button "Say \\"hi\\""',
   '- img "Logo"',
   '- status: Saved',
+  "- status",
 ].join("\n");
 
 test("1 行を、役割・名前・属性・文に分ける", () => {
@@ -66,7 +67,7 @@ test("要素の表: 操作できる部品だけ、状態と、役割ごとの順
 test("画面の文と通知: 操作できない文は全部、通知は中の文をつないで", () => {
   const { pageText, statuses } = parseTree(TREE);
   assert.deepEqual(pageText.split("\n"), ["Budget", "Welcome! Take a short tour.", "Food 47.06", "Note: 2 left", "[image] Logo", "Saved"]);
-  assert.deepEqual(statuses, ["alert: Close Welcome! Take a short tour.", "status: Saved"]);
+  assert.deepEqual(statuses, ["alert: Close Welcome! Take a short tour.", "status: Saved"], "中身のない status は入れない");
 });
 
 test("画面の文は 6000 字で切る", () => {

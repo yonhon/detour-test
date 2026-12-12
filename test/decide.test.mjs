@@ -70,6 +70,9 @@ test("Jev の答えを手にする: 操作と対象、none、終わりの答え�
   assert.equal(tap.target.key, "e1");
   assert.equal(actionText(tap), 'tap [e1] button "Add account"');
   assert.deepEqual(tap.asked.map((a) => [a.question, a.choice]), [["operation", "tap"], ["target", "e1"]]);
+  assert.match(tap.asked[0].task, /^Choose the next operation\./, "記録に残すため、問いの文も返す");
+  assert.match(tap.asked[1].task, /Choose its target/);
+  assert.deepEqual(tap.state, decisionState("app", goal, screen, []), "Jev に渡した状態も返す");
 
   const none = await chooseWithJev(fakeJev(["type", NONE]), "app", goal, screen, space, []);
   assert.equal(none.none, true);

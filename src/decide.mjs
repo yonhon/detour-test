@@ -129,25 +129,26 @@ const top = (answer, n = 3) =>
     .slice(0, n)
     .map(([key, p]) => ({ key, p: Number(p.toFixed(2)) }));
 
-// Jev に 2 段で尋ねる。返すのは { op, target?, terminal?, none?, asked: [問いごとの答えの上位] }
+// Jev に 2 段で尋ねる。返すのは { op, target?, terminal?, none?, asked: [問いごとの問いの文と答えの上位], state: Jev に渡した状態 }。
+// asked と state は記録に残す（あとで、Jev に何が見えていたかを確かめるため）
 export async function chooseWithJev(jev, app, goal, screen, space, history) {
   const state = decisionState(app, goal, screen, history);
   const first = operationQuestion(goal, space, history);
   const a1 = await jev.choose(state, first.task, first.options);
-  const asked = [{ question: "operation", choice: a1.choice, top: top(a1) }];
+  const asked = [{ question: "operation", task: first.task, choice: a1.choice, top: top(a1) }];
   if (a1.choice in TERMINALS) {
-    return { terminal: a1.choice, asked };
+    return { terminal: a1.choice, asked, state };
   }
   if (a1.choice === "escape" || a1.choice === "enter") {
-    return { op: a1.choice, asked };
+    return { op: a1.choice, asked, state };
   }
   const second = targetQuestion(goal, space, a1.choice, history);
   const a2 = await jev.choose(state, second.task, second.options);
-  asked.push({ question: "target", choice: a2.choice, top: top(a2), omitted: second.omitted });
+  asked.push({ question: "target", task: second.task, choice: a2.choice, top: top(a2), omitted: second.omitted });
   if (a2.choice === NONE) {
-    return { op: a1.choice, none: true, asked };
+    return { op: a1.choice, none: true, asked, state };
   }
-  return { op: a1.choice, target: space.targets[a1.choice].find((target) => target.key === a2.choice), asked };
+  return { op: a1.choice, target: space.targets[a1.choice].find((target) => target.key === a2.choice), asked, state };
 }
 
 // 手を言葉にする（直前の操作の欄と、記録に使う）

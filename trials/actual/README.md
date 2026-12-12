@@ -101,3 +101,9 @@ e2e は、tap の説明に入力欄を挙げると、文字を入れる欄を押
 `trial.mjs` は、最後に結果を 4 つに分けて数える。届いた、迷い（行き詰まり、上限、blocked）、アプリの失敗の申告（Jev が failed と答えた）、Jev の都合（迷いに数えない）。
 Jev の都合は `src/jev.mjs` の `JevError` の kind で、unreachable（つながらない、429、5xx が送り直しても続いた）、rejected（401 などで断られた）、refused（答えるのを拒んだ）、invalid（答えの形が違う）。rejected のときは、残りの目的を流さずに止める。
 偽のキーで流し、401 が rejected として分かれて止まることを確かめた。本物のキーで g1 を流し、普段の流れが変わらないことも確かめた（$0.0005）。
+
+## 記録の形（2026-12-12）
+
+`runs/` の JSON は、回ごとに `{ goal, run, result, steps }`。手ごとに、要素の表の行数（elements）、選べる手の数（actions）、選んだ手（chosen）、問いごとの問いの文と答えの上位 3 つ（asked）、Jev に渡した状態（state。Jev で流したときだけ）、結果（outcome）、画面が変わったか（changed）、手のあとの通知（statuses）を残す。
+state を残すのは、あとで Jev に何が見えていたかを確かめるため。そのぶん記録は大きくなる（g1 の 1 手で約 7.6 KB）。`runs/` はコミットしない。
+中身のない通知（Actual が常に置いている空の status）は、読み取りで外す。
