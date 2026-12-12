@@ -24,6 +24,12 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
    TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node trials/actual/trial.mjs --driver jev --steps 15
    ```
 
+   Jev を流す前に、目的の判定を確かめる（Jev は呼ばない。README.md の一番上の「目的の判定を確かめる」）。
+
+   ```
+   node trials/actual/check-goals.mjs
+   ```
+
    `runs/` に、手ごとの記録（候補の数、選んだ手、Jev の確率の上位 3 つ）と、終わりの画面の写しを残す。
 
 ## 最初の試し（trial.cjs）の作り
@@ -175,3 +181,17 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 
 - Jev が届いた回は、どれも最短の道で、lostness は 0。Actual のこの 5 つの目的では、lostness は Jev の回を見分けない。寄り道しながら届く回（でたらめが届いた回や、名前の紛らわしい画面）で差が出る物差し。
 - 費用: g2 の直しの確かめ 4 通り $0.020、基準 $0.030、lostness の通し確かめ（g1〜g3、Jev 2 回・でたらめ 3 回）$0.006。
+
+## 2026-12-12 の結果 7（判定を確かめるコマンド）
+
+目的（文、値、判定）を `goals.mjs` に移し、目的ごとに、届く手順 1 つと惜しい手順（g1 は 1、g2 は 4、g3 は 2、g4 は 2、g5 は 4）を足した。`check-goals.mjs` で流す（約 2 分半、Jev なし）。
+
+| 目的 | 見つかったこと | 直し |
+|---|---|---|
+| g1〜g3 | なし | — |
+| g4 | 惜しい手順「別のカテゴリ（Food）を Gifts にする」で届いたと言う。木に Gifts の文字があるかだけを見ていた | 表のカテゴリの名前（`data-testid="category-name"`）に Gifts があり、Gift がないこと |
+| g5 | 惜しい手順「別の口座（Ally Savings）に入れる」で届いたと言う。開いている口座の行だけを見ていた | 開いている口座の名前（`data-testid="account-name"`）が Capital One Checking であることも見る |
+
+- 直したあと、差分（`patches/name-controls.patch`）を当てた Actual でも、当てない Actual でも、g4・g5 の指摘はなくなった。
+- 前の結果で「届いた」とした g4・g5 の回（結果 3、4 の差分あり）は、記録を見ると、どれも Gift の名前を変え、Capital One Checking に入れていた。直した判定でも届いた回で、結果は変わらない。
+- g5 の判定は、開いている口座の画面を見るので、正しく入れたあとに別の画面へ移ると「まだ」に戻る。試しでは 1 手ごとに判定を見るので、入れた手の直後に「届いた」になる。

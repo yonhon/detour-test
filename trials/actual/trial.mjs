@@ -8,7 +8,6 @@
 //   --random-runs は、でたらめの回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
 //   jev を流すときだけ、環境変数 TYPESAFE_API_KEY が要る
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "../../src/args.mjs";
@@ -16,12 +15,9 @@ import { actionText, actionSpace, chooseWithJev, flatActions } from "../../src/d
 import { JevError, jevClient } from "../../src/jev.mjs";
 import { compareTable, summaryLine, tally } from "../../src/report.mjs";
 import { locate, settle } from "../../src/screen.mjs";
+import { fresh, launch } from "./app.mjs";
+import { GOALS } from "./goals.mjs";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require("C:/Users/kyonh/AppData/Roaming/fnm/node-versions/v24.16.0/installation/node_modules/playwright-core");
-
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const APP_URL = "http://localhost:3001";
 const APP = "A personal budgeting app in the browser. You only know what the screen shows.";
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "runs");
 const STUCK = 5;
@@ -39,54 +35,6 @@ const RANDOM_RUNS = Number(args["random-runs"] ?? RUNS);
 const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
 const SEED = Number(args.seed ?? 1);
 
-const bodyTree = (page) => page.locator("body").ariaSnapshot({ timeout: 10000 });
-
-// 目的。text は Jev に渡す文、values は入力欄に入れる候補の値、reached は届いたかの判定
-const GOALS = {
-  g1: {
-    text: "Turn on privacy mode so that amounts are hidden.",
-    values: [],
-    reached: async (page) => (await page.getByRole("button", { name: "Disable privacy mode" }).count()) > 0,
-  },
-  g2: {
-    text: 'Add a new off-budget account named "Trial Wallet" with a starting balance of 50.',
-    values: ["Trial Wallet", "50"],
-    // サイドバーの「Off budget」のリンクより後に、残高 50.00 の口座として出ていれば届いた。2026-12-12 までは口座の名前だけを
-    // 見ていて、予算の外のチェックを付けずに作った口座も「届いた」にしていた（Jev も、でたらめも。trials/actual/README.md の「結果 6」）
-    reached: async (page) => {
-      const lines = (await bodyTree(page)).split("\n");
-      const off = lines.findIndex((line) => /^\s*- link "Off budget\b/.test(line));
-      const mine = lines.findIndex((line) => /^\s*- link "Trial Wallet 50\.00"/.test(line));
-      return off >= 0 && mine > off;
-    },
-  },
-  g3: {
-    text: 'On the budget page, add a new category group named "Farm".',
-    values: ["Farm"],
-    reached: async (page) => /"Open budget menu for Farm group"/.test(await bodyTree(page)),
-  },
-  g4: {
-    text: 'On the budget page, rename the category "Gift" to "Gifts".',
-    values: ["Gifts"],
-    // 名前を入れている途中（入力欄の値）ではなく、表の文字として出ていれば届いた
-    reached: async (page) => /^\s*- text:.*\bGifts\b/m.test(await bodyTree(page)),
-  },
-  g5: {
-    text: 'In the account "Capital One Checking", add a new transaction: payee "Farm stand", payment 12.50.',
-    values: ["Farm stand", "12.50"],
-    // 入力の行（new-transaction）の外に、支払先と金額が合う行があれば届いた。読み上げの木の形は、名前を付ける差分
-    // （patches/name-controls.patch）で変わるので、表の data-testid で見る
-    reached: (page) =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('[data-testid="row"]')].some(
-          (row) =>
-            !row.closest('[data-testid="new-transaction"]') &&
-            row.querySelector('[data-testid="payee"]')?.textContent.includes("Farm stand") &&
-            row.querySelector('[data-testid="debit"]')?.textContent.includes("12.50")
-        )
-      ),
-  },
-};
 const goalIds = (args.goals ?? Object.keys(GOALS).join(",")).split(",");
 
 // 種から決まる乱数（mulberry32）
@@ -127,17 +75,6 @@ async function perform(page, screen, choice) {
     const reason = lines.filter((line) => !/waiting \d+ms|retrying click action|attempting click action|waiting for element to be visible/.test(line)).at(-1) ?? lines.at(-1);
     return `failed: ${error.message.split("\n")[0]}${reason ? ` / ${reason.trim().slice(0, 200)}` : ""}`;
   }
-}
-
-async function fresh(browser) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "en-US", timezoneId: "Asia/Tokyo" });
-  const page = await context.newPage();
-  await page.goto(APP_URL, { waitUntil: "load", timeout: 120000 });
-  await page.getByRole("button", { name: "Try the demo" }).click({ timeout: 60000 });
-  // 予算の表が出そろうまで待つ。サイドバーだけの画面（要素 25 個）が 2 秒近く続くことがあり、決まった秒数の待ちでは
-  // 表の出る前の画面を読む回があった（2026-12-12 の g1 で 25 個）
-  await page.getByRole("button", { name: /^Open budget menu for .+ group$/ }).first().waitFor({ timeout: 60000 });
-  return { context, page };
 }
 
 async function solve(browser, goalId, run, driver, jev) {
@@ -217,7 +154,7 @@ async function solve(browser, goalId, run, driver, jev) {
 
 mkdirSync(OUT, { recursive: true });
 const jev = DRIVERS.includes("jev") ? jevClient() : null;
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const browser = await launch();
 const results = [];
 try {
   for (let run = 1; run <= Math.max(...DRIVERS.map(runsOf)); run += 1) {
