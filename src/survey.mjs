@@ -154,7 +154,7 @@ export function surveyVerdicts(t) {
       ? { ok: true, line: "名前のない部品はなかった" }
       : {
           ok: false,
-          line: `名前のない部品が ${t.unnamed.length} 種類ある（出た部品の ${pct(t.unnamedShare)}）。Jev は名前で選ぶので、目的に要る部品なら、アプリに名前を足すか（aria-label）、迷いの数がその分ゆがむと見て読む`,
+          line: `名前のない部品が ${t.unnamed.length} 種類ある（出た部品の ${pct(t.unnamedShare)}）。Jev は名前で選ぶので、目的に要る部品なら、アプリに名前を足すか（aria-label）、その目的の結果は名前がないせいの迷いを含むものとして読む（ほかの目的と同じ物差しで比べない）`,
         },
     failedRate <= LIMITS.failed
       ? { ok: true, line: `押し損ねは ${t.failed} / ${t.acts} 手（${pct(failedRate)}）で、目安（${pct(LIMITS.failed)}）以内` }
