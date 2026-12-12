@@ -93,3 +93,13 @@ test("直前の操作の文には、押す前の状態を書かない", () => {
   assert.equal(actionText({ op: "tap", target: space.targets.tap[0] }), 'tap [e1] checkbox "Off budget"');
   assert.equal(actionText({ op: "type", target: space.targets.type[0] }), 'type [e2] textbox "Name" <- "New"');
 });
+
+test("decisionState: 覆われた部品があれば、閉じるまで使えないと書く", () => {
+  const { elements } = parseTree('- button "Save"\n- menuitem "Rename"');
+  const goal = { text: "x", values: [] };
+  const plain = decisionState("app", goal, { path: "/", statuses: [], pageText: "", elements }, []);
+  assert.equal(plain.screen.covered, undefined);
+  const covered = decisionState("app", goal, { path: "/", statuses: [], pageText: "", elements: [{ ...elements[0], covered: true, operations: [] }, elements[1]] }, []);
+  assert.match(covered.screen.covered, /covered=true .* cannot be used until it closes/);
+  assert.equal(covered.screen.elements[0].covered, true);
+});

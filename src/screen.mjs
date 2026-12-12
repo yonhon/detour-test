@@ -234,3 +234,125 @@ export async function locate(root, { role, nth, name }) {
   const want = name ? `- ${role} "${name.replace(/"/g, '\\"')}"` : `- ${role}`;
   return own.startsWith(want) ? loc : null;
 }
+
+// 部品が押せるかを、その真ん中の点で調べる。吹き出し（popover）や画面全体の覆いが上に重なった部品と、画面読み上げのための
+// 見えない部品（React Aria の Dismiss ボタン）は、木には出るが押せない。押そうとすると 5 秒待って失敗する
+// （2026-12-12 までの記録で 1461 手のうち 70 手。Dismiss 約 40、覆い約 12、吹き出しやレイアウトの重なり）。
+// はっきりした場合だけ外し、迷う場合は押せるとみる（外しすぎると、Jev から正しい手を隠す。押し損ねは記録に残る）:
+//   invisible: 部品が 1 ピクセル以下（ラベルもない）か、幅か高さが 1 ピクセル以下ではみ出しを隠す祖先の中にある（見えなくする包み。
+//              Actual の Dismiss は、1 ピクセルの包みの中の 16×6 のボタン）
+//   covered:   真ん中の点が画面の中で、はみ出しを切り取るどの祖先の見える範囲の中にもあり、その点の一番上が別の部品
+//   ok:        それ以外。点が祖先の見える範囲の外（入れ物の中でスクロールされている）なら、Playwright が押す前にスクロールする
+//              （2026-12-12、予算の表の金額のボタンがそうだった。ここを外すと、押せる部品を 10 個以上隠した）
+// 返すのは、要素ごとに { hit, x, y }。ページの中で動くので、外の名前を使わない（Playwright は関数の本体だけを送る）
+const hitAll = (els) =>
+  els.map((el) => {
+    let target = el;
+    let r = target.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) {
+      // 見えない入力の上にラベルがある形（チェックボックスなど）は、ラベルで見る
+      const label = el.closest("label") ?? el.labels?.[0];
+      if (!label) return { hit: "invisible" };
+      target = label;
+      r = target.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) return { hit: "invisible" };
+    }
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    let clipper = null;
+    for (let box = target.parentElement; box && box !== document.body; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const b = box.getBoundingClientRect();
+      if (b.width <= 1 || b.height <= 1) return { hit: "invisible" };
+      if (!clipper && (x < b.left || x >= b.right || y < b.top || y >= b.bottom)) clipper = box;
+    }
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return { hit: "ok" };
+    // 入れ物の中でスクロールされて隠れている部品は、押せるとみる。入れ物の見える範囲を覆うもの（案内のツアーの、画面全体の
+    // 覆い）があると押せないが、それを見分けようとすると、表の上に張り付いた見出しの下の押せる部品まで外した（2026-12-12、
+    // 外した部品の半分が押せた）。外しすぎると Jev から正しい手を隠すので、押し損ねのほうを残す（押し損ねは記録に残る）
+    if (clipper) return { hit: "ok" };
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || target === hit || target.contains(hit) || el.contains(hit)) return { hit: "ok" };
+    if (el.labels && [...el.labels].some((label) => label.contains(hit))) return { hit: "ok" };
+    // スクロールできる入れ物の中で、重なるものが入れ物の見える範囲をまるごと覆ってはいない（画面の隅のお知らせ）なら、
+    // Playwright はスクロールの位置を変えて、重なりの外で押す（2026-12-12、「Welcome to Actual!」の下の金額のボタン）。
+    // 画面全体の覆い（案内のツアー）は、どこへスクロールしても押せないので外す
+    for (let box = target.parentElement; box && box !== document.body; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      const scrolls =
+        (/(auto|scroll)/.test(style.overflowY) && box.scrollHeight > box.clientHeight) ||
+        (/(auto|scroll)/.test(style.overflowX) && box.scrollWidth > box.clientWidth);
+      if (!scrolls) continue;
+      const b = box.getBoundingClientRect();
+      for (let over = hit; over && over !== document.body && !over.contains(box); over = over.parentElement) {
+        const o = over.getBoundingClientRect();
+        if (o.left <= b.left && o.top <= b.top && o.right >= b.right && o.bottom >= b.bottom) return { hit: "covered", x, y };
+      }
+      return { hit: "ok" };
+    }
+    return { hit: "covered", x, y };
+  });
+
+// マウスを (x, y) に載せたあとに、その点の一番上が el（かその中、ラベル）か
+const onTop = (el, [x, y]) => {
+  const hit = document.elementFromPoint(x, y);
+  return Boolean(hit && (el === hit || el.contains(hit) || el.closest("label")?.contains(hit) || [...(el.labels ?? [])].some((label) => label.contains(hit))));
+};
+
+// 調べた結果を要素に付け、押せない部品は操作を空にする（要素の表には残す）。hits は役割 → 結果の並び（nth の順）
+export function applyHits(elements, hits) {
+  return elements.map((element) => {
+    const hit = hits[element.role]?.[element.nth];
+    if (!hit || hit === "ok" || element.operations.length === 0) {
+      return element;
+    }
+    return { ...element, [hit]: true, operations: [] };
+  });
+}
+
+// 画面の要素に、押せるかを付ける。手を選ぶ前に 1 度だけ呼ぶ（settle の読み直しごとには呼ばない）。
+// 覆われていると出た部品は、その点にマウスを載せて調べ直す。行にマウスを載せたときだけ前に出るボタン（Actual の予算の表の
+// メニュー）は、載せる前は金額のセルが上にあるが、Playwright は押す前にマウスを載せるので押せる（2026-12-12、載せずに
+// 調べると、最初の画面で 22 個を外し、うち 16 個はこの形だった）。終わったら、マウスを画面の右上の隅へよける
+export async function hitTest(screen) {
+  const page = screen.root.page();
+  const hits = {};
+  let moved = false;
+  for (const role of [...new Set(screen.elements.map((element) => element.role))]) {
+    const found = await screen.root
+      .getByRole(role)
+      .evaluateAll(hitAll)
+      .catch(() => []);
+    for (const [nth, h] of found.entries()) {
+      if (h.hit !== "covered") continue;
+      await page.mouse.move(h.x, h.y);
+      moved = true;
+      const top = await screen.root
+        .getByRole(role)
+        .nth(nth)
+        .evaluate(onTop, [h.x, h.y], { timeout: 1000 })
+        .catch(() => false);
+      if (top) h.hit = "ok";
+    }
+    hits[role] = found.map((h) => h.hit);
+  }
+  if (moved) {
+    await rest(page);
+  }
+  return { ...screen, elements: applyHits(screen.elements, hits) };
+}
+
+// マウスを画面の右上の隅へよける
+async function rest(page) {
+  const size = page.viewportSize();
+  await page.mouse.move(size ? size.width - 1 : 0, 0);
+}
+
+// 手を選ぶ前の画面。マウスを右上の隅へよけてから読み、押せるかを付ける。マウスが行に載っていると、その行にだけ出る部品
+// （Actual の取引の表の「Remove tag」）が木に出て、hitTest がマウスを動かすと消える。手を決めた画面と押すときの画面が
+// ずれ、部品を指せなくなっていた（2026-12-12、15 回で 7 手）。マウスの位置を決めてから読めば、hitTest の後も同じ画面になる
+export async function screenForChoice(page) {
+  await rest(page);
+  return hitTest(await settle(page));
+}

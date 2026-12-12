@@ -1,7 +1,7 @@
 // 読み上げの木を、要素の表・画面の文・通知に分けられるかのテスト。木は Playwright の ariaSnapshot の形を手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLine, parseTree, screenHash } from "../src/screen.mjs";
+import { applyHits, parseLine, parseTree, screenHash } from "../src/screen.mjs";
 
 const TREE = [
   '- heading "Budget" [level=1]',
@@ -142,4 +142,25 @@ test("付いていないチェックボックスは checked: false と明示す�
       ["Mixed", "mixed"],
     ]
   );
+});
+
+test("applyHits: 覆われた・見えない部品は、印を付けて操作を空にする（表には残す）", () => {
+  const { elements } = parseTree('- button "Dismiss"\n- button "Save"\n- link "Budget"\n- button "Off"');
+  const hit = applyHits(elements, { button: ["invisible", "ok", "covered"], link: ["covered"] });
+  assert.deepEqual(
+    hit.map((e) => [e.name, e.operations.length > 0, e.covered ?? false, e.invisible ?? false]),
+    [
+      ["Dismiss", false, false, true],
+      ["Save", true, false, false],
+      ["Budget", false, true, false],
+      ["Off", false, true, false],
+    ]
+  );
+});
+
+test("applyHits: 結果のない部品と、もともと押せない部品はそのまま", () => {
+  const { elements } = parseTree('- button "A" [disabled]\n- button "B"');
+  const hit = applyHits(elements, { button: ["covered"] });
+  assert.equal(hit[0], elements[0]);
+  assert.equal(hit[1], elements[1]);
 });

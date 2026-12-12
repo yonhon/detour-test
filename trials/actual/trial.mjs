@@ -19,7 +19,7 @@ import { JevError, jevClient } from "../../src/jev.mjs";
 import { cancelCheck, reloadCheck, undoRedo } from "../../src/detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "../../src/invariants.mjs";
 import { compareTable, summaryLine, tally } from "../../src/report.mjs";
-import { locate, settle } from "../../src/screen.mjs";
+import { locate, screenForChoice, settle } from "../../src/screen.mjs";
 import { ACTUAL, fresh, launch, snapshot } from "./app.mjs";
 import { GOALS } from "./goals.mjs";
 
@@ -168,8 +168,11 @@ async function solve(browser, goalId, run, driver, jev) {
         result = "reached";
         break;
       }
+      // 吹き出しや覆いの後ろの部品と、見えない部品を、候補から外す（src/screen.mjs の screenForChoice）
+      screen = await screenForChoice(page);
       const space = actionSpace(screen, goal.values);
       const flat = flatActions(space);
+      const blocked = screen.elements.filter((element) => element.covered || element.invisible).length;
       if (checking && random() < DETOUR) {
         // 寄り道は、行き詰まりの数には入れない。Jev には、直前の操作として見せる（画面が変わったわけが分かるように）
         const before = screen.hash;
@@ -179,7 +182,7 @@ async function solve(browser, goalId, run, driver, jev) {
         lastChange = d.lastChange;
         collect(step, d.findings);
         history.push({ action: `(interruption, not chosen by you) ${d.label}`, result: screen.hash === before ? "nothing changed" : "the screen changed" });
-        steps.push({ step, elements: screen.elements.length, actions: flat.length, modal: screen.modal, chosen: d.label, asked: [], detour: d.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
+        steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: d.label, asked: [], detour: d.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
         continue;
       }
       let choice;
@@ -191,7 +194,7 @@ async function solve(browser, goalId, run, driver, jev) {
           if (!(error instanceof JevError)) {
             throw error;
           }
-          steps.push({ step, elements: screen.elements.length, actions: flat.length, modal: screen.modal, chosen: null, asked: [], outcome: `jev:${error.kind}`, error: error.message });
+          steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: null, asked: [], outcome: `jev:${error.kind}`, error: error.message });
           result = `jev:${error.kind}`;
           break;
         }
@@ -199,7 +202,7 @@ async function solve(browser, goalId, run, driver, jev) {
         const picked = flat[Math.floor(random() * flat.length)];
         choice = { op: picked.op, target: picked.target, asked: [] };
       }
-      const record = { step, elements: screen.elements.length, actions: flat.length, modal: screen.modal, chosen: actionText(choice), asked: choice.asked, ...(choice.state ? { state: choice.state } : {}) };
+      const record = { step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: actionText(choice), asked: choice.asked, ...(choice.state ? { state: choice.state } : {}) };
       if (choice.terminal === "blocked" || choice.terminal === "failed") {
         steps.push({ ...record, outcome: choice.terminal });
         result = choice.terminal;

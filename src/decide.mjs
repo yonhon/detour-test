@@ -98,6 +98,10 @@ export function decisionState(app, goal, screen, history) {
     screen: {
       path: screen.path,
       ...(screen.modal ? { note: "A dialog is open. Only the dialog is shown; the page behind it cannot be used until it closes." } : {}),
+      // 吹き出しや覆いの後ろの部品は、表に残すが押せない（src/screen.mjs の hitTest）
+      ...(screen.elements.some((element) => element.covered)
+        ? { covered: "Elements marked covered=true are behind a popup or an overlay and cannot be used until it closes." }
+        : {}),
       statuses: screen.statuses,
       text: screen.pageText,
       elements: screen.elements.map(({ nth, ...element }) => element),
