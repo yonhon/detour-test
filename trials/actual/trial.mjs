@@ -3,8 +3,10 @@
 // trial.cjs）を、src/screen.mjs と src/decide.mjs に置き換えた。
 // 送るのは、Actual の「Try the demo」の作り物の家計簿だけ（本物のデータの家計簿では流さない）。
 // 前もって Actual を http://localhost:3001 で立ち上げておく（README.md）。
-// 実行: node trials/actual/trial.mjs [--driver jev|random] [--goals g1,g2] [--steps 15] [--runs 1] [--seed 1]
-//   --driver jev のときだけ、環境変数 TYPESAFE_API_KEY が要る
+// 実行: node trials/actual/trial.mjs [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--random-runs 回数] [--seed 1]
+//   --drivers は、流す動かし手（jev、random）。既定は random。--driver は 1 つだけのときの古い書き方
+//   --random-runs は、でたらめの回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
+//   jev を流すときだけ、環境変数 TYPESAFE_API_KEY が要る
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -12,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "../../src/args.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "../../src/decide.mjs";
 import { JevError, jevClient } from "../../src/jev.mjs";
+import { compareTable, summaryLine, tally } from "../../src/report.mjs";
 import { locate, settle } from "../../src/screen.mjs";
 
 const require = createRequire(import.meta.url);
@@ -21,13 +24,19 @@ const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const APP_URL = "http://localhost:3001";
 const APP = "A personal budgeting app in the browser. You only know what the screen shows.";
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "runs");
-const UNSURE = 0.4;
 const STUCK = 5;
 
 const args = parseArgs(process.argv.slice(2));
-const DRIVER = args.driver ?? "random";
+const DRIVERS = (args.drivers ?? args.driver ?? "random").split(",");
+for (const driver of DRIVERS) {
+  if (driver !== "jev" && driver !== "random") {
+    throw new Error(`知らない動かし手です: ${driver}（jev か random）`);
+  }
+}
 const LIMIT = Number(args.steps ?? 15);
 const RUNS = Number(args.runs ?? 1);
+const RANDOM_RUNS = Number(args["random-runs"] ?? RUNS);
+const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
 const SEED = Number(args.seed ?? 1);
 
 const bodyTree = (page) => page.locator("body").ariaSnapshot({ timeout: 10000 });
@@ -124,7 +133,7 @@ async function fresh(browser) {
   return { context, page };
 }
 
-async function solve(browser, goalId, run, jev) {
+async function solve(browser, goalId, run, driver, jev) {
   const goal = GOALS[goalId];
   const { context, page } = await fresh(browser);
   const random = randomOf(SEED * 1000 + run * 100 + Number(goalId.slice(1)));
@@ -142,7 +151,7 @@ async function solve(browser, goalId, run, jev) {
     const space = actionSpace(screen, goal.values);
     const flat = flatActions(space);
     let choice;
-    if (DRIVER === "jev") {
+    if (driver === "jev") {
       try {
         choice = await chooseWithJev(jev, APP, goal, screen, space, history);
       } catch (error) {
@@ -193,59 +202,35 @@ async function solve(browser, goalId, run, jev) {
   if (result === "limit" && (await goal.reached(page))) {
     result = "reached";
   }
-  await page.screenshot({ path: join(OUT, `${DRIVER}-${goalId}-run${run}.png`) });
+  await page.screenshot({ path: join(OUT, `${driver}-${goalId}-run${run}.png`) });
   await context.close();
-  return { goal: goalId, run, result, steps };
-}
-
-function summary(r) {
-  const count = (pred) => r.steps.filter(pred).length;
-  const unsure = count((s) => s.asked.some((a) => a.top[0] && a.top[0].p < UNSURE));
-  const sizes = r.steps.map((s) => s.actions);
-  if (r.result.startsWith("jev:")) {
-    return `${r.goal} run${r.run}: Jev の都合で止まった（${r.result.slice(4)}）、${r.steps.length - 1} 手のあと。${r.steps.at(-1).error}`;
-  }
-  return [
-    `${r.goal} run${r.run}: ${r.result}、${r.steps.length} 手`,
-    `手の候補 ${Math.min(...sizes)}〜${Math.max(...sizes)} 個`,
-    `画面の変わらない手 ${count((s) => s.changed === false)}`,
-    `できなかった手 ${count((s) => s.outcome !== "ok" && s.outcome !== "none" && s.outcome !== "false-done")}`,
-    ...(DRIVER === "jev" ? [`合う対象なし ${count((s) => s.outcome === "none")}`, `届く前の done ${count((s) => s.outcome === "false-done")}`, `確率 ${UNSURE} 未満の問いを含む手 ${unsure}`] : []),
-  ].join("、");
-}
-
-// 結果を、届いた・UI の迷い・アプリの失敗の申告・Jev の都合に分けて数える
-function tally(results) {
-  const groups = { 届いた: [], "迷い（行き詰まり、上限、blocked）": [], "アプリの失敗の申告（failed）": [], "Jev の都合（迷いに数えない）": [] };
-  for (const r of results) {
-    const key =
-      r.result === "reached" ? "届いた" : r.result === "failed" ? "アプリの失敗の申告（failed）" : r.result.startsWith("jev:") ? "Jev の都合（迷いに数えない）" : "迷い（行き詰まり、上限、blocked）";
-    groups[key].push(`${r.goal}#${r.run}${r.result.startsWith("jev:") ? `(${r.result.slice(4)})` : ""}`);
-  }
-  return Object.entries(groups)
-    .map(([name, list]) => `${name}: ${list.length}${list.length ? `（${list.join(" ")}）` : ""}`)
-    .join("\n");
+  return { driver, goal: goalId, run, result, steps };
 }
 
 mkdirSync(OUT, { recursive: true });
-const jev = DRIVER === "jev" ? jevClient() : null;
+const jev = DRIVERS.includes("jev") ? jevClient() : null;
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const results = [];
 try {
-  for (let run = 1; run <= RUNS; run += 1) {
+  for (let run = 1; run <= Math.max(...DRIVERS.map(runsOf)); run += 1) {
     for (const goalId of goalIds) {
-      const r = await solve(browser, goalId, run, jev);
-      results.push(r);
-      console.log(summary(r));
-      if (r.result === "jev:rejected") {
-        throw new Error("Jev に頼みを断られたので、残りの目的は流しません（キーか頼みの形の誤り）");
+      for (const driver of DRIVERS.filter((d) => run <= runsOf(d))) {
+        const r = await solve(browser, goalId, run, driver, jev);
+        results.push(r);
+        console.log(summaryLine(r));
+        if (r.result === "jev:rejected") {
+          throw new Error("Jev に頼みを断られたので、残りの目的は流しません（キーか頼みの形の誤り）");
+        }
       }
     }
   }
 } finally {
   console.log(tally(results));
+  if (DRIVERS.length > 1) {
+    console.log(`\n${compareTable(results)}`);
+  }
   await browser.close();
-  const file = join(OUT, `${DRIVER}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+  const file = join(OUT, `${DRIVERS.join("+")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify(results, null, 1));
   console.log(`記録: ${file}`);
   if (jev) {

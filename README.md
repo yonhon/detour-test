@@ -16,6 +16,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文（6000 字まで）・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。画面のハッシュ（パスと木）も作る。
 - `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。
+- `src/report.mjs`: 結果のまとめ。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表と読み方。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。`trial.mjs` が今の作り。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 
@@ -32,6 +33,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 5. ~~確かめの感度: 読めない所を直すと迷いが消えるか。~~（2026-12-12。Actual の g4・g5 を直す差分で、3 回とも行き詰まり → 3 回とも届いた。「結果 3」）
 6. ~~tap の説明から「field」を外す（e2e の測った注意）。~~（2026-12-12。差は出ず、外したままにした。「結果 4」）
 7. ~~失敗の分け方: Jev の都合で止まった回を、迷いに数えない。~~（2026-12-12。`src/jev.mjs` の `JevError` の kind: unreachable、rejected、refused、invalid）
+8. ~~でたらめの動かし手と並べる。~~（2026-12-12。`--drivers jev,random`。`src/report.mjs`。`trials/actual/README.md` の「結果 5」）
 
 ## テスト
 

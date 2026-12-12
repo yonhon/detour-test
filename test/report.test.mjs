@@ -1,0 +1,70 @@
+// 結果のまとめ（1 回ごとの行、分け方、動かし手の並べ表）のテスト。結果は手で書いたもの
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compareTable, summaryLine, tally } from "../src/report.mjs";
+
+const step = (outcome, changed, p = 0.9) => ({ outcome, changed, actions: 10, asked: [{ top: [{ key: "x", p }] }] });
+const run = (driver, goal, n, result, steps) => ({ driver, goal, run: n, result, steps });
+
+const RESULTS = [
+  run("jev", "g1", 1, "reached", [step("ok", true)]),
+  run("jev", "g1", 2, "reached", [step("ok", true), step("ok", true), step("ok", true)]),
+  run("random", "g1", 1, "reached", [step("ok", true), step("ok", false)]),
+  run("random", "g1", 2, "limit", [step("ok", false), step("failed: x", false)]),
+  run("jev", "g2", 1, "reached", [step("ok", true), step("none", false, 0.2)]),
+  run("jev", "g2", 2, "jev:unreachable", [{ outcome: "jev:unreachable", actions: 10, asked: [], error: "offline" }]),
+  run("random", "g2", 1, "stuck", [step("ok", false)]),
+  run("random", "g2", 2, "limit", [step("ok", true)]),
+  run("jev", "g3", 1, "stuck", [step("none", false)]),
+  run("random", "g3", 1, "limit", [step("ok", true)]),
+];
+
+test("1 回ごとの行: Jev だけ、合う対象なしと届く前の done と迷いの印を出す", () => {
+  assert.equal(
+    summaryLine(RESULTS[4]),
+    "Jev g2 run1: reached、2 手、手の候補 10〜10 個、画面の変わらない手 1、できなかった手 0、合う対象なし 1、届く前の done 0、確率 0.4 未満の問いを含む手 1"
+  );
+  assert.equal(summaryLine(RESULTS[3]), "でたらめ g1 run2: limit、2 手、手の候補 10〜10 個、画面の変わらない手 2、できなかった手 1");
+  assert.match(summaryLine(RESULTS[5]), /^Jev g2 run2: Jev の都合で止まった（unreachable）、0 手のあと。offline$/);
+});
+
+test("分け方: 動かし手の名前を付けて、4 つに分ける", () => {
+  const lines = tally(RESULTS).split("\n");
+  assert.equal(lines[0], "届いた: 4（Jev:g1#1 Jev:g1#2 でたらめ:g1#1 Jev:g2#1）");
+  assert.match(lines[1], /^迷い（行き詰まり、上限、blocked）: 5（/);
+  assert.equal(lines[3], "Jev の都合（迷いに数えない）: 1（Jev:g2#2(unreachable)）");
+});
+
+test("並べ表: 目的と動かし手ごとに届いた数と平均。Jev の都合の回は数に入れない", () => {
+  const table = compareTable(RESULTS);
+  const rows = table.split("\n");
+  assert.ok(rows.includes("| g1 | Jev | 2/2 | 2.0 | 0.0 | 0.0 |  |"));
+  assert.ok(rows.includes("| g1 | でたらめ | 1/2 | 2.0 | 1.5 | — |  |"));
+  assert.ok(rows.includes("| g2 | Jev | 1/1 | 2.0 | 1.0 | 1.0 | 1 |"), "Jev の都合の 1 回は届いた数の分母に入れず、別に書く");
+  assert.ok(rows.includes("| g3 | Jev | 0/1 | — | 1.0 | 1.0 |  |"));
+});
+
+test("並べ表の読み方: 易しい目的、読み取りが効く目的、どちらも届かない目的", () => {
+  const table = compareTable(RESULTS);
+  assert.match(table, /g1: でたらめでも半分以上届く（50%）。易しい目的/);
+  assert.match(table, /g2: Jev のほうがよく届く（でたらめ 0%、Jev 100%）。画面の読み取りが効いている/);
+  assert.match(table, /g3: どちらも届かない。読めない所があるか、目的が難しい/);
+});
+
+test("並べ表の読み方: でたらめが少し届く目的と、Jev のほうが届かない目的にも書く", () => {
+  const some = [
+    run("jev", "g1", 1, "reached", [step("ok", true)]),
+    run("random", "g1", 1, "reached", [step("ok", true)]),
+    ...[2, 3, 4, 5].map((n) => run("random", "g1", n, "limit", [step("ok", true)])),
+    run("jev", "g2", 1, "stuck", [step("none", false)]),
+    run("jev", "g2", 2, "reached", [step("ok", true)]),
+    run("jev", "g2", 3, "stuck", [step("none", false)]),
+    run("random", "g2", 1, "reached", [step("ok", true)]),
+    run("random", "g2", 2, "limit", [step("ok", true)]),
+  ];
+  const table = compareTable(some);
+  assert.match(table, /g1: Jev のほうがよく届く（でたらめ 20%、Jev 100%）/);
+  assert.match(table, /g2: でたらめでも半分以上届く（50%）/);
+  const lower = compareTable([run("jev", "g9", 1, "reached", [step("ok", true)]), run("jev", "g9", 2, "stuck", [step("ok", false)]), run("jev", "g9", 3, "stuck", [step("ok", false)]), run("random", "g9", 1, "reached", [step("ok", true)]), run("random", "g9", 2, "reached", [step("ok", true)]), run("random", "g9", 3, "limit", [step("ok", true)]), run("random", "g9", 4, "limit", [step("ok", true)]), run("random", "g9", 5, "limit", [step("ok", true)])]);
+  assert.match(lower, /g9: Jev がでたらめより届かない（でたらめ 40%、Jev 33%）/);
+});
