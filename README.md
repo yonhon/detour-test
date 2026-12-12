@@ -6,6 +6,8 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 
 分かりにくさを見るほう（Jev を目的へ向かわせ、迷い方を数える）と、壊れないかを見るほう（寄り道をわざと混ぜて動かし、アプリを知らなくても使える確かめで照らす。下の「壊れないかを見る」）がある。
 
+初めて使う人は [docs/getting-started.md](docs/getting-started.md)（用意するもの、題材の Actual で一通り試す手順、自分のアプリの部品の書き方、結果の読み方）。
+
 動かし方は下の「動かし方」。題材のアプリの立ち上げは、アプリごとの README（Actual Budget は `trials/actual/README.md` の「流し方」）。新しいアプリで試すときは、下の「新しいアプリを足す」。
 
 ## 名前
@@ -49,7 +51,7 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 | `snapshot(page)` | なくてよい | データの写し（`{ 表: 行の並び }`、読めなければ `null`）。ないと、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）をせず、まとめにそう出す |
 | `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |
 | `version()` | なくてよい | アプリの版。記録に残し、再生で版が違えば知らせる |
-| `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（システムの Chrome。別のマシンでは環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME`） |
+| `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（Node のグローバルの playwright-core と、インストール済みの Chrome を自動で探す。環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME` で上書き） |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順と、壊れを仕込む差分が当たっているか（`trials/actual/faults.mjs`） |
 
 部品を書いたら、まず `survey` で下見をし、見立てに △ がないか（あれば、そのわけ）を見てから、`check-goals`、Jev の順に進む。始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
@@ -61,7 +63,8 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 - `src/run-survey.mjs`、`src/survey.mjs`: 下見の本体と、数えてまとめる部品。
 - `src/random.mjs`: 種から決まる乱数（でたらめの動かし手、寄り道、下見）。
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ（上の「新しいアプリを足す」）。
-- `src/browser.mjs`: ブラウザーの起動。
+- `src/browser.mjs`: ブラウザーの起動（playwright-core と Chrome を、このマシンのパスに頼らず探す）。
+- `docs/getting-started.md`: 初めて使う人向けの導入と使い方。
 
 - `src/compare-core.mjs`、`src/jev.mjs`: field_plan（`yonhon/field_plan` の c8008b1）の `tests/random/` から写した、動かし手（決まり、Jev、でたらめ）を比べる部品と、Jev の呼び出し。コメントは field_plan の文書を指したまま。
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。

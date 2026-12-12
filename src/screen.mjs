@@ -309,8 +309,12 @@ const hitAll = (els) => {
       r = target.getBoundingClientRect();
       if (r.width <= 1 || r.height <= 1) return { hit: "invisible" };
     }
-    const x = r.left + r.width / 2;
-    const y = r.top + r.height / 2;
+    // 調べる点。折り返した文字のリンクのように箱が何行にも分かれる部品は、箱全体の中心が行のすき間（親の要素）に当たるので、
+    // 最初の行の中心を見る（Playwright も、部品の最初の四角の中心を押す。2026-12-13、通知の画面の 2 行のリンクを外しすぎた）
+    const rects = target.getClientRects();
+    const p0 = rects.length > 1 && rects[0].width > 1 && rects[0].height > 1 ? rects[0] : r;
+    const x = p0.left + p0.width / 2;
+    const y = p0.top + p0.height / 2;
     let clipper = null;
     for (let box = target.parentElement; box && box !== document.body; box = box.parentElement) {
       const style = getComputedStyle(box);
