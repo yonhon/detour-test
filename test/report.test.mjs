@@ -103,3 +103,18 @@ test("並べ表の lostness: 届いた回だけ、目的ごとの最良の道を
   assert.ok(rows.includes("| g1 | Jev | 1/1 | 2.0 | 0.00（0.00〜0.00） | 0.0 | 0.0 |  |"));
   assert.ok(rows.includes(`| g1 | でたらめ | 1/2 | 5.0 | ${expected}（${expected}〜${expected}） | 0.0 | — |  |`), rows.join("\n"));
 });
+
+test("compareTable: 寄り道つきが寄り道なしより届かないと、読み方に書く", () => {
+  const run = (driver, result) => ({ driver, goal: "g1", run: 1, result, steps: [{ outcome: "ok", changed: true, actions: 3, asked: [] }] });
+  const table = compareTable([run("jev", "reached"), run("detour", "stuck")]);
+  assert.match(table, /\| g1 \| 寄り道つき Jev \| 0\/1 \|/);
+  assert.match(table, /g1: 寄り道つきのほうが届かない（Jev 100%、寄り道つき 0%）/);
+});
+
+test("道具の誤りの回は、1 行で書き、届いた割合に数えない", () => {
+  const broken = { driver: "detour", goal: "g1", run: 2, result: "tool-error", error: "Timeout", steps: [], findings: [] };
+  const ok = { driver: "detour", goal: "g1", run: 1, result: "reached", steps: [{ outcome: "ok", changed: true, actions: 3, asked: [] }] };
+  assert.equal(summaryLine(broken), "寄り道つき Jev g1 run2: 道具の誤りで止まった。Timeout");
+  assert.match(tally([ok, broken]), /道具の誤り（数えない）: 1（寄り道つき Jev:g1#2）/);
+  assert.match(compareTable([ok, broken]), /\| g1 \| 寄り道つき Jev \| 1\/1 \| .* \| 1 \|$/m);
+});

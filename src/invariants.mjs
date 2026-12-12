@@ -1,0 +1,183 @@
+// 壊れないかを見る、アプリを知らなくても使える確かめ（README.md の「壊れないかを見る」）。
+// 比べるのは、アプリが渡すデータの写し（snapshot。表の名前 → 行の配列）と、画面のハッシュ（src/screen.mjs）。
+// field_plan の tests/random/ は、アプリの見本（model）で操作の後のデータを見込んで比べる。ここでは見本を持たないので、
+// 見込みの要らない決まりだけを見る:
+//   どの手でも: 拾われない例外、コンソールのエラー、5xx の応答が出ない
+//   読み直し: データも画面も変わらない
+//   元に戻してやり直す: 戻すと変更の前のデータに、やり直すと変更の後のデータに戻る
+//   窓を開いてキャンセル: データは変わらず、画面は開く前に戻る
+
+// 指摘の種類。break は壊れ（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
+export const KINDS = {
+  exception: "break", // 拾われない例外
+  http: "break", // 5xx の応答
+  console: "note", // コンソールのエラー（アプリが自分で出すものもある）
+  "reload-data": "break", // 読み直すとデータが変わった
+  "reload-screen": "note", // 読み直すと画面が変わった（開いていた吹き出しが閉じる、など）
+  "undo-wrong": "break", // 元に戻すと、前と違うデータになった
+  "undo-none": "note", // 元に戻しても何も変わらない（戻せない操作かもしれない）
+  "redo-wrong": "break", // やり直すと、後と違うデータになった
+  "cancel-data": "break", // 窓をキャンセルしたのにデータが変わった
+  "cancel-screen": "note", // 窓をキャンセルしても、開く前の画面に戻らない
+};
+
+// 写しを、表ごとに id で並べた文字に直す（行の並びの違いは比べない）
+export function normalize(snapshot) {
+  const out = {};
+  for (const [table, rows] of Object.entries(snapshot ?? {})) {
+    out[table] = rows
+      .map((row) => JSON.stringify(row, Object.keys(row).sort()))
+      .sort();
+  }
+  return out;
+}
+
+// 2 つの写しの違い。同じなら null。違えば、表ごとに「足された・消えた行の数」と、例として 1 行ずつ
+export function diffSnapshots(a, b) {
+  const x = normalize(a);
+  const y = normalize(b);
+  const parts = [];
+  for (const table of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
+    const before = new Set(x[table] ?? []);
+    const after = new Set(y[table] ?? []);
+    const gone = [...before].filter((row) => !after.has(row));
+    const added = [...after].filter((row) => !before.has(row));
+    if (gone.length || added.length) {
+      const sample = (rows) => (rows.length ? ` 例 ${rows[0].slice(0, 160)}` : "");
+      parts.push(`${table}: -${gone.length}${sample(gone)} +${added.length}${sample(added)}`);
+    }
+  }
+  return parts.length ? parts.join("\n") : null;
+}
+
+const same = (a, b) => diffSnapshots(a, b) === null;
+
+// 2 つの画面の木の違い。前だけにある行と後だけにある行を、それぞれ limit 行まで（行の数は重ねて数える）
+export function treeDiff(a = "", b = "", limit = 3) {
+  const count = (tree) => {
+    const m = new Map();
+    for (const line of tree.split("\n")) m.set(line, (m.get(line) ?? 0) + 1);
+    return m;
+  };
+  const x = count(a);
+  const y = count(b);
+  const only = (p, q) => [...p].filter(([line, n]) => n > (q.get(line) ?? 0)).map(([line]) => line.trim());
+  const gone = only(x, y);
+  const added = only(y, x);
+  const show = (sign, lines) => lines.slice(0, limit).map((line) => `${sign} ${line.slice(0, 120)}`).concat(lines.length > limit ? [`${sign} …ほか ${lines.length - limit} 行`] : []);
+  return [...show("-", gone), ...show("+", added)].join("\n");
+}
+
+// データの写しが取れないとき（null）は、データを比べない
+const comparable = (a, b) => a !== null && a !== undefined && b !== null && b !== undefined;
+
+// 元に戻してやり直したときの指摘。change は直前のデータの変更（before と after）、undone・redone はそのあとの写し
+export function undoFindings(change, undone, redone) {
+  if (!comparable(undone, change.after) || !comparable(redone, change.before)) {
+    return [];
+  }
+  if (same(undone, change.after)) {
+    return [{ kind: "undo-none", detail: `元に戻しても変わらない（${change.label}）` }];
+  }
+  const findings = [];
+  if (!same(undone, change.before)) {
+    findings.push({ kind: "undo-wrong", detail: `元に戻しても、変更の前と違う（${change.label}）\n${diffSnapshots(change.before, undone)}` });
+  }
+  if (!same(redone, change.after)) {
+    findings.push({ kind: "redo-wrong", detail: `やり直しても、変更の後と違う（${change.label}）\n${diffSnapshots(change.after, redone)}` });
+  }
+  return findings;
+}
+
+// 読み直したときの指摘
+export function reloadFindings(before, after) {
+  const findings = [];
+  const data = comparable(before.data, after.data) ? diffSnapshots(before.data, after.data) : null;
+  if (data) {
+    findings.push({ kind: "reload-data", detail: `読み直すとデータが変わった\n${data}` });
+  }
+  if (before.hash !== after.hash) {
+    findings.push({ kind: "reload-screen", detail: `読み直すと画面が変わった（${before.path} → ${after.path}）\n${treeDiff(before.tree, after.tree)}` });
+  }
+  return findings;
+}
+
+// 窓を開いて Escape で閉じたときの指摘。before は開く前、after は閉じた後
+export function cancelFindings(before, after, label) {
+  const findings = [];
+  const data = comparable(before.data, after.data) ? diffSnapshots(before.data, after.data) : null;
+  if (data) {
+    findings.push({ kind: "cancel-data", detail: `窓をキャンセルしたのにデータが変わった（${label}）\n${data}` });
+  }
+  if (before.hash !== after.hash) {
+    findings.push({ kind: "cancel-screen", detail: `窓をキャンセルしても、開く前の画面に戻らない（${label}）\n${treeDiff(before.tree, after.tree)}` });
+  }
+  return findings;
+}
+
+// 例外、コンソールのエラー、5xx を拾い続ける。drain() で、前に drain してからのぶんを指摘の形で返す
+export function watchPage(page) {
+  let found = [];
+  page.on("pageerror", (error) => found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300) }));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      const where = message.location()?.url;
+      found.push({ kind: "console", detail: `${message.text().split("\n")[0].slice(0, 300)}${where ? ` （${where.slice(0, 120)}）` : ""}` });
+    }
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 500) {
+      found.push({ kind: "http", detail: `${response.status()} ${response.request().method()} ${response.url().slice(0, 200)}` });
+    }
+  });
+  return {
+    drain() {
+      const out = found;
+      found = [];
+      return out;
+    },
+  };
+}
+
+// 結果（1 回ごとの findings）を、種類ごとに数える
+export function breakTally(results) {
+  const counts = {};
+  for (const r of results) {
+    for (const f of r.findings ?? []) {
+      counts[f.kind] = (counts[f.kind] ?? 0) + 1;
+    }
+  }
+  const breaks = Object.entries(counts).filter(([kind]) => KINDS[kind] === "break");
+  const notes = Object.entries(counts).filter(([kind]) => KINDS[kind] !== "break");
+  const list = (pairs) => (pairs.length ? pairs.map(([kind, n]) => `${kind} ${n}`).join("、") : "なし");
+  // コンソールのエラーは、同じ文がくり返し出るので、文ごとにまとめて多い順に 5 つ
+  const messages = {};
+  for (const r of results) {
+    for (const f of r.findings ?? []) {
+      if (f.kind === "console") {
+        messages[f.detail] = (messages[f.detail] ?? 0) + 1;
+      }
+    }
+  }
+  const top = Object.entries(messages)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([detail, n]) => `  console ${n} 回: ${detail}`);
+  return [`壊れ: ${list(breaks)}`, `記録だけ: ${list(notes)}`, ...top].join("\n");
+}
+
+// 壊れの一覧（目的・動かし手・回・手ごとに 1 行。詳しい違いは字下げして続ける）
+export function breakReport(results) {
+  const lines = [];
+  for (const r of results) {
+    for (const f of r.findings ?? []) {
+      if (KINDS[f.kind] !== "break") {
+        continue;
+      }
+      const [head, ...rest] = f.detail.split("\n");
+      lines.push(`- ${r.goal} ${r.driver} ${r.run} 回目 ${f.step} 手目 ${f.kind}: ${head}`);
+      lines.push(...rest.map((line) => `    ${line}`));
+    }
+  }
+  return lines.length ? lines.join("\n") : "壊れの指摘なし";
+}

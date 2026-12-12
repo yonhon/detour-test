@@ -159,7 +159,7 @@ export const screenHash = (path, tree) => createHash("sha256").update(`${path}\n
 
 // 画面読み上げが読む範囲を読む。窓（モーダル）が開いて後ろの画面が inert のときは、いちばん上の窓の中だけ
 // （ariaSnapshot は inert の部品も出すので、そのままだと押せない後ろの部品まで候補になる。2026-12-12 の Actual の試し）
-export async function readScreen(page) {
+export async function readScreen(page, retries = 2) {
   let root = page.locator("body");
   let modal = false;
   if (await page.locator("[inert]").count()) {
@@ -167,12 +167,20 @@ export async function readScreen(page) {
     for (let i = (await dialogs.count()) - 1; i >= 0; i -= 1) {
       const dialog = dialogs.nth(i);
       // いちばん上に出ている窓（真ん中の点に、その窓自身が出ている）を選ぶ。窓の上に吹き出しが重なることがある
-      const top = await dialog.evaluate((el) => {
-        if (el.closest("[inert]")) return false;
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height) return false;
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      });
+      // 数えてから調べるまでに窓が閉じると、evaluate はその窓を待ち続ける（2026-12-12、口座を作って窓が閉じる途中で
+      // 30 秒待って止まった）。待ちを短くし、消えた窓は上にないとみる
+      const top = await dialog
+        .evaluate(
+          (el) => {
+            if (el.closest("[inert]")) return false;
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height) return false;
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          },
+          null,
+          { timeout: 1000 }
+        )
+        .catch(() => false);
       if (top && (await dialog.isVisible())) {
         root = dialog;
         modal = true;
@@ -180,7 +188,17 @@ export async function readScreen(page) {
       }
     }
   }
-  const tree = await root.ariaSnapshot({ timeout: 10000 });
+  let tree;
+  try {
+    tree = await root.ariaSnapshot({ timeout: modal ? 2000 : 10000 });
+  } catch (error) {
+    // 窓を選んでから木を読むまでに窓が閉じると、ariaSnapshot は消えた窓を待ち続ける（2026-12-12、口座を作って窓が
+    // 閉じる途中で 10 秒待って止まった）。窓のときは、読み直す
+    if (!modal || retries <= 0) {
+      throw error;
+    }
+    return readScreen(page, retries - 1);
+  }
   const path = new URL(page.url()).pathname;
   return { root, modal, path, tree, hash: screenHash(path, tree), ...parseTree(tree) };
 }
