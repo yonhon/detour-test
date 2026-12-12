@@ -29,13 +29,19 @@ export async function perform(page, screen, choice) {
         await label.dispose();
       }
     } else if (await loc.evaluate((el) => el.tagName === "SELECT", null, { timeout: 5000 })) {
-      // 選ぶ欄（<select>。役割は combobox）は、値と同じ表示の項目を選ぶ。Enter は送らない（選べば決まる）
-      const value = choice.target.value;
+      // 選ぶ欄（<select>。役割は combobox）は、値と同じ表示の項目を選ぶ。同じ表示の項目がなく、値で始まる項目が 1 つだけ
+      // なら、それを選ぶ（Grocy の置き場所は「Fridge (Default location)」と出る。人も「Fridge」を選ぶ）。Enter は送らない
+      const value = choice.target.value.trim();
       const labels = await loc.evaluate((el) => [...el.options].map((o) => o.label.trim()));
-      if (!labels.includes(value.trim())) {
-        return `failed: 選べる項目にない値 "${value}"（${labels.slice(0, 8).join("、")}${labels.length > 8 ? " など" : ""}）`;
+      let index = labels.indexOf(value);
+      if (index < 0) {
+        const starts = labels.flatMap((label, i) => (value && label.startsWith(value) ? [i] : []));
+        index = starts.length === 1 ? starts[0] : -1;
       }
-      await loc.selectOption({ label: value.trim() }, { timeout: 5000 });
+      if (index < 0) {
+        return `failed: 選べる項目にない値 "${choice.target.value}"（${labels.slice(0, 8).join("、")}${labels.length > 8 ? " など" : ""}）`;
+      }
+      await loc.selectOption({ index }, { timeout: 5000 });
     } else {
       await loc.fill(choice.target.value, { timeout: 5000 });
       if (choice.op === "submit") {

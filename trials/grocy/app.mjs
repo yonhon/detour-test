@@ -7,6 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { watchPage } from "../../src/invariants.mjs";
+import { baseOf, GOALS, setBase } from "./goals.mjs";
 
 export const APP_URL = "http://127.0.0.1:8080";
 const IMAGE = "bbx0/grocy:latest";
@@ -106,21 +107,10 @@ export async function fresh(browser) {
   const watcher = watchPage(page);
   await page.goto(APP_URL, { waitUntil: "load", timeout: 60000 });
   await ready(page);
+  // 目的の判定は、この回で足された行だけを見る（goals.mjs）
+  setBase(await baseOf(page));
   return { context, page, watcher };
 }
-
-// 下見のための仮の目的。Jev で試す前に、目的を書き直して判定を確かめる
-const shoppingHas = (page, name) =>
-  page.evaluate(async (name) => {
-    const products = await (await fetch("/api/objects/products")).json();
-    const list = await (await fetch("/api/objects/shopping_list")).json();
-    const id = products.find((p) => p.name === name)?.id;
-    return list.some((row) => row.product_id === id);
-  }, name);
-
-const GOALS = {
-  g1: { text: "Put Milk on the shopping list.", values: ["Milk"], reached: (page) => shoppingHas(page, "Milk"), checks: [] },
-};
 
 function version() {
   return docker("image", "inspect", IMAGE, "--format", "{{index .Config.Labels \"org.opencontainers.image.version\"}} {{.Id}}").replace(/sha256:(\w{12})\w*/, "$1");

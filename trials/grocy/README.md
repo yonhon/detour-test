@@ -19,7 +19,26 @@ node detour.mjs survey --app trials/grocy/app.mjs
   （2 回目からの `fresh` は 0.5 秒。書き戻したあとの写しは、最初の写しとまったく同じ）。
 - コンテナは回し終えても残す。止めるときは `docker rm -f detour-grocy`。次に回すときに作り直す。
 - コンテナを作り直すと、値段と家事の担当者は乱数で変わる（品目や場所の名前、行の数は同じ）。
-- 目的（`GOALS`）は、下見のための仮の 1 つだけ。Jev で試す前に書き直し、`check-goals` で判定を確かめる。
+- 目的と判定は `goals.mjs`。判定は API でデータを見て、この回で足された行だけを数える（`fresh` が開いたときの行の番号の
+  最大を控える）。
+
+## 目的
+
+| 目的 | 文（Jev に渡す） | 通りそうな道と、道具から見た難しさ |
+|---|---|---|
+| g1 | Mark the chore "Mop the kitchen floor" as done. | 家事の一覧の行の ▶（名前がない）か、Chore tracking の画面の家事を選ぶ欄（名前がない） |
+| g2 | Put 2 packs of "Cheese" on the shopping list. | 買い物リストの Add item。**iframe のダイアログで開く** |
+| g3 | Record that one "Yogurt" was eaten. | Consume の画面。品目を選ぶ欄に名前がない。Spoiled と取り違えないか |
+| g4 | Move all "Cheese" from the Fridge to the Freezer. | Transfer の画面。品目を選ぶ欄に名前がない。選ぶ欄（`<select>`）2 つと数（5） |
+| g5 | Add a new storage location named "Garden shed". | 設定の Locations の Add。**iframe のダイアログで開く** |
+
+判定の確かめ（`check-goals`）は、2026-12-13 に 2 回続けて指摘なし（1 回 1 分）。書く途中で見つけたこと:
+
+- 品目を選んだあと、品目の情報を読み込み終える前に数を入れると、読み込みが数を 1 に戻す。手順は読み込みを待つ。
+- Chocolate は Milk Chocolate・Dark Chocolate の親で、2 個食べると Chocolate と Milk Chocolate が 1 個ずつ減った。
+  判定がややこしくなるので、g3 は親子のない Yogurt にした。
+- 移動の「From location」の項目は「Fridge (Default location)」と出る。道具の `perform` は、同じ表示の項目がなければ、
+  値で始まる項目が 1 つだけのときにそれを選ぶようにした（`src/act.mjs`）。
 
 ## 結果
 
@@ -55,4 +74,10 @@ node detour.mjs survey --app trials/grocy/app.mjs
   ツールチップの文字はあるが、名前（aria-label）がない。読み上げを使う人にも分からない、アプリの側の問題。Jev で試す目的に
   要る部品なら、Actual と同じく名前を補う差分を当てるか、その目的の結果は名前がないせいの迷いを含むものとして読む（ほかの目的と同じ物差しで比べない）。
 - 押し損ねの 1 手は、献立の画面の「From (in format HH:mm)」の欄で、入れる途中で待ち切れた（日時の選び方の部品）。
-- `<select>` の項目が、Jev に見せる要素の表と画面の文にどう出るかは、まだ確かめていない。選ぶ欄が要る目的を書くときに確かめる。
+- `<select>` の項目は、読み上げの木には combobox の子の `option` として出る。Jev に見せる要素の表と画面の文にどう出るかは、
+  まだ確かめていない。
+- **iframe の中が読めない**: 買い物リストや置き場所の Add・Edit は、iframe のダイアログで開く。道具が読む読み上げの木には
+  `- dialog: - iframe` としか出ず、中の欄やボタンが Jev に見えない。g2 と g5 は、このままでは道具のせいで行き詰まる。
+  下見も、この形を見分けていない。
+- **品目と家事を選ぶ欄に名前がない**: `<label for="product_id">` が、見えない `<select>` を指していて、打ち込む欄には
+  名前がない。g1・g3・g4 が通る。

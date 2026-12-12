@@ -22,9 +22,11 @@ const PAGE = `<!DOCTYPE html><label>Location <select id="where">
     Fridge
   </option>
   <option value="3">Freezer</option>
+  <option value="4">Pantry (Default location)</option>
+  <option value="5">Fr</option>
 </select></label>`;
 
-test("選ぶ欄（<select>）に入れる手は、値と同じ表示の項目を選ぶ。項目にない値なら、そう言って失敗にする", async (t) => {
+test("選ぶ欄（<select>）に入れる手は、値と同じ表示か、値で始まるただ 1 つの項目を選ぶ。ないなら、そう言って失敗にする", async (t) => {
   if (skip) {
     t.skip(skip);
     return;
@@ -42,8 +44,14 @@ test("選ぶ欄（<select>）に入れる手は、値と同じ表示の項目を
     assert.equal(await page.inputValue("#where"), "2");
     assert.equal(await act("submit", "Freezer"), "ok");
     assert.equal(await page.inputValue("#where"), "3");
-    assert.match(await act("type", "Milk"), /^failed: 選べる項目にない値 "Milk"（All、Fridge、Freezer）/);
+    assert.match(await act("type", "Milk"), /^failed: 選べる項目にない値 "Milk"（All、Fridge、Freezer、Pantry \(Default location\)、Fr）/);
     assert.equal(await page.inputValue("#where"), "3");
+    // 同じ表示がなければ、値で始まる項目が 1 つだけのときに選ぶ。2 つ以上なら選ばない
+    assert.equal(await act("type", "Pantry"), "ok");
+    assert.equal(await page.inputValue("#where"), "4");
+    assert.equal(await act("type", "Fr"), "ok");
+    assert.equal(await page.inputValue("#where"), "5");
+    assert.match(await act("type", "F"), /^failed: 選べる項目にない値 "F"/);
   } finally {
     await context.close();
   }
