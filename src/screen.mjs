@@ -278,12 +278,26 @@ export async function locate(root, { role, nth, name }) {
 // はっきりした場合だけ外し、迷う場合は押せるとみる（外しすぎると、Jev から正しい手を隠す。押し損ねは記録に残る）:
 //   invisible: 部品が 1 ピクセル以下（ラベルもない）か、幅か高さが 1 ピクセル以下ではみ出しを隠す祖先の中にある（見えなくする包み。
 //              Actual の Dismiss は、1 ピクセルの包みの中の 16×6 のボタン）
-//   covered:   真ん中の点が画面の中で、はみ出しを切り取るどの祖先の見える範囲の中にもあり、その点の一番上が別の部品
+//   covered:   真ん中の点が画面の中で、はみ出しを切り取るどの祖先の見える範囲の中にもあり、その点の一番上が別の部品。
+//              または、点が画面か祖先の見える範囲の外で、画面全体の覆い（案内のツアー）の下にある（このときは x, y を返さない）
 //   ok:        それ以外。点が祖先の見える範囲の外（入れ物の中でスクロールされている）なら、Playwright が押す前にスクロールする
 //              （2026-12-12、予算の表の金額のボタンがそうだった。ここを外すと、押せる部品を 10 個以上隠した）
 // 返すのは、要素ごとに { hit, x, y }。ページの中で動くので、外の名前を使わない（Playwright は関数の本体だけを送る）
-const hitAll = (els) =>
-  els.map((el) => {
+const hitAll = (els) => {
+  // 画面全体の覆い（案内のツアー）。画面の左上と右下の隅で一番上の部品から祖先をたどり、画面をまるごと覆う最初のものが
+  // 2 点で同じなら覆いとみる（真ん中はツアーの吹き出しに当たる）。部品を含むもの（アプリの外枠）は、部品ごとに覆いとしない
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const fullAt = (px, py) => {
+    for (let over = document.elementFromPoint(px, py); over && over !== document.body && over !== document.documentElement; over = over.parentElement) {
+      const o = over.getBoundingClientRect();
+      if (o.left <= 0 && o.top <= 0 && o.right >= vw && o.bottom >= vh) return over;
+    }
+    return null;
+  };
+  const corner = fullAt(1, 1);
+  const veil = corner && corner === fullAt(vw - 2, vh - 2) ? corner : null;
+  return els.map((el) => {
     let target = el;
     let r = target.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) {
@@ -304,11 +318,23 @@ const hitAll = (els) =>
       if (b.width <= 1 || b.height <= 1) return { hit: "invisible" };
       if (!clipper && (x < b.left || x >= b.right || y < b.top || y >= b.bottom)) clipper = box;
     }
-    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return { hit: "ok" };
-    // 入れ物の中でスクロールされて隠れている部品は、押せるとみる。入れ物の見える範囲を覆うもの（案内のツアーの、画面全体の
-    // 覆い）があると押せないが、それを見分けようとすると、表の上に張り付いた見出しの下の押せる部品まで外した（2026-12-12、
-    // 外した部品の半分が押せた）。外しすぎると Jev から正しい手を隠すので、押し損ねのほうを残す（押し損ねは記録に残る）
-    if (clipper) return { hit: "ok" };
+    // 画面の外や、入れ物の中でスクロールされて隠れている部品は、Playwright が押す前にスクロールするので押せるとみる。
+    // ただし画面全体の覆いがあり、部品がその中になければ、どこへスクロールしても押せない（2026-12-12、でたらめがツアーを
+    // 始めた回の押し損ね）。入れ物の見える範囲を覆うかで見分けると、表の上に張り付いた見出しの下の押せる部品まで外したので、
+    // 画面全体を覆うものだけを見る。入れ物の中で隠れた部品は、入れ物の見える範囲の真ん中が入れ物自身なら押せるとみる
+    // （ダイアログの背景が画面を覆っていても、ダイアログの中の入れ物は背景の上にある）
+    const offscreen = x < 0 || y < 0 || x >= vw || y >= vh;
+    if (offscreen || clipper) {
+      if (!veil || veil.contains(target)) return { hit: "ok" };
+      if (clipper) {
+        const b = clipper.getBoundingClientRect();
+        const cx = (Math.max(b.left, 0) + Math.min(b.right, vw)) / 2;
+        const cy = (Math.max(b.top, 0) + Math.min(b.bottom, vh)) / 2;
+        const top = document.elementFromPoint(cx, cy);
+        if (top && clipper.contains(top)) return { hit: "ok" };
+      }
+      return { hit: "covered" };
+    }
     const hit = document.elementFromPoint(x, y);
     if (!hit || target === hit || target.contains(hit) || el.contains(hit)) return { hit: "ok" };
     if (el.labels && [...el.labels].some((label) => label.contains(hit))) return { hit: "ok" };
@@ -330,6 +356,7 @@ const hitAll = (els) =>
     }
     return { hit: "covered", x, y };
   });
+};
 
 // マウスを (x, y) に載せたあとに、その点の一番上が el（かその中、ラベル）か
 const onTop = (el, [x, y]) => {
@@ -362,7 +389,8 @@ export async function hitTest(screen) {
       .evaluateAll(hitAll)
       .catch(() => []);
     for (const [nth, h] of found.entries()) {
-      if (h.hit !== "covered") continue;
+      // 覆いの下でスクロールされた部品は点を持たない（マウスを載せる所がない）
+      if (h.hit !== "covered" || h.x === undefined) continue;
       await page.mouse.move(h.x, h.y);
       moved = true;
       const top = await screen.root
