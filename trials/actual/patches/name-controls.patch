@@ -1,0 +1,154 @@
+diff --git a/packages/desktop-client/src/components/budget/SidebarCategory.tsx b/packages/desktop-client/src/components/budget/SidebarCategory.tsx
+index 15b0fd6..cef928b 100644
+--- a/packages/desktop-client/src/components/budget/SidebarCategory.tsx
++++ b/packages/desktop-client/src/components/budget/SidebarCategory.tsx
+@@ -103,6 +103,9 @@ export function SidebarCategory({
+         <Button
+           variant="bare"
+           className="hover-visible"
++          aria-label={t('Open menu for {{categoryName}} category', {
++            categoryName: category.name,
++          })}
+           style={{ color: 'currentColor', padding: 3 }}
+           onPress={handleContextMenu}
+         >
+@@ -128,12 +131,12 @@ export function SidebarCategory({
+         width: 200 + 100 * categoryExpandedState,
+         overflow: 'hidden',
+         '& .hover-visible': {
+-          display: 'none',
++          opacity: 0,
+         },
+         ...(!dragging &&
+           !dragPreview && {
+-            '&:hover .hover-visible': {
+-              display: 'flex',
++            '&:hover .hover-visible, & .hover-visible:focus-visible': {
++              opacity: 1,
+             },
+           }),
+         ...(dragging && { color: theme.pageTextSubdued }), //always visible color
+diff --git a/packages/desktop-client/src/components/budget/envelope/EnvelopeBudgetComponents.tsx b/packages/desktop-client/src/components/budget/envelope/EnvelopeBudgetComponents.tsx
+index b15b791..827fb3f 100644
+--- a/packages/desktop-client/src/components/budget/envelope/EnvelopeBudgetComponents.tsx
++++ b/packages/desktop-client/src/components/budget/envelope/EnvelopeBudgetComponents.tsx
+@@ -442,6 +442,9 @@ export const ExpenseCategoryMonth = memo(function ExpenseCategoryMonth({
+             >
+               <Button
+                 variant="bare"
++                aria-label={t('Open budget menu for {{categoryName}} category', {
++                  categoryName: category.name,
++                })}
+                 onPress={() => {
+                   resetBudgetPosition(2, -4);
+                   setBudgetMenuOpen(true);
+diff --git a/packages/desktop-client/src/components/table.tsx b/packages/desktop-client/src/components/table.tsx
+index 8ada1a6..0726e88 100644
+--- a/packages/desktop-client/src/components/table.tsx
++++ b/packages/desktop-client/src/components/table.tsx
+@@ -2,6 +2,7 @@
+ import React, {
+   forwardRef,
+   useCallback,
++  useEffect,
+   useImperativeHandle,
+   useLayoutEffect,
+   useMemo,
+@@ -159,6 +160,7 @@ type CellProps = Omit<ComponentProps<typeof View>, 'children' | 'value'> & {
+   ) => ReactNode;
+   value?: string;
+   valueStyle?: CSSProperties | null;
++  ariaLabel?: string;
+   onExpose?: (name: string) => void;
+   privacyFilter?: ComponentProps<
+     typeof ConditionalPrivacyFilter
+@@ -180,6 +182,7 @@ export function Cell({
+   valueStyle,
+   unexposedContent,
+   privacyFilter,
++  ariaLabel,
+   ...viewProps
+ }: CellProps) {
+   const mouseCoords = useRef(null);
+@@ -187,6 +190,12 @@ export function Cell({
+ 
+   useProperFocus(viewRef, focused !== undefined ? focused : exposed);
+ 
++  useEffect(() => {
++    if (exposed && ariaLabel) {
++      viewRef.current?.querySelector('input')?.setAttribute('aria-label', ariaLabel);
++    }
++  }, [exposed, ariaLabel]);
++
+   const widthStyle: CSSProperties =
+     width === 'flex' ? { flex: 1, flexBasis: 0 } : { width };
+   const cellStyle: CSSProperties = {
+@@ -224,6 +233,8 @@ export function Cell({
+               ...styles.smallText,
+               ...valueStyle,
+             }}
++            role={ariaLabel ? 'button' : undefined}
++            aria-label={ariaLabel}
+             // Can't use click because we only want to expose the cell if
+             // the user does a direct click, not if they also drag the
+             // mouse to select something
+@@ -264,6 +275,7 @@ export function Cell({
+       unexposedContent,
+       value,
+       formatter,
++      ariaLabel,
+     ],
+   );
+ 
+diff --git a/packages/desktop-client/src/components/transactions/TransactionsTable.tsx b/packages/desktop-client/src/components/transactions/TransactionsTable.tsx
+index d46dd85..5e1f0bf 100644
+--- a/packages/desktop-client/src/components/transactions/TransactionsTable.tsx
++++ b/packages/desktop-client/src/components/transactions/TransactionsTable.tsx
+@@ -783,6 +783,7 @@ function PayeeCell({
+     <CustomCell
+       width="flex"
+       name="payee"
++      ariaLabel={t('Payee')}
+       textAlign="flex"
+       value={payee?.id}
+       valueStyle={valueStyle}
+@@ -1645,6 +1646,7 @@ const Transaction = memo(function Transaction({
+             key={columnId}
+             /* Date field for non-child transaction */
+             name="date"
++            ariaLabel={t('Date')}
+             width={110}
+             textAlign="flex"
+             exposed={focusedField === 'date'}
+@@ -2009,6 +2011,7 @@ const Transaction = memo(function Transaction({
+             type="input"
+             width={amountColumnWidths.amount}
+             name="debit"
++            ariaLabel={t('Payment')}
+             exposed={focusedField === 'debit'}
+             focused={focusedField === 'debit'}
+             value={debit === '' && credit === '' ? amountToCurrency(0) : debit}
+@@ -2044,6 +2047,7 @@ const Transaction = memo(function Transaction({
+             type="input"
+             width={amountColumnWidths.amount}
+             name="credit"
++            ariaLabel={t('Deposit')}
+             exposed={focusedField === 'credit'}
+             focused={focusedField === 'credit'}
+             value={credit}
+@@ -2291,6 +2295,7 @@ function NotesCell({
+   onClickTag,
+   onExpose,
+ }: NotesCellProps) {
++  const { t } = useTranslation();
+   // A single-line input drops line breaks from its value, so edit them as
+   // spaces, which is also how the cell displays them.
+   const editableNote = note.replace(/\r\n|\r|\n/g, ' ');
+@@ -2330,6 +2335,7 @@ function NotesCell({
+     <CustomCell
+       width="flex"
+       name="notes"
++      ariaLabel={t('Notes')}
+       value={displayedNote}
+       valueStyle={valueStyle}
+       formatter={value =>

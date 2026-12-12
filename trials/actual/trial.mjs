@@ -58,7 +58,17 @@ const GOALS = {
   g5: {
     text: 'In the account "Capital One Checking", add a new transaction: payee "Farm stand", payment 12.50.',
     values: ["Farm stand", "12.50"],
-    reached: async (page) => /^\s*- text: \d\d\/\d\d\/\d{4} Farm stand\b/m.test(await bodyTree(page)),
+    // 入力の行（new-transaction）の外に、支払先と金額が合う行があれば届いた。読み上げの木の形は、名前を付ける差分
+    // （patches/name-controls.patch）で変わるので、表の data-testid で見る
+    reached: (page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="row"]')].some(
+          (row) =>
+            !row.closest('[data-testid="new-transaction"]') &&
+            row.querySelector('[data-testid="payee"]')?.textContent.includes("Farm stand") &&
+            row.querySelector('[data-testid="debit"]')?.textContent.includes("12.50")
+        )
+      ),
   },
 };
 const goalIds = (args.goals ?? Object.keys(GOALS).join(",")).split(",");
