@@ -43,6 +43,29 @@ export function tally(results) {
     .join("\n");
 }
 
+// lostness（Smith 1996）。道に迷った度合いを 0（迷いなし）〜 1 近くで表す。L = √((N/S − 1)² + (R/N − 1)²)
+// S は訪れた画面の延べ数、N は訪れた異なる画面の数、R は目的に届くのに最低限要る画面の数。
+// 画面は画面のハッシュ。最初の画面も 1 回訪れたと数え、手を打つたびにそのあとの画面を 1 回訪れたと数える（画面の変わらない手は、
+// 同じ画面への再訪）。合う対象なし・届く前の done は、何も打っていないので数えない。式は原論文で確かめていない（docs の報告）
+export function screensOf(r) {
+  if (!r.start) {
+    return null; // 画面のハッシュを残す前の記録
+  }
+  const visits = [r.start, ...r.steps.filter((s) => s.screen).map((s) => s.screen)];
+  return { S: visits.length, N: new Set(visits).size };
+}
+
+export function lostness({ N, S, R }) {
+  return Math.sqrt((N / S - 1) ** 2 + (R / N - 1) ** 2);
+}
+
+// 目的ごとの R。本当の最短の道は分からないので、届いた回のうち、訪れた異なる画面がいちばん少ない回の N で代える
+// （見つかった最良の道。回数が少ないと R が大きめになり、lostness は小さめに出る）
+export function shortestScreens(results, goal) {
+  const ns = results.filter((r) => r.goal === goal && r.result === "reached").map(screensOf).filter(Boolean).map((s) => s.N);
+  return ns.length ? Math.min(...ns) : null;
+}
+
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 const fixed = (value) => (value === null ? "—" : value.toFixed(1));
 
@@ -53,9 +76,13 @@ const fixed = (value) => (value === null ? "—" : value.toFixed(1));
 export function compareTable(results) {
   const goals = [...new Set(results.map((r) => r.goal))];
   const drivers = [...new Set(results.map((r) => r.driver))];
-  const lines = ["| 目的 | 動かし手 | 届いた | 届いた回の手数 | 画面の変わらない手（1 回あたり） | 合う対象なし（1 回あたり） | Jev の都合 |", "|---|---|---|---|---|---|---|"];
+  const lines = [
+    "| 目的 | 動かし手 | 届いた | 届いた回の手数 | lostness（届いた回） | 画面の変わらない手（1 回あたり） | 合う対象なし（1 回あたり） | Jev の都合 |",
+    "|---|---|---|---|---|---|---|---|",
+  ];
   const notes = [];
   for (const goal of goals) {
+    const R = shortestScreens(results, goal);
     const rate = {};
     for (const driver of drivers) {
       const all = results.filter((r) => r.goal === goal && r.driver === driver);
@@ -63,8 +90,9 @@ export function compareTable(results) {
       const counted = all.filter((r) => !isJevTrouble(r));
       const reached = counted.filter((r) => r.result === "reached");
       rate[driver] = counted.length ? reached.length / counted.length : null;
+      const lost = reached.map(screensOf).filter(Boolean).map((s) => lostness({ ...s, R }));
       lines.push(
-        `| ${goal} | ${driverName(driver)} | ${reached.length}/${counted.length} | ${fixed(mean(reached.map((r) => r.steps.length)))} | ${fixed(mean(counted.map((r) => count(r, (s) => s.changed === false))))} | ${driver === "jev" ? fixed(mean(counted.map((r) => count(r, (s) => s.outcome === "none")))) : "—"} | ${all.length - counted.length || ""} |`
+        `| ${goal} | ${driverName(driver)} | ${reached.length}/${counted.length} | ${fixed(mean(reached.map((r) => r.steps.length)))} | ${lost.length ? `${mean(lost).toFixed(2)}（${Math.min(...lost).toFixed(2)}〜${Math.max(...lost).toFixed(2)}）` : "—"} | ${fixed(mean(counted.map((r) => count(r, (s) => s.changed === false))))} | ${driver === "jev" ? fixed(mean(counted.map((r) => count(r, (s) => s.outcome === "none")))) : "—"} | ${all.length - counted.length || ""} |`
       );
     }
     if (rate.random === undefined || rate.random === null || rate.jev === undefined || rate.jev === null) {

@@ -1,7 +1,7 @@
 // 結果のまとめ（1 回ごとの行、分け方、動かし手の並べ表）のテスト。結果は手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareTable, summaryLine, tally } from "../src/report.mjs";
+import { compareTable, lostness, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
 
 const step = (outcome, changed, p = 0.9) => ({ outcome, changed, actions: 10, asked: [{ top: [{ key: "x", p }] }] });
 const run = (driver, goal, n, result, steps) => ({ driver, goal, run: n, result, steps });
@@ -38,10 +38,10 @@ test("分け方: 動かし手の名前を付けて、4 つに分ける", () => {
 test("並べ表: 目的と動かし手ごとに届いた数と平均。Jev の都合の回は数に入れない", () => {
   const table = compareTable(RESULTS);
   const rows = table.split("\n");
-  assert.ok(rows.includes("| g1 | Jev | 2/2 | 2.0 | 0.0 | 0.0 |  |"));
-  assert.ok(rows.includes("| g1 | でたらめ | 1/2 | 2.0 | 1.5 | — |  |"));
-  assert.ok(rows.includes("| g2 | Jev | 1/1 | 2.0 | 1.0 | 1.0 | 1 |"), "Jev の都合の 1 回は届いた数の分母に入れず、別に書く");
-  assert.ok(rows.includes("| g3 | Jev | 0/1 | — | 1.0 | 1.0 |  |"));
+  assert.ok(rows.includes("| g1 | Jev | 2/2 | 2.0 | — | 0.0 | 0.0 |  |"));
+  assert.ok(rows.includes("| g1 | でたらめ | 1/2 | 2.0 | — | 1.5 | — |  |"));
+  assert.ok(rows.includes("| g2 | Jev | 1/1 | 2.0 | — | 1.0 | 1.0 | 1 |"), "Jev の都合の 1 回は届いた数の分母に入れず、別に書く");
+  assert.ok(rows.includes("| g3 | Jev | 0/1 | — | — | 1.0 | 1.0 |  |"));
 });
 
 test("並べ表の読み方: 易しい目的、読み取りが効く目的、どちらも届かない目的", () => {
@@ -67,4 +67,39 @@ test("並べ表の読み方: でたらめが少し届く目的と、Jev のほ�
   assert.match(table, /g2: でたらめでも半分以上届く（50%）/);
   const lower = compareTable([run("jev", "g9", 1, "reached", [step("ok", true)]), run("jev", "g9", 2, "stuck", [step("ok", false)]), run("jev", "g9", 3, "stuck", [step("ok", false)]), run("random", "g9", 1, "reached", [step("ok", true)]), run("random", "g9", 2, "reached", [step("ok", true)]), run("random", "g9", 3, "limit", [step("ok", true)]), run("random", "g9", 4, "limit", [step("ok", true)]), run("random", "g9", 5, "limit", [step("ok", true)])]);
   assert.match(lower, /g9: Jev がでたらめより届かない（でたらめ 40%、Jev 33%）/);
+});
+
+// 画面のハッシュ付きの回。screens は手ごとのあとの画面（null は合う対象なしなど、何も打っていない手）
+const walk = (driver, goal, n, result, start, screens) => ({
+  driver,
+  goal,
+  run: n,
+  result,
+  start,
+  steps: screens.map((screen) => (screen ? { outcome: "ok", changed: true, actions: 5, asked: [], screen } : { outcome: "none", changed: false, actions: 5, asked: [] })),
+});
+
+test("lostness: 訪れた画面の延べ数と異なる数を数え、Smith の式で出す", () => {
+  // A → B → C（最短）
+  const best = walk("jev", "g1", 1, "reached", "A", ["B", "C"]);
+  // A → D → A → B → B → C。合う対象なしの手は数えない
+  const lost = walk("random", "g1", 1, "reached", "A", ["D", "A", null, "B", "B", "C"]);
+  assert.deepEqual(screensOf(best), { S: 3, N: 3 });
+  assert.deepEqual(screensOf(lost), { S: 6, N: 4 });
+  assert.equal(shortestScreens([best, lost], "g1"), 3);
+  assert.equal(lostness({ N: 3, S: 3, R: 3 }), 0, "最短の道は 0");
+  assert.ok(Math.abs(lostness({ N: 4, S: 6, R: 3 }) - Math.sqrt((4 / 6 - 1) ** 2 + (3 / 4 - 1) ** 2)) < 1e-12);
+  assert.equal(screensOf({ result: "reached", steps: [] }), null, "画面のハッシュがない古い記録は数えない");
+});
+
+test("並べ表の lostness: 届いた回だけ、目的ごとの最良の道を R にして平均と幅を出す", () => {
+  const results = [
+    walk("jev", "g1", 1, "reached", "A", ["B", "C"]),
+    walk("random", "g1", 1, "reached", "A", ["D", "A", "B", "B", "C"]),
+    walk("random", "g1", 2, "limit", "A", ["D", "D"]),
+  ];
+  const rows = compareTable(results).split("\n");
+  const expected = Math.sqrt((4 / 6 - 1) ** 2 + (3 / 4 - 1) ** 2).toFixed(2);
+  assert.ok(rows.includes("| g1 | Jev | 1/1 | 2.0 | 0.00（0.00〜0.00） | 0.0 | 0.0 |  |"));
+  assert.ok(rows.includes(`| g1 | でたらめ | 1/2 | 5.0 | ${expected}（${expected}〜${expected}） | 0.0 | — |  |`), rows.join("\n"));
 });

@@ -85,3 +85,11 @@ test("Jev の答えを手にする: 操作と対象、none、終わりの答え�
   const escape = await chooseWithJev(fakeJev(["escape"]), "app", goal, screen, space, []);
   assert.equal(actionText(escape), "press Escape");
 });
+
+test("直前の操作の文には、押す前の状態を書かない", () => {
+  const box = { path: "/", modal: false, ...parseTree('- checkbox "Off budget"\n- textbox "Name": old') };
+  const space = actionSpace(box, ["New"]);
+  assert.match(space.targets.tap[0].text, /checked=false/, "問いの候補には状態を書く");
+  assert.equal(actionText({ op: "tap", target: space.targets.tap[0] }), 'tap [e1] checkbox "Off budget"');
+  assert.equal(actionText({ op: "type", target: space.targets.type[0] }), 'type [e2] textbox "Name" <- "New"');
+});

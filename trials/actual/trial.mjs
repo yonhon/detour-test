@@ -51,7 +51,14 @@ const GOALS = {
   g2: {
     text: 'Add a new off-budget account named "Trial Wallet" with a starting balance of 50.',
     values: ["Trial Wallet", "50"],
-    reached: async (page) => (await page.getByRole("link", { name: /^Trial Wallet\b/ }).count()) > 0,
+    // サイドバーの「Off budget」のリンクより後に、残高 50.00 の口座として出ていれば届いた。2026-12-12 までは口座の名前だけを
+    // 見ていて、予算の外のチェックを付けずに作った口座も「届いた」にしていた（Jev も、でたらめも。trials/actual/README.md の「結果 6」）
+    reached: async (page) => {
+      const lines = (await bodyTree(page)).split("\n");
+      const off = lines.findIndex((line) => /^\s*- link "Off budget\b/.test(line));
+      const mine = lines.findIndex((line) => /^\s*- link "Trial Wallet 50\.00"/.test(line));
+      return off >= 0 && mine > off;
+    },
   },
   g3: {
     text: 'On the budget page, add a new category group named "Farm".',
@@ -142,6 +149,7 @@ async function solve(browser, goalId, run, driver, jev) {
   const visits = new Map();
   let same = 0;
   let screen = await settle(page);
+  const start = screen.hash; // lostness の、最初に訪れた画面（src/report.mjs）
   let result = "limit";
   for (let step = 1; step <= LIMIT; step += 1) {
     if (await goal.reached(page)) {
@@ -193,7 +201,7 @@ async function solve(browser, goalId, run, driver, jev) {
     visits.set(screen.hash, (visits.get(screen.hash) ?? 0) + 1);
     const note = outcome !== "ok" ? `could not do it (${outcome})` : screen.hash === before ? "nothing changed" : "the screen changed";
     history.push({ action: actionText(choice), result: note });
-    steps.push({ ...record, outcome, changed: screen.hash !== before, statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
+    steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
     if (same >= STUCK || Math.max(...visits.values()) >= STUCK) {
       result = "stuck";
       break;
@@ -204,7 +212,7 @@ async function solve(browser, goalId, run, driver, jev) {
   }
   await page.screenshot({ path: join(OUT, `${driver}-${goalId}-run${run}.png`) });
   await context.close();
-  return { driver, goal: goalId, run, result, steps };
+  return { driver, goal: goalId, run, result, start, steps };
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -226,9 +234,7 @@ try {
   }
 } finally {
   console.log(tally(results));
-  if (DRIVERS.length > 1) {
-    console.log(`\n${compareTable(results)}`);
-  }
+  console.log(`\n${compareTable(results)}`);
   await browser.close();
   const file = join(OUT, `${DRIVERS.join("+")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify(results, null, 1));

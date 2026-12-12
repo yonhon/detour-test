@@ -26,6 +26,7 @@ export const INTERACTIVE = {
   spinbutton: ["tap", "type", "submit"],
   combobox: ["tap", "type", "submit"],
 };
+const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
 const LIVE = new Set(["status", "alert", "log"]);
 const TEXT_LIMIT = 6000;
 
@@ -120,6 +121,11 @@ export function parseTree(tree) {
         if (key in node.attrs) {
           element[key] = node.attrs[key] === true ? true : node.attrs[key];
         }
+      }
+      // 付いていないチェックは、木に [checked] が出ないだけなので、false と明示する。書かないと、付いているのか分からない
+      // （2026-12-12 の g2 で、Jev は「Off budget」のチェックボックスを 0.05 しか選ばず、付けないまま口座を作った）
+      if (CHECKABLE.has(node.role) && !("checked" in element)) {
+        element.checked = false;
       }
       element.disabled = Boolean(node.attrs.disabled);
       element.operations = element.disabled ? [] : operations;

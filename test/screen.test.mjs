@@ -62,6 +62,7 @@ test("要素の表: 操作できる部品だけ、状態と、役割ごとの順
   assert.equal(byName.e6.value, "Farm stand");
   assert.deepEqual(byName.e6.operations, ["tap", "type", "submit"]);
   assert.equal(byName.e7.checked, true);
+  assert.equal(byName.e1.checked, undefined, "チェックの付かない部品には書かない");
 });
 
 test("画面の文と通知: 操作できない文は全部、通知は中の文をつないで", () => {
@@ -128,4 +129,17 @@ test("落ち着かなければ、timeout で settled: false を返す", async ()
   } finally {
     page.restore();
   }
+});
+
+test("付いていないチェックボックスは checked: false と明示する", () => {
+  const { elements } = parseTree(['- checkbox "Off budget"', '- radio "Monthly" [checked]', '- switch "Dark"', '- checkbox "Mixed" [checked=mixed]'].join("\n"));
+  assert.deepEqual(
+    elements.map((e) => [e.name, e.checked]),
+    [
+      ["Off budget", false],
+      ["Monthly", true],
+      ["Dark", false],
+      ["Mixed", "mixed"],
+    ]
+  );
 });
