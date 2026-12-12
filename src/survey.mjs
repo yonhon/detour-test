@@ -6,6 +6,7 @@
 //   指せない部品:   部品の探し方（src/screen.mjs の locate）が、そのアプリの読み上げの木に合っているか（道具の誤り）
 //   覆われた・見えない部品: どれだけ候補から外しているか。いつも覆われている部品は、外しすぎの疑い
 //   画面の種類:     でたらめが画面を回れているか（1 種類なら、開き方か待ち方が合っていない）
+//   読めない iframe: 中を読めない iframe があれば、その中の部品は Jev に見えない（道具の誤り）
 import { masked } from "./replay.mjs";
 
 // 見立ての目安（Actual で見た値から決めた、おおよその線）
@@ -79,6 +80,7 @@ export function surveyTally(steps) {
   const failed = acts.filter(isMiss);
   const mismatched = acts.filter((s) => failReason(s.outcome) === VALUE_MISMATCH);
   const toolMiss = acts.filter((s) => s.outcome === "tool-miss");
+  const unreadFrames = steps.filter((s) => (s.unreadFrames ?? 0) > 0);
   const shapes = new Map();
   for (const s of steps) {
     if (!shapes.has(s.shape)) shapes.set(s.shape, masked(s.path));
@@ -115,6 +117,8 @@ export function surveyTally(steps) {
     mismatched: mismatched.length,
     mismatchedSamples: [...new Set(mismatched.map((s) => s.chosen))].slice(0, 3),
     toolMiss: toolMiss.length,
+    unreadFrames: unreadFrames.length,
+    unreadFramePaths: count(unreadFrames.map((s) => masked(s.path))),
     toolMissSamples: [...new Set(toolMiss.map((s) => s.chosen))].slice(0, 5),
     coveredAvg: steps.length ? steps.reduce((sum, s) => sum + s.covered.length, 0) / steps.length : 0,
     invisibleAvg: steps.length ? steps.reduce((sum, s) => sum + s.invisible, 0) / steps.length : 0,
@@ -163,6 +167,12 @@ export function surveyVerdicts(t) {
       ? { ok: true, line: "指せない部品はなかった" }
       : { ok: false, line: `指せない部品が ${t.toolMiss} 手あった。部品の探し方（src/screen.mjs の locate、parseLine）が、このアプリの読み上げの木に合っていない（道具の誤り）` },
     coveredVerdict(t),
+    t.unreadFrames === 0
+      ? { ok: true, line: "中を読めない iframe はなかった" }
+      : {
+          ok: false,
+          line: `中を読めない iframe が ${t.unreadFrames} 手で出た（${t.unreadFramePaths.map(([p, n]) => `${p} ${n}`).join("、")}）。その中の部品は Jev に見えない（道具の誤り。src/screen.mjs の withFrames）`,
+        },
   ];
 }
 

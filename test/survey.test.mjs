@@ -76,12 +76,24 @@ test("見立ては、目安を超えたものに △ を付ける", () => {
   assert.match(report, /○ 名前のない部品はなかった/);
 });
 
+// 覆われた部品の見立て（試し押しの結果を言う行）
+const covered = (t) => surveyVerdicts(t).find((v) => /試し押し|覆われたと見て外した部品はなかった/.test(v.line));
+
 test("覆われたと見て外した部品の試し押しで、押せたものがあれば外しすぎと言う", () => {
   const none = surveyTally([step({ coveredChecks: [{ label: 'button "Unpin"', clickable: false }] }), step({ shape: "s2" })]);
   assert.equal(none.coveredChecked, 1);
-  assert.match(surveyVerdicts(none).at(-1).line, /1 個試し押しし、どれも押せなかった/);
-  assert.ok(surveyVerdicts(none).at(-1).ok);
+  assert.match(covered(none).line, /1 個試し押しし、どれも押せなかった/);
+  assert.ok(covered(none).ok);
   const over = surveyTally([step({ coveredChecks: [{ label: 'button "A"', clickable: true }, { label: 'button "B"', clickable: null }] }), step({ shape: "s2" })]);
   assert.equal(over.coveredChecked, 1);
-  assert.match(surveyVerdicts(over).at(-1).line, /1 個は押せた（button "A"）。押せない部品の見分けが外しすぎている/);
+  assert.match(covered(over).line, /1 個は押せた（button "A"）。押せない部品の見分けが外しすぎている/);
+});
+
+test("中を読めない iframe が出た手があれば、△ にする", () => {
+  const ok = surveyTally([step(), step({ shape: "s2" })]);
+  assert.match(surveyVerdicts(ok).at(-1).line, /中を読めない iframe はなかった/);
+  const bad = surveyTally([step({ unreadFrames: 1, path: "/shoppinglist" }), step({ shape: "s2" })]);
+  const v = surveyVerdicts(bad).at(-1);
+  assert.equal(v.ok, false);
+  assert.match(v.line, /中を読めない iframe が 1 手で出た（\/shoppinglist 1）/);
 });

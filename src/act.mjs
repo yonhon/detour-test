@@ -1,5 +1,47 @@
 // 手を行う部品。src/run-trial.mjs（Jev・でたらめ・寄り道つき）、src/run-replay.mjs（記録の再生）、src/run-survey.mjs（下見）で使う。
+import { report, sameInput } from "./invariants.mjs";
 import { locate } from "./screen.mjs";
+
+// 通信が落ち着くのを待つ。track を呼んだあとに始まった通信が全部終わり、idle ミリ秒のあいだ新しい通信がなければ落ち着いたとみる
+// （前から続いている通信は数えない）。timeout で打ち切る
+function track(page) {
+  let inflight = 0;
+  let last = Date.now();
+  const start = () => {
+    inflight += 1;
+    last = Date.now();
+  };
+  const end = () => {
+    inflight = Math.max(0, inflight - 1);
+    last = Date.now();
+  };
+  page.on("request", start);
+  page.on("requestfinished", end);
+  page.on("requestfailed", end);
+  return async ({ idle = 300, timeout = 3000 } = {}) => {
+    const begun = Date.now();
+    try {
+      while (Date.now() - begun < timeout && !(inflight === 0 && Date.now() - last >= idle)) {
+        await page.waitForTimeout(50);
+      }
+    } finally {
+      page.off("request", start);
+      page.off("requestfinished", end);
+      page.off("requestfailed", end);
+    }
+  };
+}
+
+// 打ち終えた直後の欄の値（shown）が、通信が落ち着いたあとも残っているか。書き換わっていれば、見張り
+// （src/invariants.mjs の watchPage）に input-changed を渡す。打った直後から欄が受け付けなかった値（数の欄の文字）は、
+// あとからの書き換えではないので比べない。欄が消えた（画面が移った）ときと、値を読めない欄も見ない
+async function checkKept(page, loc, element, value, shown, settled) {
+  await settled();
+  const now = await loc.inputValue({ timeout: 1000 }).catch(() => null);
+  if (shown !== null && now !== null && !sameInput(shown, now)) {
+    report(page, { kind: "input-changed", detail: `入れた値が書き換わった: ${element.role} "${element.name}" に "${value}" を入れたが、通信のあと "${now}"` });
+  }
+}
 
 // 手を行う。返すのは "ok"、"tool-miss"（要素を指せなかった。道具の誤り）、"failed: 理由"
 export async function perform(page, screen, choice) {
@@ -43,7 +85,16 @@ export async function perform(page, screen, choice) {
       }
       await loc.selectOption({ index }, { timeout: 5000 });
     } else {
-      await loc.fill(choice.target.value, { timeout: 5000 });
+      // 欄に入ると、前の欄から離れたことで裏の読み込みが始まることがある（Grocy は、品目の欄を離れると品目を読み込み、
+      // 返ってくると数を既定の値に戻す）。入れる前から通信を数え、落ち着いたあとも入れた値のままかを見る。submit は、
+      // 確定（Enter）の前に見る
+      // 値は、欄を空にしてから 1 文字ずつ打つ。人と同じくキーを打たないと、打つと候補が出る欄（Grocy の品目の欄）は
+      // 候補を出さず、品目が決まらない（2026-12-13。fill で流し込むと、保存で「品目が空」になった）
+      const settled = track(page);
+      await loc.fill("", { timeout: 5000 });
+      await loc.pressSequentially(choice.target.value, { delay: 10, timeout: 5000 });
+      const shown = await loc.inputValue({ timeout: 1000 }).catch(() => null);
+      await checkKept(page, loc, choice.target.element, choice.target.value, shown, settled);
       if (choice.op === "submit") {
         await loc.press("Enter", { timeout: 5000 });
       }

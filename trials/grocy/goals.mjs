@@ -16,11 +16,9 @@ export const setBase = (value) => {
 // 判定に使う表を API で読む
 const read = (page, tables) =>
   page.evaluate(async (tables) => {
-    const out = {};
-    for (const table of tables) {
-      out[table] = await (await fetch(`/api/objects/${table}`)).json();
-    }
-    return out;
+    // 並べて読む（通信に遅れを入れた回で、1 つずつ読むと表の数だけ待つ）
+    const rows = await Promise.all(tables.map(async (table) => (await fetch(`/api/objects/${table}`)).json()));
+    return Object.fromEntries(tables.map((table, i) => [table, rows[i]]));
   }, tables);
 
 export const BASE_TABLES = ["chores_log", "shopping_list", "stock_log"];
@@ -42,7 +40,8 @@ const FREEZER = 6;
 const go = (page, path) => page.goto(new URL(path, page.url()).href, { waitUntil: "load" });
 
 // 名前のない選ぶ欄に打って、Tab で候補に決める
-// 決めたあと、品目の情報（単位、置き場所、既定の数）を読み込み終えるまで待つ。待たずに数を入れると、読み込みが数を 1 に戻す
+// 決めたあと、品目の情報（単位、置き場所、既定の数）を読み込み終えるまで待つ。待たずに数を入れると、読み込みが返ってきて
+// 数を 1 に戻す。これはアプリのバグ（README.md の「目的」）。ここでは判定を見るために待つ
 async function pick(page, id, text) {
   const box = page.locator(`#${id}`);
   await box.click();

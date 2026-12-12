@@ -86,15 +86,13 @@ const TABLES = ["products", "stock", "stock_log", "locations", "shopping_list", 
 export const snapshot = (page) =>
   page.evaluate(async (tables) => {
     try {
-      const out = {};
-      for (const table of tables) {
-        const response = await fetch(`/api/objects/${table}`);
-        if (!response.ok) {
-          return null;
-        }
-        out[table] = await response.json();
+      // 表を並べて読む（通信に遅れを入れた回で、1 つずつ読むと表の数だけ待つ）
+      const responses = await Promise.all(tables.map((table) => fetch(`/api/objects/${table}`)));
+      if (responses.some((response) => !response.ok)) {
+        return null;
       }
-      return out;
+      const rows = await Promise.all(responses.map((response) => response.json()));
+      return Object.fromEntries(tables.map((table, i) => [table, rows[i]]));
     } catch {
       return null;
     }

@@ -12,7 +12,7 @@ import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText, flatActions } from "./decide.mjs";
 import { randomOf } from "./random.mjs";
 import { shapeHash } from "./replay.mjs";
-import { locate, screenForChoice, settle } from "./screen.mjs";
+import { locate, rootOf, screenForChoice, settle } from "./screen.mjs";
 import { label, surveyReport, surveyTally, unnamedKey, unnamedOf } from "./survey.mjs";
 
 // 名前のない部品の HTML の様子（直す所を探す手がかり）。ページの中で動くので、外の名前を使わない
@@ -47,7 +47,7 @@ const hintOf = (el) => {
 };
 
 async function hint(screen, element) {
-  return screen.root
+  return rootOf(screen.root, element.frame)
     .getByRole(element.role)
     .nth(element.nth)
     .evaluate(hintOf, null, { timeout: 2000 })
@@ -77,7 +77,7 @@ export async function runSurvey(app, args, { out }) {
           const shape = shapeHash(screen.path, screen.tree);
           const unnamed = [];
           for (const element of unnamedOf(screen.elements)) {
-            const at = `${shape} ${element.role} ${element.nth}`;
+            const at = `${shape} ${element.frame ?? ""}|${element.role} ${element.nth}`;
             if (!hints.has(at)) {
               hints.set(at, await hint(screen, element));
             }
@@ -112,6 +112,7 @@ export async function runSurvey(app, args, { out }) {
             present: screen.elements.filter((e) => !e.invisible).map(label),
             covered: screen.elements.filter((e) => e.covered).map(({ role, name }) => ({ role, name })),
             invisible: screen.elements.filter((e) => e.invisible).length,
+            unreadFrames: screen.unreadFrames ?? 0,
             unnamed,
             coveredChecks,
             op: choice.op,

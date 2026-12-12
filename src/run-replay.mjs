@@ -3,13 +3,14 @@
 // コマンドは detour.mjs（README.md の「記録を再生する」）。Jev を呼ばないので、キーは要らない。
 //   --goals、--runs、--drivers で、再生する回を絞る（既定は全部）
 //   --fault は、壊れを仕込む差分の壊れ。記録した回と同じものを渡す
+//   --latency は、通信の遅れ（ミリ秒）。既定は、記録した回の遅れ
 //   --force は、始めの画面の形（数字と ID を伏せた画面のハッシュ）が記録と違っても再生する
 // 寄り道つきの回（detour）は、寄り道の確かめ（src/detour.mjs）も同じ手順でくり返し、指摘の種類を記録と比べる。
 // 別のアプリの記録は再生しない。アプリの版が記録と違えば知らせる。
 import { readFileSync } from "node:fs";
 import { perform } from "./act.mjs";
 import { appInfo, hasUndo, snapshotOf } from "./app.mjs";
-import { launchFor } from "./browser.mjs";
+import { launchFor, slowNetwork } from "./browser.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { appMismatch, choiceOf, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
@@ -18,6 +19,8 @@ import { screenForChoice, settle } from "./screen.mjs";
 async function replay(app, args, browser, run) {
   const goal = app.goals[run.goal];
   const { context, page, watcher } = await app.fresh(browser, { fault: args.fault });
+  // 記録した回と同じ通信の遅れで流す（--latency で変えられる）
+  await slowNetwork(page, Number(args.latency ?? run.latency ?? 0));
   const checking = run.driver === "detour";
   const findings = [];
   const steps = [];

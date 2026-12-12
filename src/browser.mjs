@@ -57,3 +57,13 @@ export async function launch() {
 
 // アプリの部品の launch か、既定の launch
 export const launchFor = (app) => (app.launch ? app.launch() : launch());
+
+// 通信に遅れを入れる（Chrome の DevTools の通信の真似）。裏の読み込みが返る前に次の手が行われる形（入れた値が、あとで
+// 返ってきた読み込みに書き換えられる。2026-12-13 の Grocy）を起こしやすくする。0 なら何もしない
+export async function slowNetwork(page, latency) {
+  if (!latency) {
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency, downloadThroughput: -1, uploadThroughput: -1 });
+}

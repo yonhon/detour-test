@@ -7,13 +7,17 @@
 //   どの動かし手でも、例外・コンソールのエラー・5xx は毎手拾う
 //   --random-runs は、でたらめの回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
 //   --fault は、壊れを仕込む差分を当てたときに、起こす壊れ（README.md の「壊れないかを見る」）
+//   --latency は、アプリを開いたあとの通信の遅れ（ミリ秒。既定 0）。記録に残し、再生でも同じ遅れで流す
+//   （src/browser.mjs の slowNetwork）。裏の読み込みが入れた値を書き換える形（src/act.mjs の入れた値の確かめ）は、
+//   次の手が読み込みの返る前に行われたときだけ起きる。手のあとに画面が落ち着くのを待つので、Jev の流れで起こすには、
+//   遅れを数秒にする必要がある（2026-12-13、Grocy の Consume で、1 秒の遅れでは起きなかった）
 //   jev か detour を流すときだけ、環境変数 TYPESAFE_API_KEY が要る
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
 import { randomOf } from "./random.mjs";
 import { appInfo, capabilityNote, goalIdsOf, hasUndo, snapshotOf } from "./app.mjs";
-import { launchFor } from "./browser.mjs";
+import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "./decide.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
@@ -76,6 +80,8 @@ export async function runTrial(app, args, { out }) {
   async function solve(browser, goalId, run, driver, jev) {
     const goal = app.goals[goalId];
     const { context, page, watcher } = await app.fresh(browser, { fault: FAULT });
+    const latency = Number(args.latency ?? 0);
+    await slowNetwork(page, latency);
     const random = randomOf(SEED * 1000 + run * 100 + goalSeed(goalId));
     const steps = [];
     const history = [];
@@ -204,7 +210,7 @@ export async function runTrial(app, args, { out }) {
     collect(steps.length, watcher.drain());
     await page.screenshot({ path: join(out, `${driver}-${goalId}-run${run}.png`), timeout: 10000 }).catch(() => {});
     await context.close();
-    return { app: info, driver, goal: goalId, run, result, start, startShape, startTree, steps, findings, ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
+    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
   }
 
   mkdirSync(out, { recursive: true });

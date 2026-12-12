@@ -113,7 +113,9 @@ function unquote(text) {
 }
 
 // 木を、要素の表・画面の文・通知に分ける。要素の index は e1、e2 … の順。nth は、同じ役割の部品の中での順番
-// （押せない部品も数える。getByRole(role).nth(nth) で指すため）
+// （押せない部品も数える。getByRole(role).nth(nth) で指すため）。
+// iframe の中の部品（readScreen が「- iframe:」の下に差し込んだ木）には、どの iframe かを frame に付ける（"0" は
+// 1 つ目の iframe、"0.1" はその中の 2 つ目）。nth は iframe ごとに数える（getByRole は iframe の中まで探さないので）
 export function parseTree(tree) {
   const elements = [];
   const text = [];
@@ -121,9 +123,22 @@ export function parseTree(tree) {
   const counts = {};
   let live = null; // いま中にいる通知 { depth, parts }
   let last = null;
+  const frames = [{ depth: -1, path: null, children: 0 }]; // いま中にいる iframe
   for (const line of tree.split("\n")) {
     const node = parseLine(line);
     if (!node) {
+      continue;
+    }
+    while (frames.length > 1 && node.depth <= frames.at(-1).depth) {
+      frames.pop();
+    }
+    const frame = frames.at(-1).path;
+    if (node.role === "iframe") {
+      const parent = frames.at(-1);
+      const index = parent.children;
+      parent.children += 1;
+      frames.push({ depth: node.depth, path: parent.path === null ? String(index) : `${parent.path}.${index}`, children: 0 });
+      last = null;
       continue;
     }
     if (live && node.depth <= live.depth) {
@@ -149,8 +164,9 @@ export function parseTree(tree) {
     }
     const operations = INTERACTIVE[node.role];
     if (operations) {
-      const nth = (counts[node.role] = (counts[node.role] ?? -1) + 1);
-      const element = { index: `e${elements.length + 1}`, role: node.role, name: node.name ?? "", nth };
+      const key = frame === null ? node.role : `${frame}|${node.role}`;
+      const nth = (counts[key] = (counts[key] ?? -1) + 1);
+      const element = { index: `e${elements.length + 1}`, role: node.role, name: node.name ?? "", nth, ...(frame === null ? {} : { frame }) };
       if (node.text !== null && operations.includes("type")) {
         element.value = node.text;
       }
@@ -236,8 +252,58 @@ export async function readScreen(page, retries = 2) {
     }
     return readScreen(page, retries - 1);
   }
+  const framed = await withFrames(root, tree);
+  tree = framed.tree;
   const path = new URL(page.url()).pathname;
-  return { root, modal, path, tree, hash: screenHash(path, tree), ...parseTree(tree) };
+  return { root, modal, path, tree, hash: screenHash(path, tree), unreadFrames: framed.unread, ...parseTree(tree) };
+}
+
+// iframe の中の部品の入れ物。frame は parseTree が付ける印（"0"、"0.1"）。なければ root のまま
+export function rootOf(root, frame) {
+  let r = root;
+  for (const k of frame === undefined || frame === null ? [] : String(frame).split(".")) {
+    r = r.locator("iframe").filter({ visible: true }).nth(Number(k)).contentFrame().locator("body");
+  }
+  return r;
+}
+
+// 読み上げの木（ariaSnapshot）は、iframe の中を読まず「- iframe」の 1 行だけを出す。Grocy の Add・Edit は iframe の
+// ダイアログで開き、中の欄とボタンが Jev に見えなかった（2026-12-13）。見える iframe を順に読み、その行の下に字下げして
+// 差し込む。木の iframe の行の数と、見える iframe の数が合わなければ、どれがどれか分からないので差し込まない。
+// 読めなかった iframe の数を unread で返す（下見で数える）。入れ子は 2 段まで
+const FRAME_LINE = /^(\s*)- iframe\b[^:]*$/;
+
+async function withFrames(root, tree, level = 0) {
+  const lines = tree.split("\n");
+  const at = lines.flatMap((line, i) => (FRAME_LINE.test(line) ? [i] : []));
+  if (at.length === 0) {
+    return { tree, unread: 0 };
+  }
+  const frames = root.locator("iframe").filter({ visible: true });
+  if (level >= 2 || (await frames.count().catch(() => -1)) !== at.length) {
+    return { tree, unread: at.length };
+  }
+  let unread = 0;
+  for (let k = at.length - 1; k >= 0; k -= 1) {
+    const body = frames.nth(k).contentFrame().locator("body");
+    let inner = null;
+    try {
+      const read = await withFrames(body, await body.ariaSnapshot({ timeout: 3000 }), level + 1);
+      inner = read.tree;
+      unread += read.unread;
+    } catch {
+      inner = null;
+    }
+    if (!inner || !inner.trim()) {
+      unread += 1;
+      continue;
+    }
+    const i = at[k];
+    const indent = `${FRAME_LINE.exec(lines[i])[1]}  `;
+    lines[i] = `${lines[i]}:`;
+    lines.splice(i + 1, 0, ...inner.split("\n").map((line) => indent + line));
+  }
+  return { tree: lines.join("\n"), unread };
 }
 
 // 画面が落ち着くまで待ってから読む。quiet ミリ秒のあいだ画面のハッシュが変わらなければ落ち着いたとみる。timeout までに
@@ -262,8 +328,8 @@ export async function settle(page, { quiet = 750, interval = 250, timeout = 8000
 }
 
 // 要素を指す。名前が木と違えば、指し方の誤り（道具の誤り）として null
-export async function locate(root, { role, nth, name }) {
-  const loc = root.getByRole(role).nth(nth);
+export async function locate(root, { role, nth, name, frame }) {
+  const loc = rootOf(root, frame).getByRole(role).nth(nth);
   if (!(await loc.count())) {
     return null;
   }
@@ -416,9 +482,12 @@ const onTop = (el, [x, y]) => {
 };
 
 // 調べた結果を要素に付け、押せない部品は操作を空にする（要素の表には残す）。hits は役割 → 結果の並び（nth の順）
+// hits の鍵は、役割（iframe の中の部品は「frame|役割」。hitKey）
+export const hitKey = (element) => (element.frame === undefined ? element.role : `${element.frame}|${element.role}`);
+
 export function applyHits(elements, hits) {
   return elements.map((element) => {
-    const hit = hits[element.role]?.[element.nth];
+    const hit = hits[hitKey(element)]?.[element.nth];
     if (!hit || hit === "ok" || element.operations.length === 0) {
       return element;
     }
@@ -434,29 +503,52 @@ export async function hitTest(screen) {
   const page = screen.root.page();
   const hits = {};
   let moved = false;
-  for (const role of [...new Set(screen.elements.map((element) => element.role))]) {
-    const found = await screen.root
+  // 役割ごと（iframe の中の部品は、iframe と役割ごと）に調べる。iframe の中の点は iframe の左上からなので、マウスを
+  // 載せるときは、iframe の中身の左上（ページの座標）を足す
+  const groups = new Map();
+  for (const element of screen.elements) {
+    groups.set(hitKey(element), { role: element.role, frame: element.frame });
+  }
+  for (const [key, { role, frame }] of groups) {
+    const root = rootOf(screen.root, frame);
+    const found = await root
       .getByRole(role)
       .evaluateAll(hitAll)
       .catch(() => []);
+    const offset = await frameOffset(screen.root, frame);
     for (const [nth, h] of found.entries()) {
       // 覆いの下でスクロールされた部品は点を持たない（マウスを載せる所がない）
-      if (h.hit !== "covered" || h.x === undefined) continue;
-      await page.mouse.move(h.x, h.y);
+      if (h.hit !== "covered" || h.x === undefined || !offset) continue;
+      await page.mouse.move(h.x + offset.x, h.y + offset.y);
       moved = true;
-      const top = await screen.root
+      const top = await root
         .getByRole(role)
         .nth(nth)
         .evaluate(onTop, [h.x, h.y], { timeout: 1000 })
         .catch(() => false);
       if (top) h.hit = "ok";
     }
-    hits[role] = found.map((h) => h.hit);
+    hits[key] = found.map((h) => h.hit);
   }
   if (moved) {
     await rest(page);
   }
   return { ...screen, elements: applyHits(screen.elements, hits) };
+}
+
+// iframe の中身の左上の、ページの座標。iframe の外なら 0。読めなければ null（マウスで確かめ直さない）
+async function frameOffset(root, frame) {
+  if (frame === undefined || frame === null) {
+    return { x: 0, y: 0 };
+  }
+  const parts = String(frame).split(".");
+  const iframe = rootOf(root, parts.length > 1 ? parts.slice(0, -1).join(".") : undefined)
+    .locator("iframe")
+    .filter({ visible: true })
+    .nth(Number(parts.at(-1)));
+  const box = await iframe.boundingBox().catch(() => null);
+  const edge = await iframe.evaluate((el) => ({ x: el.clientLeft, y: el.clientTop }), null, { timeout: 1000 }).catch(() => null);
+  return box && edge ? { x: box.x + edge.x, y: box.y + edge.y } : null;
 }
 
 // マウスを画面の右上の隅へよける

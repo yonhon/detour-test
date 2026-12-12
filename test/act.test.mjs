@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { perform } from "../src/act.mjs";
 import { launch } from "../src/browser.mjs";
+import { watchPage } from "../src/invariants.mjs";
 import { readScreen, screenForChoice } from "../src/screen.mjs";
 
 let browser = null;
@@ -87,6 +88,53 @@ test("透明な入力にラベルがあれば、押せるかをラベルで見�
     assert.equal(Boolean(element.covered), false);
     assert.equal(await perform(page, screen, { op: "tap", target: { element } }), "ok");
     assert.equal(await page.isChecked("#spoiled"), true);
+  } finally {
+    await context.close();
+  }
+});
+
+// 品目の欄を離れると、品目の読み込み（遅れて返る）が始まり、返ってくると数を 1 に戻す画面（Grocy の Consume の形）
+const RACE = `<!DOCTYPE html><label>Product <input id="product"></label><label>Amount <input id="amount" value="1"></label>
+<label>Note <input id="note"></label>
+<script>
+  document.getElementById("product").addEventListener("blur", async () => {
+    await fetch("/api/product");
+    document.getElementById("amount").value = "1";
+  });
+</script>`;
+
+test("入れた値が、通信のあとで書き換わったら input-changed を指摘する。書き換わらなければ指摘しない", async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const context = await browser.newContext();
+  try {
+    await context.route("http://detour.test/**", async (route) => {
+      if (route.request().url().endsWith("/api/product")) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.fulfill({ body: "{}" });
+      } else {
+        await route.fulfill({ contentType: "text/html", body: RACE });
+      }
+    });
+    const page = await context.newPage();
+    const watcher = watchPage(page);
+    await page.goto("http://detour.test/");
+    const screen = await readScreen(page);
+    const el = (name) => screen.elements.find((e) => e.name === name);
+    const act = (name, value) => perform(page, screen, { op: "type", target: { element: el(name), value } });
+
+    assert.equal(await act("Product", "Yogurt"), "ok");
+    assert.equal(await act("Amount", "2"), "ok");
+    const found = watcher.drain();
+    assert.equal(found.length, 1);
+    assert.equal(found[0].kind, "input-changed");
+    assert.match(found[0].detail, /textbox "Amount" に "2" を入れたが、通信のあと "1"/);
+
+    // 読み込みの始まらない欄では、指摘しない
+    assert.equal(await act("Note", "fresh"), "ok");
+    assert.deepEqual(watcher.drain(), []);
   } finally {
     await context.close();
   }

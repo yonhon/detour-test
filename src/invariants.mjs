@@ -6,6 +6,7 @@
 //   読み直し: データも画面も変わらない
 //   元に戻してやり直す: 戻すと変更の前のデータに、やり直すと変更の後のデータに戻る
 //   窓を開いてキャンセル: データは変わらず、画面は開く前に戻る
+//   入力欄に入れる: 通信が落ち着いたあとも、入れた値のまま（src/act.mjs の perform が見る）
 
 // 指摘の種類。break は壊れ（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
 export const KINDS = {
@@ -19,7 +20,34 @@ export const KINDS = {
   "redo-wrong": "break", // やり直すと、後と違うデータになった
   "cancel-data": "break", // 窓をキャンセルしたのにデータが変わった
   "cancel-screen": "note", // 窓をキャンセルしても、開く前の画面に戻らない
+  "input-changed": "break", // 入れた値が、そのあと黙って書き換わった（裏の読み込みが返ってきて書き換えた、など）
 };
+
+// 入れた値と、通信が落ち着いたあとの欄の値が同じか。空白と大文字小文字の違い、数の書き方の違い（2 と 2.0、1,000 と 1000、
+// $12.50 と 12.5）、候補で補われた形（Chee → Cheese）は同じとみる（アプリが整えただけで、入れたものは失われていない）。
+// 2026-12-13、Grocy で品目を選んですぐ数に 2 を入れると、品目の読み込みが返ってきて 1 に戻した
+export function sameInput(typed, now) {
+  const norm = (x) => String(x ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const a = norm(typed);
+  const b = norm(now);
+  if (a === b) {
+    return true;
+  }
+  // 数は、記号と区切りを除いて数として比べる（数のときは、先頭が同じでも別の数とみる。2 が 25 になったら書き換わり）
+  const NUMBER = /^-?\d[\d,]*(\.\d+)?$|^-?\.\d+$/;
+  const number = (x) => {
+    const digits = x.replace(/[^\d.,-]/g, "");
+    return NUMBER.test(digits) ? Number(digits.replace(/,/g, "")) : NaN;
+  };
+  if (NUMBER.test(a)) {
+    return number(a) === number(b);
+  }
+  return a !== "" && b.startsWith(a);
+}
+
+// ページの見張り（watchPage）。手を行う部品（src/act.mjs）が、見つけた指摘を見張りに渡すため
+const watchers = new WeakMap();
+export const report = (page, finding) => watchers.get(page)?.push(finding);
 
 // 写しを、表ごとに id で並べた文字に直す（行の並びの違いは比べない）
 export function normalize(snapshot) {
@@ -127,6 +155,7 @@ export function isExternal(where, pageUrl) {
 // 例外、コンソールのエラー、5xx を拾い続ける。drain() で、前に drain してからのぶんを指摘の形で返す
 export function watchPage(page) {
   let found = [];
+  watchers.set(page, { push: (finding) => found.push(finding) });
   page.on("pageerror", (error) => found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300) }));
   page.on("console", (message) => {
     if (message.type() === "error") {

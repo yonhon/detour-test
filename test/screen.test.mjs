@@ -196,3 +196,30 @@ test("parseTree: 包まれた行も部品に数え、同じ役割の nth がペ�
     ]
   );
 });
+
+test("parseTree: iframe の中の部品に frame を付け、nth を iframe ごとに数える", () => {
+  const tree = [
+    '- button "Save"',
+    "- dialog:",
+    "  - iframe:",
+    '    - textbox "Name"',
+    '    - button "Save"',
+    "    - iframe:",
+    '      - button "Deep"',
+    '    - button "Cancel"',
+    "  - iframe:",
+    '    - button "Other"',
+    '- button "After"',
+  ].join("\n");
+  const { elements } = parseTree(tree);
+  const pick = (e) => [e.name, e.frame, e.nth];
+  assert.deepEqual(elements.map(pick), [
+    ["Save", undefined, 0],
+    ["Name", "0", 0],
+    ["Save", "0", 0],
+    ["Deep", "0.0", 0],
+    ["Cancel", "0", 1],
+    ["Other", "1", 0],
+    ["After", undefined, 1],
+  ]);
+});

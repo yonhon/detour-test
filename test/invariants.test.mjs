@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakReport, breakTally, cancelFindings, diffSnapshots, reloadFindings, treeDiff, undoFindings, isExternal } from "../src/invariants.mjs";
+import { breakReport, breakTally, cancelFindings, diffSnapshots, isExternal, reloadFindings, sameInput, treeDiff, undoFindings } from "../src/invariants.mjs";
 
 const base = { accounts: [{ id: "a", name: "Cash" }, { id: "b", name: "Bank" }] };
 const added = { accounts: [...base.accounts, { id: "c", name: "Trial Wallet" }] };
@@ -67,4 +67,18 @@ test("isExternal は、ページと別のサーバーの出どころだけ", () 
   assert.equal(isExternal("http://localhost:3001/@vite/client", "http://localhost:3001/budget"), false);
   assert.equal(isExternal(undefined, "http://localhost:3001/budget"), false);
   assert.equal(isExternal("chrome-extension://abc/x.js", "http://localhost:3001/"), false);
+});
+
+test("入れた値と欄の値: 書き方の違いは同じとみて、ほかの値に変わったら違うとみる", () => {
+  assert.equal(sameInput("2", "2"), true);
+  assert.equal(sameInput("2", "2.0"), true);
+  assert.equal(sameInput("1000", "1,000"), true);
+  assert.equal(sameInput("12.5", "$12.50"), true);
+  assert.equal(sameInput(" Farm  stand ", "farm stand"), true);
+  assert.equal(sameInput("Chee", "Cheese"), true);
+  // Grocy の形: 2 を入れたのに、品目の読み込みが返ってきて 1 に戻した
+  assert.equal(sameInput("2", "1"), false);
+  assert.equal(sameInput("2", "25"), false);
+  assert.equal(sameInput("2", ""), false);
+  assert.equal(sameInput("Farm", "Food"), false);
 });
