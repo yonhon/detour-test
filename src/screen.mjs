@@ -282,7 +282,8 @@ export async function locate(root, { role, nth, name }) {
 //              または、点が画面か祖先の見える範囲の外で、画面全体の覆い（案内のツアー）の下にある（このときは x, y を返さない）。
 //              または、点の一番上が部品の祖先か、部品が親の箱の後ろに回った負の z-index の祖先の中にある
 //   ok:        それ以外。点が祖先の見える範囲の外（入れ物の中でスクロールされている）なら、Playwright が押す前にスクロールする
-//              （2026-12-12、予算の表の金額のボタンがそうだった。ここを外すと、押せる部品を 10 個以上隠した）
+//              （2026-12-12、予算の表の金額のボタンがそうだった。ここを外すと、押せる部品を 10 個以上隠した）。
+//              ページごとスクロールして、画面に張り付いた見出しの下に入った部品も、スクロールし直して押せる
 // 返すのは、要素ごとに { hit, x, y }。ページの中で動くので、外の名前を使わない（Playwright は関数の本体だけを送る）
 const hitAll = (els) => {
   // 画面全体の覆い（案内のツアー）。画面の左上と右下の隅で一番上の部品から祖先をたどり、画面をまるごと覆う最初のものが
@@ -301,8 +302,9 @@ const hitAll = (els) => {
   return els.map((el) => {
     let target = el;
     let r = target.getBoundingClientRect();
-    if (r.width <= 1 || r.height <= 1) {
-      // 見えない入力の上にラベルがある形（チェックボックスなど）は、ラベルで見る
+    // 見えない入力の上にラベルがある形（チェックボックスなど）は、ラベルで見る。透明な入力（Bootstrap のチェックボックスは
+    // opacity: 0 で z-index: -1。2026-12-13、Grocy で横のメニューの後ろに入っていた）も同じ。押す手もラベルを押す（src/act.mjs）
+    if (r.width <= 1 || r.height <= 1 || (getComputedStyle(el).opacity === "0" && (el.closest("label") ?? el.labels?.[0]))) {
       const label = el.closest("label") ?? el.labels?.[0];
       if (!label) return { hit: "invisible" };
       target = label;
@@ -383,6 +385,25 @@ const hitAll = (els) => {
         if (o.left <= b.left && o.top <= b.top && o.right >= b.right && o.bottom >= b.bottom) return { hit: "covered", x, y };
       }
       return { hit: "ok" };
+    }
+    // ページごとスクロールする画面で、上に重なるのが画面に張り付いたもの（固定の見出し）で、部品は張り付いていないなら、
+    // Playwright はスクロールの位置を変えて、重なりの外で押す。上に重なるものが画面全体を覆う（覆い）か、部品も張り付いた
+    // ものの中（固定の見出しの中のリンクに重なったお知らせ）なら、どこへスクロールしても押せない。2026-12-13、Grocy の在庫の表で、
+    // スクロールして見出しの下に入った行のボタンを覆われたと見て、試し押しでは 5 個押せた
+    const page = document.scrollingElement;
+    if (page && page.scrollHeight > page.clientHeight) {
+      const pinned = (node) => {
+        for (let a = node; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+          const position = getComputedStyle(a).position;
+          if (position === "fixed" || position === "sticky") return a;
+        }
+        return null;
+      };
+      const pin = pinned(hit);
+      if (pin && !pinned(target)) {
+        const o = pin.getBoundingClientRect();
+        if (!(o.left <= 0 && o.top <= 0 && o.right >= vw && o.bottom >= vh)) return { hit: "ok" };
+      }
     }
     return { hit: "covered", x, y };
   });

@@ -61,6 +61,10 @@ export function checkApp(app) {
       if (typeof goal.text !== "string" || typeof goal.reached !== "function") {
         problems.push(`goals.${id} に text（文）か reached(page)（判定）がない`);
       }
+      // 入力欄に入れる候補の値。文字の並びでないと、入れるときに Playwright が投げる（2026-12-13、{} と書いて押し損ねた）
+      if (goal.values !== undefined && !(Array.isArray(goal.values) && goal.values.every((v) => typeof v === "string"))) {
+        problems.push(`goals.${id} の values は文字の並び（["Milk", "2"] など）`);
+      }
     }
   }
   if (problems.length) {

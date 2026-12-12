@@ -14,6 +14,8 @@ test("名前のない部品は、画面（数字と ID を伏せる）・役割�
   assert.equal(unnamedKey("/accounts/ec904b85-d799-4cf1-8fd3-8226364912b2", "button", { testid: "more" }), '/accounts/<id> button data-testid="more"');
   assert.equal(hintText({ title: "Close", icon: "#x" }), 'title="Close"、アイコン #x');
   assert.equal(hintText({ html: '<button class="a1">' }), '<button class="a#">');
+  // HTML でまとめるとき、行ごとに違う data-* の値は除く
+  assert.equal(hintText({ html: '<a class="btn" data-product-name="Eggs" href="#">' }), hintText({ html: '<a class="btn" data-product-name="Milk" href="#">' }));
   assert.equal(hintText(null), "（HTML を読めない）");
   assert.equal(hintLine({ icon: "hover-visible", near: "Food 120.00" }), 'アイコン hover-visible、近くの文字 "Food #" など');
 });
@@ -24,6 +26,20 @@ test("押し損ねのわけを、待ち切れの理由で分ける", () => {
   assert.equal(failReason("failed: Timeout / - <div> intercepts pointer events"), "ほかの部品が上に重なっていた");
   assert.equal(failReason("failed: Timeout / - element is not visible"), "見えていなかった");
   assert.equal(failReason("failed: Timeout"), "そのほか");
+  assert.equal(failReason("failed: locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element"), "入れられない部品だった");
+  assert.equal(failReason("failed: locator.fill: Error: Cannot type text into input[type=number]"), "値が欄に合わない");
+  assert.equal(failReason('failed: 選べる項目にない値 "Milk"（All、Fridge）'), "値が欄に合わない");
+});
+
+test("値が欄に合わない手は、押し損ねに数えず、別に知らせる", () => {
+  const t = surveyTally([
+    step({ outcome: "failed: locator.fill: Error: Cannot type text into input[type=number]", chosen: 'type [e3] spinbutton "Price" <- "Milk"' }),
+    step({ shape: "s2" }),
+  ]);
+  assert.equal(t.failed, 0);
+  assert.equal(t.mismatched, 1);
+  assert.ok(surveyVerdicts(t).every((v) => v.ok));
+  assert.match(surveyReport(t, { name: "demo" }), /値が欄に合わなかった手: 1（押し損ねには数えない）\n  type \[e3\] spinbutton "Price" <- "Milk"/);
 });
 
 test("surveyTally は、画面の種類・名前のない部品・押し損ね・指せない手・覆われた部品を数える", () => {

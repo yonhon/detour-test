@@ -19,9 +19,17 @@ import { label, surveyReport, surveyTally, unnamedKey, unnamedOf } from "./surve
 const hintOf = (el) => {
   const own = (node) => (node ? node.getAttribute("data-testid") : null);
   const svg = el.querySelector("svg");
+  // 文字のアイコン（Font Awesome の <i class="fa-solid fa-utensils">）は、アイコンの名の class を読む
+  const glyph = svg ? null : el.querySelector("i[class], span[class*=icon]");
   const icon = svg
     ? (svg.querySelector("title")?.textContent || svg.querySelector("use")?.getAttribute("href") || svg.getAttribute("data-icon") || svg.getAttribute("class") || "svg").slice(0, 60)
-    : null;
+    : glyph
+      ? glyph.getAttribute("class").split(/\s+/).filter((c) => /^(fa|bi|icon|mdi)-/.test(c) && !/^fa-(solid|regular|light|brands|fw|lg|sm)$/.test(c)).join(" ").slice(0, 60) || null
+      : null;
+  // 吹き出しの文字。Bootstrap のツールチップは、title を data-original-title（5 は data-bs-original-title）へ移して空にする
+  // （名前にならない）。2026-12-13、Grocy の表のボタンがそうだった
+  const titleOf = (node) =>
+    node ? node.getAttribute("title") || node.getAttribute("data-original-title") || node.getAttribute("data-bs-original-title") || null : null;
   // 近くの文字（どの行・どの欄の部品か）。祖先を 4 段までたどり、最初に文字のある祖先の文字
   let near = null;
   for (let p = el.parentElement, i = 0; p && i < 4 && !near; p = p.parentElement, i += 1) {
@@ -30,7 +38,7 @@ const hintOf = (el) => {
   return {
     testid: own(el) ?? own(el.parentElement),
     // 中の要素の title も見る（Actual の日付の送りボタンは、中の div に title="Today" があり、名前にはなっていない）
-    title: el.getAttribute("title") ?? el.querySelector("[title]")?.getAttribute("title") ?? null,
+    title: titleOf(el) ?? titleOf(el.querySelector("[title], [data-original-title], [data-bs-original-title]")),
     icon,
     text: (el.textContent ?? "").trim().slice(0, 40) || null,
     near,

@@ -31,7 +31,8 @@ export function hintText(hint) {
   if (hint.title) parts.push(`title="${hint.title}"`);
   if (hint.icon) parts.push(`アイコン ${hint.icon}`);
   if (hint.text) parts.push(`中の文字 "${hint.text}"`);
-  if (!parts.length && hint.html) parts.push(masked(hint.html));
+  // HTML でまとめるときは、行ごとに違う data-* の値（品目の名前や ID）を除く（2026-12-13、Grocy の表で同じボタンが行の数だけ並んだ）
+  if (!parts.length && hint.html) parts.push(masked(hint.html.replace(/ data-[\w-]+="[^"]*"/g, "")));
   return parts.join("、") || "（手がかりなし）";
 }
 
@@ -47,9 +48,18 @@ export function failReason(outcome) {
   if (/not visible|is not visible/.test(outcome)) return "見えていなかった";
   if (/outside of the viewport/.test(outcome)) return "画面の外で、スクロールできなかった";
   if (/not enabled|disabled/.test(outcome)) return "押せない状態だった";
-  if (/not editable/.test(outcome)) return "入れられない部品だった";
+  if (/not editable|is not an <input>/.test(outcome)) return "入れられない部品だった";
+  if (/Cannot type text into input|Malformed value|選べる項目にない/.test(outcome)) return VALUE_MISMATCH;
   return "そのほか";
 }
+
+// 値が欄に合わない（数の欄に文字、選ぶ欄に項目にない値）。下見は目的の値を手当たり次第に入れるので起きる。
+// 押せるかの見分けの誤りではないので、押し損ねの割合には入れない（2026-12-13、Grocy で 9 手のうち 8 手）
+export const VALUE_MISMATCH = "値が欄に合わない";
+const isMiss = (s) => {
+  const reason = failReason(s.outcome);
+  return reason !== null && reason !== VALUE_MISMATCH;
+};
 
 const count = (list) => {
   const m = new Map();
@@ -66,7 +76,8 @@ export const label = (e) => `${e.role} "${e.name ?? ""}"`;
 export function surveyTally(steps) {
   const acts = steps.filter((s) => s.op);
   const taps = acts.filter((s) => s.op !== "escape" && s.op !== "enter");
-  const failed = acts.filter((s) => failReason(s.outcome));
+  const failed = acts.filter(isMiss);
+  const mismatched = acts.filter((s) => failReason(s.outcome) === VALUE_MISMATCH);
   const toolMiss = acts.filter((s) => s.outcome === "tool-miss");
   const shapes = new Map();
   for (const s of steps) {
@@ -101,6 +112,8 @@ export function surveyTally(steps) {
     failed: failed.length,
     failReasons: count(failed.map((s) => failReason(s.outcome))),
     failedSamples: [...new Set(failed.map((s) => s.chosen))].slice(0, 5),
+    mismatched: mismatched.length,
+    mismatchedSamples: [...new Set(mismatched.map((s) => s.chosen))].slice(0, 3),
     toolMiss: toolMiss.length,
     toolMissSamples: [...new Set(toolMiss.map((s) => s.chosen))].slice(0, 5),
     coveredAvg: steps.length ? steps.reduce((sum, s) => sum + s.covered.length, 0) / steps.length : 0,
@@ -169,6 +182,10 @@ export function surveyReport(t, info) {
   if (t.failed) {
     lines.push("", `押し損ねのわけ: ${t.failReasons.map(([r, n]) => `${r} ${n}`).join("、")}`);
     for (const c of t.failedSamples) lines.push(`  ${c}`);
+  }
+  if (t.mismatched) {
+    lines.push("", `値が欄に合わなかった手: ${t.mismatched}（押し損ねには数えない）`);
+    for (const c of t.mismatchedSamples) lines.push(`  ${c}`);
   }
   if (t.toolMiss) {
     lines.push("", "指せなかった手:");

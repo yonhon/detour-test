@@ -19,6 +19,9 @@ test("checkApp は、足りない部品と形の違う部品をまとめて言�
   assert.throws(() => checkApp({ ...base, undo: { undo: "Control+z" } }), /undo は \{ undo: キー, redo: キー \}/);
   assert.throws(() => checkApp({ ...base, goals: {} }), /goals が空/);
   assert.throws(() => checkApp({ ...base, goals: { g1: { text: "x" } } }), /goals\.g1 に text（文）か reached\(page\)（判定）がない/);
+  assert.throws(() => checkApp({ ...base, goals: { g1: { ...goal, values: {} } } }), /goals\.g1 の values は文字の並び/);
+  assert.throws(() => checkApp({ ...base, goals: { g1: { ...goal, values: [50] } } }), /goals\.g1 の values は文字の並び/);
+  assert.doesNotThrow(() => checkApp({ ...base, goals: { g1: { ...goal, values: ["50"] } } }));
 });
 
 test("データの写しと元に戻すキーは、なくてもよい。元に戻すの確かめは両方そろったときだけ", async () => {

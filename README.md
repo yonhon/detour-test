@@ -79,6 +79,7 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.mjs`・`replay.mjs`・`check-goals.mjs`・`check-faults.mjs` は、`detour.mjs` を呼ぶだけの前のコマンド。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+- `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。今は下見だけ（`trials/grocy/README.md`）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
@@ -108,6 +109,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 17. ~~回し方の本体を `src/` に移し、アプリの部品を渡すだけで動くようにする。~~（2026-12-13。`detour.mjs` と `src/run-*.mjs`、`src/app.mjs`。上の「新しいアプリを足す」と「結果 14」）
 18. ~~アプリの部品の決まりを書き、データの写しと元に戻すキーをなくてもよい部品にする。~~（2026-12-13。同上）
 19. ~~Jev を使う前の下見。~~（2026-12-13。`node detour.mjs survey`。下の「下見」と「結果 15」）
+20. ~~2 つ目のアプリ（Grocy）で下見をし、合わなかった所を直す。~~（2026-12-13。`trials/grocy/`。張り付いた見出しの下の部品、透明なチェックボックス、`<select>`、値が欄に合わない手。押し損ね 1.3%、外しすぎ 0。`trials/grocy/README.md`）
 
 ### これから
 
@@ -203,7 +205,7 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 |---|---|---|
 | 画面の種類 | でたらめが画面を回れているか。1 種類なら、開き方か待ち方が合っていない | 2 種類以上 |
 | 名前のない部品 | Jev は名前で選ぶので、名前がないと選べない。読み上げを使う人にも分からないので、アプリの指摘にもなる。直す所を探せるよう、`data-testid`・`title`（中の要素のものも）・アイコン・近くの文字を添える | なし（あれば、目的に要る部品かを見る） |
-| 押し損ね | 押せない部品の見分け（`src/screen.mjs` の `hitTest`）が、そのアプリの重なり方に合っているか。わけ（重なり、見えない、など）と例を出す | 5% 以内 |
+| 押し損ね | 押せない部品の見分け（`src/screen.mjs` の `hitTest`）が、そのアプリの重なり方に合っているか。わけ（重なり、見えない、など）と例を出す。値が欄に合わない手（数の欄に文字、選ぶ欄に項目にない値）は、目的の値を手当たり次第に入れるせいなので数えず、別に知らせる | 5% 以内 |
 | 指せない部品 | 部品の探し方（`locate`）が、そのアプリの読み上げの木に合っているか（道具の誤り） | 0 |
 | 覆われたと見て外した部品 | 外しすぎていないか。外した部品を Playwright の試し押し（押さずに、押せるかだけを見る）で確かめる（`--checks` 個まで、同じ部品は 1 度） | 押せたもの 0 |
 
@@ -228,5 +230,7 @@ node detour.mjs replay --app actual trials/actual/runs/<記録>.json [--goals g2
 ```
 node --test "test/*.test.mjs"
 ```
+
+`test/hit.test.mjs` と `test/act.test.mjs` は、作った画面を Chrome で開いて、押せるかの見分けと押し方を Playwright の試し押しと比べる。playwright-core か Chrome が見つからなければ飛ばす。
 
 Jev を呼ぶときは `TYPESAFE_API_KEY` が要る（キーはリポジトリに置かない）。
