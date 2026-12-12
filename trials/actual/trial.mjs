@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "../../src/args.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "../../src/decide.mjs";
-import { jevClient } from "../../src/jev.mjs";
+import { JevError, jevClient } from "../../src/jev.mjs";
 import { locate, readScreen } from "../../src/screen.mjs";
 
 const require = createRequire(import.meta.url);
@@ -142,7 +142,17 @@ async function solve(browser, goalId, run, jev) {
     const flat = flatActions(space);
     let choice;
     if (DRIVER === "jev") {
-      choice = await chooseWithJev(jev, APP, goal, screen, space, history);
+      try {
+        choice = await chooseWithJev(jev, APP, goal, screen, space, history);
+      } catch (error) {
+        // Jev の都合で止まった回は、UI の迷いとは分けて数える（結果を jev:種類 にする）
+        if (!(error instanceof JevError)) {
+          throw error;
+        }
+        steps.push({ step, elements: screen.elements.length, actions: flat.length, modal: screen.modal, chosen: null, asked: [], outcome: `jev:${error.kind}`, error: error.message });
+        result = `jev:${error.kind}`;
+        break;
+      }
     } else {
       const picked = flat[Math.floor(random() * flat.length)];
       choice = { op: picked.op, target: picked.target, asked: [] };
@@ -192,6 +202,9 @@ function summary(r) {
   const count = (pred) => r.steps.filter(pred).length;
   const unsure = count((s) => s.asked.some((a) => a.top[0] && a.top[0].p < UNSURE));
   const sizes = r.steps.map((s) => s.actions);
+  if (r.result.startsWith("jev:")) {
+    return `${r.goal} run${r.run}: Jev の都合で止まった（${r.result.slice(4)}）、${r.steps.length - 1} 手のあと。${r.steps.at(-1).error}`;
+  }
   return [
     `${r.goal} run${r.run}: ${r.result}、${r.steps.length} 手`,
     `手の候補 ${Math.min(...sizes)}〜${Math.max(...sizes)} 個`,
@@ -199,6 +212,19 @@ function summary(r) {
     `できなかった手 ${count((s) => s.outcome !== "ok" && s.outcome !== "none" && s.outcome !== "false-done")}`,
     ...(DRIVER === "jev" ? [`合う対象なし ${count((s) => s.outcome === "none")}`, `届く前の done ${count((s) => s.outcome === "false-done")}`, `確率 ${UNSURE} 未満の問いを含む手 ${unsure}`] : []),
   ].join("、");
+}
+
+// 結果を、届いた・UI の迷い・アプリの失敗の申告・Jev の都合に分けて数える
+function tally(results) {
+  const groups = { 届いた: [], "迷い（行き詰まり、上限、blocked）": [], "アプリの失敗の申告（failed）": [], "Jev の都合（迷いに数えない）": [] };
+  for (const r of results) {
+    const key =
+      r.result === "reached" ? "届いた" : r.result === "failed" ? "アプリの失敗の申告（failed）" : r.result.startsWith("jev:") ? "Jev の都合（迷いに数えない）" : "迷い（行き詰まり、上限、blocked）";
+    groups[key].push(`${r.goal}#${r.run}${r.result.startsWith("jev:") ? `(${r.result.slice(4)})` : ""}`);
+  }
+  return Object.entries(groups)
+    .map(([name, list]) => `${name}: ${list.length}${list.length ? `（${list.join(" ")}）` : ""}`)
+    .join("\n");
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -211,9 +237,13 @@ try {
       const r = await solve(browser, goalId, run, jev);
       results.push(r);
       console.log(summary(r));
+      if (r.result === "jev:rejected") {
+        throw new Error("Jev に頼みを断られたので、残りの目的は流しません（キーか頼みの形の誤り）");
+      }
     }
   }
 } finally {
+  console.log(tally(results));
   await browser.close();
   const file = join(OUT, `${DRIVER}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify(results, null, 1));

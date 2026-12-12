@@ -1,16 +1,32 @@
-// Jev（TypeSafe）に、候補の中から 1 つを選ばせ、候補ごとの確率を受け取る小さな部品。tests/random/ の Jev の比べ（strip-compare.mjs、planting-compare.mjs、mixed-compare.mjs）が、compare-core.mjs の jevAsker を通して使う。
+// Jev（TypeSafe）に、候補の中から 1 つを選ばせ、候補ごとの確率を受け取る小さな部品。field_plan の tests/random/jev.mjs から写した。
 // npm の部品は使わず、fetch で https://api.typesafe.ai/v1/systemone を呼ぶ（jev-lint 0.10.0 の dist/jev.js と同じ形）。
-// キーは環境変数 TYPESAFE_API_KEY から読む。キーを出力や記録に書かない。送るのは試しのデータの画面の要約だけにする（本物の DB の中身は送らない）。
-// テストのファイルではない（直接は流さない）。使い方は docs/development.md の「操作を乱数で選んで流す」
+// キーは環境変数 TYPESAFE_API_KEY から読む。キーを出力や記録に書かない。送るのは作り物のデータの画面だけにする。
+//
+// 失敗は JevError の kind で分ける（e2e-inc/e2e の @e2e-dev/decision に倣った）。Jev の都合で止まった回を、UI の迷いに数えないため。
+// - unreachable: つながらない、混んでいる（429）、向こうの誤り（5xx）。送り直しても続いたとき
+// - rejected: 頼みを断られた（401 のキーの誤り、400 の頼みの形の誤りなど）。送り直さない
+// - refused: 問いに答えるのを拒んだ（答えの type が refusal）
+// - invalid: 答えの形が違う（JSON でない、choice でない、候補にない）。送り直さない（同じ問いには同じ誤りが返りやすい）
 const URL = "https://api.typesafe.ai/v1/systemone";
 const MODEL = "jev-1.14.0";
 const USD_PER_MTOK = 0.042; // 入力トークンの値段（jev-lint 0.10.0 の記載）。出力は数えない
+const NETWORK_TRIES = 4;
+const BUSY_TRIES = 6;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export class JevError extends Error {
+  constructor(kind, message) {
+    super(message);
+    this.name = "JevError";
+    this.kind = kind;
+  }
+}
 
-export function jevClient(apiKey = process.env.TYPESAFE_API_KEY) {
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// options.fetch と options.sleep は、テストで差し替えるため
+export function jevClient(apiKey = process.env.TYPESAFE_API_KEY, { fetch: send = fetch, sleep = defaultSleep } = {}) {
   if (!apiKey) {
-    throw new Error("環境変数 TYPESAFE_API_KEY がありません（docs/development.md の「操作を乱数で選んで流す」）");
+    throw new JevError("rejected", "環境変数 TYPESAFE_API_KEY がありません");
   }
   // ms は、送り直しと、その前の待ちも含めた、1 つの問いに答えが返るまでの時間の合計
   const spent = { calls: 0, inputTokens: 0, ms: 0 };
@@ -18,35 +34,49 @@ export function jevClient(apiKey = process.env.TYPESAFE_API_KEY) {
   async function choose(state, task, options) {
     const body = JSON.stringify({ model: MODEL, state, questions: { next: { type: "choice", instructions: { task }, criteria: options } } });
     const started = Date.now();
-    for (let attempt = 0; ; attempt += 1) {
+    let networkFails = 0;
+    let busy = 0;
+    for (;;) {
       let response;
       try {
-        response = await fetch(URL, {
+        response = await send(URL, {
           method: "POST",
           headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
           body,
           signal: AbortSignal.timeout(60000),
         });
       } catch (error) {
-        if (attempt >= 3) {
-          throw new Error(`Jev につながりませんでした: ${error.message}`);
+        networkFails += 1;
+        if (networkFails >= NETWORK_TRIES) {
+          throw new JevError("unreachable", `Jev につながりませんでした（${networkFails} 回）: ${error.message}`);
         }
-        await sleep(500 * 2 ** attempt);
+        await sleep(500 * 2 ** (networkFails - 1));
         continue;
       }
       const text = await response.text();
-      // 429（混んでいる）と 5xx は、少し待って送り直す。ほかの失敗（キーの誤りなど）は送り直さない
-      if ((response.status === 429 || response.status >= 500) && attempt < 5) {
-        await sleep(300 * 1.5 ** attempt);
+      if (response.status === 429 || response.status >= 500) {
+        busy += 1;
+        if (busy >= BUSY_TRIES) {
+          throw new JevError("unreachable", `Jev が混んでいるか、向こうの誤りが続きました（HTTP ${response.status}、${busy} 回）`);
+        }
+        await sleep(300 * 1.5 ** (busy - 1));
         continue;
       }
       if (!response.ok) {
-        throw new Error(`Jev が断りました: HTTP ${response.status} ${text.slice(0, 200)}`);
+        throw new JevError("rejected", `Jev が頼みを断りました: HTTP ${response.status} ${text.slice(0, 200)}`);
       }
-      const parsed = JSON.parse(text);
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new JevError("invalid", `Jev の答えが JSON ではありません: ${text.slice(0, 200)}`);
+      }
       const answer = parsed.answers?.next;
+      if (answer?.type === "refusal") {
+        throw new JevError("refused", `Jev が答えるのを拒みました: ${JSON.stringify(answer).slice(0, 200)}`);
+      }
       if (answer?.type !== "choice" || !(answer.choice in options)) {
-        throw new Error(`Jev の答えの形が違います: ${text.slice(0, 200)}`);
+        throw new JevError("invalid", `Jev の答えの形が違います: ${text.slice(0, 200)}`);
       }
       spent.calls += 1;
       spent.inputTokens += parsed.usage?.input_tokens ?? 0;

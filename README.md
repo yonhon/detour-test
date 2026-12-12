@@ -16,7 +16,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文（6000 字まで）・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。画面のハッシュ（パスと木）も作る。
 - `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。
-- `test/`: 上の部品のテスト。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
+- `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。`trial.mjs` が今の作り。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
@@ -28,6 +28,8 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 3. ~~画面のハッシュで、変化なしと行き詰まりを見る。~~（2026-12-12）
 4. ~~Actual の g1〜g5 で、最初の試しと比べる。~~（2026-12-12。`trials/actual/README.md` の「結果 2」）
 5. ~~確かめの感度: 読めない所を直すと迷いが消えるか。~~（2026-12-12。Actual の g4・g5 を直す差分で、3 回とも行き詰まり → 3 回とも届いた。「結果 3」）
+6. ~~tap の説明から「field」を外す（e2e の測った注意）。~~（2026-12-12。差は出ず、外したままにした。「結果 4」）
+7. ~~失敗の分け方: Jev の都合で止まった回を、迷いに数えない。~~（2026-12-12。`src/jev.mjs` の `JevError` の kind: unreachable、rejected、refused、invalid）
 
 ## テスト
 
