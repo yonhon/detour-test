@@ -79,7 +79,7 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.mjs`・`replay.mjs`・`check-goals.mjs`・`check-faults.mjs` は、`detour.mjs` を呼ぶだけの前のコマンド。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
-- `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。今は下見だけ（`trials/grocy/README.md`）。
+- `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
@@ -114,6 +114,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 22. ~~入れた値が、あとで黙って書き換わらないかの確かめ。~~（2026-12-13。`src/act.mjs` と `input-changed`。下の「壊れないかを見る」）
 23. ~~iframe の中を読み、押す。~~（2026-12-13。`src/screen.mjs` の `withFrames`・`rootOf`。iframe の中の部品は `frame` を持ち、順番は iframe ごとに数える。下見は、中を読めない iframe を数える）
 24. ~~値を、人と同じく 1 文字ずつ打つ。~~（2026-12-13。打つと候補が出る欄（Grocy の品目）は、流し込むと候補を出さない。Actual の記録の再生 6 回は、記録どおりに起きた）
+25. ~~Grocy で Jev を流し、名前を補った版と比べる。~~（2026-12-13。どちらも g3・g5 だけ届き、g1・g2・g4 は同じ所で止まった。止まる訳は名前のなさではなく、行ごとに同じ名前のボタン、打った後に候補を押す欄、黙って失敗する Save。`trials/grocy/README.md` の「Jev で流す」）
 
 ### これから
 

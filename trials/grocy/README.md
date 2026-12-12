@@ -83,4 +83,35 @@ node detour.mjs survey --app trials/grocy/app.mjs
   開く。読み上げの木には `- dialog: - iframe` としか出ず、中の欄やボタンが Jev に見えなかった。道具が iframe の中も読むように
   した。中では、品目の欄に打つと候補が `link "Cheese"` として出て、押すと決まる（打って Enter では決まらない）。
 - **品目と家事を選ぶ欄に名前がない**: `<label for="product_id">` が、見えない `<select>` を指していて、打ち込む欄には
-  名前がない。g1・g3・g4 が通る。
+  名前がない。g1・g3・g4 が通る。名前を補った版（`named.mjs`）と比べた結果は、下の「Jev で流す」。
+
+### Jev で流す（2026-12-13）
+
+`node detour.mjs trial --app trials/grocy/app.mjs --drivers jev,random --runs 1`。まず名前のないまま流し、次に名前を補った版
+（`named.mjs`。`--app trials/grocy/named.mjs`）で同じく流した。どちらも 1 回ずつなので、割合は見ない。手の並びを比べる。
+
+| 目的 | Jev（そのまま） | Jev（名前を補う） | 止まった所 |
+|---|---|---|---|
+| g1 | 行き詰まり | 行き詰まり | 家事の一覧で、どの手も合わないとした（5 回） |
+| g2 | 行き詰まり | 行き詰まり | iframe のダイアログで Cheese と打ち、2 を入れて Save。品目が決まっていないので Save は何も起こさない |
+| g3 | 届いた（4 手） | 届いた（4 手） | — |
+| g4 | 行き詰まり | 行き詰まり | Cheese と打ったあと、出た候補の `link "Cheese"` を押さず、From location を押した。品目が決まらないので、場所の項目が空 |
+| g5 | 届いた（5 手） | 届いた（5 手） | — |
+
+でたらめはどちらも 0/5。費用は 1 回ぶんで $0.017 ずつ。記録は `runs/jev+random-2026-12-12T18-45-04-868Z.json`（そのまま）と
+`runs/jev+random-2026-12-12T18-56-10-181Z.json`（名前を補う）。
+
+名前を補うと、欄は `textbox "Product"` に、▶ は `link "Track next chore schedule"` になったが、Jev の手は同じだった。止まる訳は
+名前のなさではなかった。
+
+- **g1: 行ごとに同じ名前のボタン**。家事の一覧には「Track next chore schedule」が 5 つ並び、Jev に渡す要素の表には、どの行の
+  ものかが出ない（行の家事の名前は、画面の文にはあるが、要素とつながらない）。Jev は「合う対象なし」を選んだ。読み上げを使う
+  人は、表の行を読んでから押せるので、道具の側で、要素に行の文字を添えるかを考える余地がある。
+- **g2・g4: 打った後に候補を押す欄**。打つと候補が `link "Cheese"` として出て、押すと決まる（Enter では決まらない）。g4 では
+  候補が要素の表にあったが、Jev は次の欄へ進んだ。g2 では Save が黙って失敗し（console に「An invalid form control with
+  name='' is not focusable」だけ）、Jev は理由を知る手がかりがなかった。どちらもアプリの作りの問題として読める。
+- **アプリのバグ 2 つ**（壊れの確かめで見つかった）:
+  - 上の「数が 1 に戻る」（読み込みと入力の競り合い）。
+  - Inventory の画面で、品目を選ばずに Price と「New stock amount」を打つと、例外「Cannot read properties of undefined
+    (reading 'product')」が出る。でたらめの g2 の 13 手めで見つかり、記録の再生で 1/1 起きた。
+- **黙って失敗する Save**: 品目を選ばずに Save を押すと、画面には何も出ない（上の g2）。

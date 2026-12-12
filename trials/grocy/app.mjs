@@ -98,9 +98,13 @@ export const snapshot = (page) =>
     }
   }, TABLES);
 
-export async function fresh(browser) {
+// init は、ページ（と iframe）を開くたびに、アプリの前に流すスクリプト（named.mjs が名前を補うのに使う）
+export async function fresh(browser, { init } = {}) {
   await reset();
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "en-US", timezoneId: "Asia/Tokyo" });
+  if (init) {
+    await context.addInitScript(init);
+  }
   const page = await context.newPage();
   const watcher = watchPage(page);
   await page.goto(APP_URL, { waitUntil: "load", timeout: 60000 });
@@ -110,7 +114,7 @@ export async function fresh(browser) {
   return { context, page, watcher };
 }
 
-function version() {
+export function version() {
   return docker("image", "inspect", IMAGE, "--format", "{{index .Config.Labels \"org.opencontainers.image.version\"}} {{.Id}}").replace(/sha256:(\w{12})\w*/, "$1");
 }
 
