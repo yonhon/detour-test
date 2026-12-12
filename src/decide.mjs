@@ -58,6 +58,7 @@ export function actionSpace(screen, values = []) {
 
 export function describe(element) {
   const parts = [`[${element.index}] ${element.role}${element.name ? ` ${JSON.stringify(element.name)}` : " (no name)"}`];
+  if (element.row !== undefined) parts.push(`in row ${JSON.stringify(element.row)}`);
   if (element.value !== undefined) parts.push(`value ${JSON.stringify(element.value)}`);
   for (const key of ["checked", "expanded", "selected", "pressed"]) {
     if (element[key] !== undefined) parts.push(`${key}=${element[key]}`);
@@ -167,6 +168,6 @@ export function actionText(choice) {
   // 押す前の状態（checked=false など）は書かない。書くと、押したあとも「まだ付いていない」と読まれ、もう一度押して外した
   // （2026-12-12 の g2）。今の状態は、要素の表で見る
   const { element, value } = choice.target;
-  const name = `[${element.index}] ${element.role}${element.name ? ` ${JSON.stringify(element.name)}` : " (no name)"}`;
+  const name = `[${element.index}] ${element.role}${element.name ? ` ${JSON.stringify(element.name)}` : " (no name)"}${element.row === undefined ? "" : ` in row ${JSON.stringify(element.row)}`}`;
   return `${choice.op} ${name}${value === undefined ? "" : ` <- ${JSON.stringify(value)}`}`;
 }

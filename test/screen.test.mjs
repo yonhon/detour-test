@@ -223,3 +223,61 @@ test("parseTree: iframe の中の部品に frame を付け、nth を iframe ご�
     ["After", undefined, 1],
   ]);
 });
+
+// 2026-12-13、Grocy の家事の一覧。行ごとに同じ名前のボタンが並ぶ
+const ROWS = [
+  '- table "Chores":',
+  '  - row "Chore Next":',
+  '    - columnheader "Chore"',
+  '  - row "Track next chore schedule Skip next chore schedule Mop the kitchen floor 2026-12-07":',
+  '    - cell "Track next chore schedule Skip next chore schedule":',
+  '      - link "Track next chore schedule":',
+  "        - /url: \"#\"",
+  '      - link "Skip next chore schedule":',
+  "        - /url: \"#\"",
+  '      - link "Edit chore"',
+  '    - cell "Mop the kitchen floor": Mop the kitchen floor',
+  '    - cell "2026-12-07"',
+  '  - row "Track next chore schedule Skip next chore schedule Take out the trash":',
+  '    - cell "Track next chore schedule Skip next chore schedule":',
+  '      - link "Track next chore schedule"',
+  '      - link "Skip next chore schedule"',
+  '    - cell "Take out the trash"',
+  '- link "Track next chore schedule"',
+  '- list:',
+  '  - listitem:',
+  '    - text: Milk',
+  '    - button "Remove"',
+  '  - listitem:',
+  '    - text: Bread',
+  '    - button "Remove"',
+].join("\n");
+
+test("名前の重なる部品に、行の文字を添える", () => {
+  const { elements } = parseTree(ROWS);
+  const by = (name) => elements.filter((e) => e.name === name).map((e) => e.row);
+  // 重なる名前（Track、Skip）は行の文字から除き、重ならない名前（Edit chore）は残す。セルの名前と中の文字は 1 度だけ
+  // 行の中の文字が先、部品の名前（Edit chore）があと
+  assert.deepEqual(by("Track next chore schedule"), ["Mop the kitchen floor 2026-12-07 Edit chore", "Take out the trash", undefined]);
+  assert.deepEqual(by("Skip next chore schedule"), ["Mop the kitchen floor 2026-12-07 Edit chore", "Take out the trash"]);
+  // 名前の重ならない部品には添えない
+  assert.deepEqual(by("Edit chore"), [undefined]);
+  // 名前の付かないリストの項目は、中の文字で
+  assert.deepEqual(by("Remove"), ["Milk", "Bread"]);
+});
+
+test("行の文字は長ければ切る", () => {
+  const long = "x".repeat(200);
+  const { elements } = parseTree([`- row:`, `  - text: ${long}`, '  - button "Go"', "- row:", '  - button "Go"'].join("\n"));
+  assert.equal(elements[0].row, `${"x".repeat(120)}…`);
+  assert.equal(elements[1].row, undefined);
+});
+
+test("placeholder のある入力の値は、子の text から読む", () => {
+  const tree = ['- textbox "Product":', "  - /placeholder: Type a product", "  - text: Cheese", '- textbox "Note":', "  - /placeholder: x", "- text: Below"].join("\n");
+  const { elements, pageText } = parseTree(tree);
+  assert.equal(elements[0].value, "Cheese");
+  // 値のない欄の次の行は、画面の文のまま
+  assert.equal(elements[1].value, undefined);
+  assert.equal(pageText, "Below");
+});

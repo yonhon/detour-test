@@ -103,3 +103,10 @@ test("decisionState: 覆われた部品があれば、閉じるまで使えな�
   assert.match(covered.screen.covered, /covered=true .* cannot be used until it closes/);
   assert.equal(covered.screen.elements[0].covered, true);
 });
+
+test("行の文字を、対象の文と手の文に出す", () => {
+  const screen = parseTree(['- row:', '  - text: Mop the floor', '  - link "Track"', '- row:', '  - text: Take out the trash', '  - link "Track"'].join("\n"));
+  const space = actionSpace(screen);
+  assert.deepEqual(space.targets.tap.map((t) => t.text), ['[e1] link "Track", in row "Mop the floor"', '[e2] link "Track", in row "Take out the trash"']);
+  assert.equal(actionText({ op: "tap", target: space.targets.tap[1] }), 'tap [e2] link "Track" in row "Take out the trash"');
+});

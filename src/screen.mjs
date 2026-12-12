@@ -28,6 +28,9 @@ export const INTERACTIVE = {
 };
 const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
 const LIVE = new Set(["status", "alert", "log"]);
+// 行の入れ物。名前の重なる部品に、その行の文字を添える（rowContexts）
+const ROWS = new Set(["row", "listitem"]);
+const ROW_LIMIT = 120;
 const TEXT_LIMIT = 6000;
 
 // 読み上げの木（Playwright の ariaSnapshot）の 1 行を読む。
@@ -123,11 +126,17 @@ export function parseTree(tree) {
   const counts = {};
   let live = null; // いま中にいる通知 { depth, parts }
   let last = null;
+  let lastDepth = -1;
   const frames = [{ depth: -1, path: null, children: 0 }]; // いま中にいる iframe
+  const rows = []; // いま中にいる行。{ depth, pieces: [{ text, key? }] }
+  const inRow = new Map(); // 要素 → いちばん内側の行
   for (const line of tree.split("\n")) {
     const node = parseLine(line);
     if (!node) {
       continue;
+    }
+    while (rows.length > 0 && node.depth <= rows.at(-1).depth) {
+      rows.pop();
     }
     while (frames.length > 1 && node.depth <= frames.at(-1).depth) {
       frames.pop();
@@ -151,7 +160,22 @@ export function parseTree(tree) {
       }
       continue;
     }
+    // 名前と placeholder のある入力は、入れた値を同じ行ではなく子の「- text: 値」に出す（「- textbox "Product":」の下に
+    // 「- /placeholder: …」と「- text: Cheese」）。値として読む。画面の文に入れると、欄は空に見える
+    // （2026-12-13、Grocy の名前を補った版で、Cheese と打った品目の欄が空に見えていた）
+    if (last && last.value === undefined && INTERACTIVE[last.role]?.includes("type") && node.role === "text" && node.depth === lastDepth + 1 && node.text) {
+      last.value = node.text;
+      continue;
+    }
     const words = [node.name, node.text].filter(Boolean).join(" ");
+    if (ROWS.has(node.role)) {
+      // 行の名前（木では行の中の文字をつないだもの）は使わず、中の行ごとに集める（重なる部品の名前を除くため）
+      rows.push({ depth: node.depth, pieces: [] });
+    } else if (rows.length > 0 && !INTERACTIVE[node.role]) {
+      // セルなどの名前は、中の文字から作られていることが多い。あとで、あとに続く文字だけでできた名前を除く（made）
+      if (node.name) rows.at(-1).pieces.push({ text: node.name, made: true });
+      if (node.text) rows.at(-1).pieces.push({ text: node.text });
+    }
     if (LIVE.has(node.role)) {
       live = { depth: node.depth, parts: [`${node.role}:`, words].filter(Boolean) };
       if (words) {
@@ -182,8 +206,13 @@ export function parseTree(tree) {
       }
       element.disabled = Boolean(node.attrs.disabled);
       element.operations = element.disabled ? [] : operations;
+      if (rows.length > 0) {
+        if (element.name) rows.at(-1).pieces.push({ text: element.name, key: sameKey(element) });
+        inRow.set(element, rows.at(-1));
+      }
       elements.push(element);
       last = element;
+      lastDepth = node.depth;
       continue;
     }
     last = null;
@@ -196,8 +225,39 @@ export function parseTree(tree) {
   if (live) {
     pushStatus(statuses, live);
   }
+  rowContexts(elements, inRow);
   const joined = text.join("\n");
   return { elements, pageText: joined.length > TEXT_LIMIT ? `${joined.slice(0, TEXT_LIMIT)}…` : joined, statuses };
+}
+
+// 同じ役割、同じ名前（iframe も同じ）の部品を見分ける鍵
+const sameKey = (element) => `${element.frame ?? ""}|${element.role}|${element.name}`;
+
+// 名前の重なる部品（表の行ごとの「Track next chore schedule」など）に、行の文字（row）を添える。要素の表には、どの行の
+// 部品かが出ず、Jev は選べなかった（2026-12-13、Grocy の g1。5 行に同じ名前のボタンが並び、6 手とも「合う対象なし」）。
+// 行の文字は、行の中の文字と部品の名前を木の順につなぎ、名前の重なる部品の名前は除く（どの行にもあって見分けに効かない）。
+// セルなどの名前で、同じ行のあとに続く文字と部品の名前だけでできたものは除く（中の文字が名前になり、重なって出る）。
+// 前に集めた文字に含まれる文字も除く。行の中の文字を先に、部品の名前をあとに並べる。名前の重ならない部品には添えない
+function rowContexts(elements, inRow) {
+  const counts = new Map();
+  for (const element of elements) {
+    if (element.name) counts.set(sameKey(element), (counts.get(sameKey(element)) ?? 0) + 1);
+  }
+  for (const element of elements) {
+    const row = inRow.get(element);
+    if (!row || !element.name || counts.get(sameKey(element)) < 2) continue;
+    const kept = [];
+    for (const [i, piece] of row.pieces.entries()) {
+      const text = piece.text.replace(/\s+/g, " ").trim();
+      if (!text || (piece.key && counts.get(piece.key) > 1) || kept.some((k) => k.text.includes(text))) continue;
+      if (piece.made && !row.pieces.slice(i + 1).reduce((rest, later) => rest.split(later.text).join(" "), text).trim()) continue;
+      kept.push({ text, part: Boolean(piece.key) });
+    }
+    // 行の文字を先に、部品の名前をあとに並べる。行の中で開いたメニューの項目が、品目の名前より前に来て、切られていた
+    // （2026-12-13、Grocy の在庫の表の「⋮」のメニュー）
+    const joined = [...kept.filter((k) => !k.part), ...kept.filter((k) => k.part)].map((k) => k.text).join(" ");
+    if (joined) element.row = joined.length > ROW_LIMIT ? `${joined.slice(0, ROW_LIMIT)}…` : joined;
+  }
 }
 
 // 通知を足す。役割の名前（「status:」）だけで中身のない通知は入れない（Actual は空の status を常に置いている）
