@@ -17,18 +17,18 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
    PORT=3001 REACT_APP_BACKEND_WORKER_HASH=dev node ../../.yarn/releases/yarn-4.19.0.cjs vite --mode=browser --port 3001
    ```
 
-2. 試しを流す（リポジトリの一番上から）。`trial.cjs` は最初の試しで、field_plan の `jev.mjs` を読む。`--driver random` は Jev を呼ばない（道具を確かめるとき）。
+2. 試しを流す（リポジトリの一番上から。コマンドは README.md の「動かし方」）。`trial.cjs` は最初の試しで、field_plan の `jev.mjs` を読む。`--driver random` は Jev を呼ばない（道具を確かめるとき）。
 
    ```
-   node trials/actual/trial.mjs --drivers detour --detour 1 --steps 15
-   node trials/actual/trial.mjs --driver random --steps 10
-   TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node trials/actual/trial.mjs --driver jev --steps 15
+   node detour.mjs trial --app actual --drivers detour --detour 1 --steps 15
+   node detour.mjs trial --app actual --driver random --steps 10
+   TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node detour.mjs trial --app actual --driver jev --steps 15
    ```
 
    Jev を流す前に、目的の判定を確かめる（Jev は呼ばない。README.md の一番上の「目的の判定を確かめる」）。
 
    ```
-   node trials/actual/check-goals.mjs
+   node detour.mjs check-goals --app actual
    ```
 
    `runs/` に、手ごとの記録（候補の数、選んだ手、Jev の確率の上位 3 つ）と、終わりの画面の写しを残す。
@@ -310,3 +310,17 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 - 寄り道だけ（`--detour 1`、5 回）: 5 回とも記録どおりに起きた（読み直しの指摘 reload-screen も同じ手で出た）。手のあとの画面の形は、口座の画面を開いた手からずれた回が 3 回（g1 の 9 手目、g2 の 4 手目、g3 の 1 手目）。デモの取引の行数が回ごとに違うため。部品は見つかり、手は最後まで行えた。
 - 最初の再生では、コンソールのエラーが記録の 3 件から 21 件に増え、指摘の種類が 4 回で違った。増えたのは、Actual の更新の知らせが問い合わせる GitHub の API の 403（試しをくり返して回数の上限に当たった）。アプリとは別のサーバーのエラーに `external` の印を付け（`src/invariants.mjs`）、再生の比べから除いた。
 - Jev（g2・g3 を 1 回ずつ記録、$0.0026）: 再生は 2 回とも、手のあとの画面の形まで記録どおり（g2 は 5 手、g3 は 3 手で届いた）。再生は Jev を呼ばない。
+
+## 2026-12-13 の結果 14（回し方の本体を src/ に移す）
+
+新しいアプリで試す前の準備として、試し・再生・判定の確かめ・壊れの確かめの本体を `src/run-*.mjs` に移し、コマンドを `detour.mjs` 1 つにした（README.md の「動かし方」「新しいアプリを足す」）。Actual の部品は `app.mjs` が 1 つのオブジェクトで出す（名前、説明、目的、開き方、待ち、データの写し、元に戻すキー、版、壊れの手順）。データの写しと元に戻すキーは、なくてもよい部品にした。記録には、アプリの名前・版（クローンのコミット。差分を当てていれば「+変更あり」）・できる確かめを残す。
+
+移す前後で、Actual の結果が変わらないかを確かめた。
+
+- Jev（g1〜g5 を 1 回ずつ、$0.0102）: g1〜g3 は 1・5・3 手で届き、g4・g5 は届かない。基準と同じ。その記録の再生は 5 回とも記録どおり。
+- 移す前の記録の再生: 寄り道だけの g4・g5 は記録どおり。Jev の g3 は記録どおり、g2 は始めの画面の形が記録と違い、再生しなかった（下）。
+- 判定の確かめ（`check-goals`）: 5 つとも指摘なし。
+- 壊れの確かめ（`check-faults`、差分を当てて流し、終わったら外した）: 4 つの壊れとも、仕込むと指摘され、対照では出ない。差分を当てていなければ、分かる言葉で止まる。
+- データの写しと元に戻すキーを抜いた仮のアプリ（寄り道だけ、g1・g2）: 動き、元に戻す寄り道は選ばれず、まとめに「データの確かめはしていない」と出た。
+
+始めの画面の形が記録と違ったのは、結果 13 の g3 に続いて 2 度目。記録した始めの画面はどれも同じ形（`6c80d6680b00`）で、違ったのは再生したときの画面だった。新しく 12 回と 30 回開いても、違う形は出なかった。重い試しの直後などに、通知などがときどき出るのかもしれない。再生では、始めの画面が違えば 2 秒待って 2 回まで読み直すようにし、記録に始めの画面の木（数字と ID を伏せたもの、`startTree`）を残して、それでも違うときは違う行を出すようにした。

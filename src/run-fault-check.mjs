@@ -1,0 +1,61 @@
+// 壊れの確かめの感度を見る本体。壊れを仕込む差分を当てたアプリで、壊れごとに決まった手順（アプリの faults）を流し、
+//   仕込んだとき（fault を渡して開く）: その壊れの種類を指摘する
+//   仕込まないとき（対照）: 壊れの種類を指摘しない
+// かを見る（README.md の「壊れないかを見る」）。Jev は呼ばない（キーは要らない）。確かめの部品を変えたときに流す。
+// コマンドは detour.mjs。指摘があれば、コマンドの終了コードを 1 にする。
+import { launchFor } from "./browser.mjs";
+import { faultFindings, faultReport } from "./fault-check.mjs";
+
+// 差分が当たっていない（全部の壊れで同じなので、1 つ目で止める）
+class NotReady extends Error {}
+
+const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
+
+// 新しい文脈で手順を流し、出た指摘の種類の並びを返す（流し始めまでに出たコンソールのエラーなども入れる）
+async function observe(app, browser, name, fault) {
+  const { context, page, watcher } = await app.fresh(browser, { fault });
+  page.setDefaultTimeout(10000);
+  try {
+    if (app.faultsReady && !(await app.faultsReady(page))) {
+      throw new NotReady(`アプリ ${app.name} に、壊れを仕込む差分が当たっていません（アプリの README を見て、当ててから立ち上げる）`);
+    }
+    const found = await app.faults[name].run(page, watcher, app);
+    return [...new Set([...found, ...watcher.drain()].map((f) => f.kind))];
+  } catch (error) {
+    if (error instanceof NotReady) {
+      throw error;
+    }
+    return { error: firstLine(error) };
+  } finally {
+    await context.close();
+  }
+}
+
+// 感度を見る。args は src/args.mjs の parseArgs の形（--faults）。返すのは壊れごとの結果（src/fault-check.mjs の形）
+export async function runFaultCheck(app, args) {
+  if (!app.faults) {
+    throw new Error(`アプリ ${app.name} に、壊れの確かめの手順（faults）がない`);
+  }
+  const names = (args.faults ?? Object.keys(app.faults).join(",")).split(",");
+  const browser = await launchFor(app);
+  const results = [];
+  try {
+    for (const name of names) {
+      if (!app.faults[name]) {
+        throw new Error(`知らない壊れです: ${name}（${Object.keys(app.faults).join("、")}）`);
+      }
+      const withFault = await observe(app, browser, name, name);
+      const without = await observe(app, browser, name, null);
+      const result = { fault: name, expect: app.faults[name].expect, withFault, without };
+      results.push(result);
+      const n = faultFindings([result]).length;
+      console.log(`${name}: ${n === 0 ? "ok" : `指摘 ${n} 件`}`);
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(`\n${faultReport(results)}`);
+  return results;
+}
+
+export { faultFindings };

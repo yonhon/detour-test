@@ -1,0 +1,56 @@
+// アプリの部品の決まり（src/app.mjs）のテスト。部品は手で書いたもの（ブラウザーは使わない）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { appInfo, capabilityNote, checkApp, goalIdsOf, hasData, hasUndo, snapshotOf } from "../src/app.mjs";
+import { appMismatch } from "../src/replay.mjs";
+
+const goal = { text: "Do it", values: [], reached: async () => false };
+const base = { name: "demo", description: "A demo app.", goals: { g1: goal, g2: goal }, fresh: async () => ({}), ready: async () => {} };
+
+test("checkApp は、要る部品がそろっていれば通す", () => {
+  assert.equal(checkApp(base), base);
+  assert.equal(checkApp({ ...base, snapshot: async () => ({}), undo: { undo: "Control+z", redo: "Control+y" }, version: () => "1" }).name, "demo");
+});
+
+test("checkApp は、足りない部品と形の違う部品をまとめて言う", () => {
+  assert.throws(() => checkApp(null), /アプリの部品がありません/);
+  assert.throws(() => checkApp({ name: "x" }), /description がない.*goals がない.*fresh がない.*ready がない/);
+  assert.throws(() => checkApp({ ...base, snapshot: "yes" }), /snapshot の形が違う/);
+  assert.throws(() => checkApp({ ...base, undo: { undo: "Control+z" } }), /undo は \{ undo: キー, redo: キー \}/);
+  assert.throws(() => checkApp({ ...base, goals: {} }), /goals が空/);
+  assert.throws(() => checkApp({ ...base, goals: { g1: { text: "x" } } }), /goals\.g1 に text（文）か reached\(page\)（判定）がない/);
+});
+
+test("データの写しと元に戻すキーは、なくてもよい。元に戻すの確かめは両方そろったときだけ", async () => {
+  assert.equal(hasData(base), false);
+  assert.equal(hasUndo({ ...base, undo: { undo: "a", redo: "b" } }), false);
+  const full = { ...base, snapshot: async () => ({ t: [] }), undo: { undo: "a", redo: "b" } };
+  assert.equal(hasData(full), true);
+  assert.equal(hasUndo(full), true);
+  assert.equal(await snapshotOf(base, {}), null);
+  assert.deepEqual(await snapshotOf(full, {}), { t: [] });
+  assert.match(capabilityNote(base), /データの写し（snapshot）がない/);
+  assert.match(capabilityNote({ ...base, snapshot: async () => ({}) }), /元に戻すキー（undo）がない/);
+  assert.equal(capabilityNote(full), null);
+});
+
+test("appInfo は、名前・版・できる確かめを記録の形にする。版を読めなくても止まらない", async () => {
+  assert.deepEqual(await appInfo({ ...base, version: () => "abc" }), { name: "demo", version: "abc", data: false, undo: false });
+  assert.deepEqual(await appInfo(base), { name: "demo", version: null, data: false, undo: false });
+  const broken = await appInfo({ ...base, version: () => { throw new Error("no git"); } });
+  assert.equal(broken.version, "（版を読めない: no git）");
+});
+
+test("goalIdsOf は、--goals の順に並べ、知らない目的なら投げる", () => {
+  assert.deepEqual(goalIdsOf(base), ["g1", "g2"]);
+  assert.deepEqual(goalIdsOf(base, "g2,g1"), ["g2", "g1"]);
+  assert.throws(() => goalIdsOf(base, "g1,g9"), /知らない目的です: g9/);
+});
+
+test("再生は、別のアプリの記録を飛ばし、版の違いを知らせる。アプリの情報がない前の記録はそのまま", () => {
+  const info = { name: "actual", version: "5c5dc04" };
+  assert.match(appMismatch({ app: { name: "other" } }, info).skip, /別のアプリ（other）/);
+  assert.match(appMismatch({ app: { name: "actual", version: "1111111" } }, info).warn, /版が記録（1111111）と違う（いま 5c5dc04）/);
+  assert.equal(appMismatch({ app: { name: "actual", version: "5c5dc04" } }, info), null);
+  assert.equal(appMismatch({}, info), null);
+});

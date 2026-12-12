@@ -6,7 +6,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 
 分かりにくさを見るほう（Jev を目的へ向かわせ、迷い方を数える）と、壊れないかを見るほう（寄り道をわざと混ぜて動かし、アプリを知らなくても使える確かめで照らす。下の「壊れないかを見る」）がある。
 
-流し方は `trials/actual/README.md` の「流し方」（題材の Actual Budget の立ち上げと、`trials/actual/trial.mjs` のオプション）。
+動かし方は下の「動かし方」。題材のアプリの立ち上げは、アプリごとの README（Actual Budget は `trials/actual/README.md` の「流し方」）。新しいアプリで試すときは、下の「新しいアプリを足す」。
 
 ## 名前
 
@@ -14,7 +14,50 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 
 - [Kabadayi, Bobrowicz & Osvath 2018, The detour paradigm in animal cognition (Animal Cognition)](https://link.springer.com/doi/10.1007/s10071-017-1152-0)
 
+## 動かし方
+
+コマンドは `detour.mjs` 1 つで、試すアプリを `--app` で渡す（`trials/` の下のフォルダーの名前か、`app.mjs` のパス）。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
+
+```
+node detour.mjs trial        --app actual [--drivers jev,random,detour] [--goals g1,g2] [--steps 15] [--runs 1] [--random-runs 回数] [--seed 1] [--detour 0.3] [--fault 名前]
+node detour.mjs replay       --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
+node detour.mjs check-goals  --app actual [--goals g4,g5]
+node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
+```
+
+- `trial`: 動かし手（`jev`、`random`、`detour`）で目的に向かわせる（本体は `src/run-trial.mjs`）。`jev` と `detour` は `TYPESAFE_API_KEY` が要る。
+- `replay`: 記録を、Jev を呼ばずに同じ手でくり返す（下の「記録を再生する」）。
+- `check-goals`: 目的の判定を、決まった手順で確かめる（下の「目的の判定を確かめる」）。Jev を流す前に流す。
+- `check-faults`: 壊れの確かめの感度を見る（下の「確かめの感度」）。アプリが壊れを仕込む手順（`faults`）を持つときだけ。
+- 前のコマンド（`node trials/actual/trial.mjs` など）は、`--app actual` を付けて `detour.mjs` を呼ぶだけのものとして残した。
+
+送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
+
+## 新しいアプリを足す
+
+`trials/<アプリ>/app.mjs` に、アプリの部品を 1 つのオブジェクトにして `export default` で出す。決まりは `src/app.mjs` の頭。形が違えば、コマンドが足りない部品を挙げて止まる。
+
+| 部品 | 要るか | 中身 |
+|---|---|---|
+| `name` | 要る | アプリの名前。記録に残し、再生で別のアプリの記録を取り違えないようにする |
+| `description` | 要る | Jev に渡すアプリの説明（1 文、英語） |
+| `goals` | 要る | 目的（文、入力の値、届いたかの判定、判定を確かめる手順）。下の「目的の判定を確かめる」 |
+| `fresh(browser, { fault })` | 要る | 新しい文脈で、目的の始めの画面を開く。返すのは `{ context, page, watcher }`。`watcher` はページを作った直後に `watchPage(page)`（`src/invariants.mjs`）で作る。ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む） |
+| `ready(page, { timeout, soft })` | 要る | 読み直したあとに、画面が出そろうまで待つ |
+| `snapshot(page)` | なくてよい | データの写し（`{ 表: 行の並び }`、読めなければ `null`）。ないと、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）をせず、まとめにそう出す |
+| `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |
+| `version()` | なくてよい | アプリの版。記録に残し、再生で版が違えば知らせる |
+| `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（システムの Chrome。別のマシンでは環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME`） |
+| `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順と、壊れを仕込む差分が当たっているか（`trials/actual/faults.mjs`） |
+
+始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
+
 ## 中身
+
+- `detour.mjs`: コマンド（上の「動かし方」）。
+- `src/run-trial.mjs`、`src/run-replay.mjs`、`src/run-goal-check.mjs`、`src/run-fault-check.mjs`: コマンドの本体。アプリの部品だけを受け取る。
+- `src/app.mjs`: アプリの部品の決まりと、形の確かめ（上の「新しいアプリを足す」）。
+- `src/browser.mjs`: ブラウザーの起動。
 
 - `src/compare-core.mjs`、`src/jev.mjs`: field_plan（`yonhon/field_plan` の c8008b1）の `tests/random/` から写した、動かし手（決まり、Jev、でたらめ）を比べる部品と、Jev の呼び出し。コメントは field_plan の文書を指したまま。
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。
@@ -28,7 +71,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 - `src/fault-check.mjs`: 壊れの確かめの感度を見た結果を、指摘と表にまとめる。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
-- `trials/actual/`: Actual Budget の作り物の家計簿での試し。`trial.mjs` が今の作り。目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、確かめるコマンドは `check-goals.mjs`。壊れの確かめの感度を見るコマンドは `check-faults.mjs`（壊れを仕込む差分は `patches/faults.patch`）。記録を再生するコマンドは `replay.mjs`。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.mjs`・`replay.mjs`・`check-goals.mjs`・`check-faults.mjs` は、`detour.mjs` を呼ぶだけの前のコマンド。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
@@ -55,10 +98,13 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 14. ~~要素を指せない手（tool-miss）を減らす。~~（2026-12-12。木で引用符に包まれた行を読む。でたらめの 15 回で 3〜19 手 → 0。「結果 11」）
 15. ~~案内のツアーのような画面全体の覆いの下で、スクロールされて隠れた部品を見分ける。~~（2026-12-12。画面の 2 つの隅を覆うものを覆いとみる。でたらめの 15 回で押し損ねが 13 手 → 4 手。「結果 12」）
 16. ~~記録の再生（e2e の項目 5）。~~（2026-12-12。`trials/actual/replay.mjs`。下の「記録を再生する」と「結果 13」）
+17. ~~回し方の本体を `src/` に移し、アプリの部品を渡すだけで動くようにする。~~（2026-12-13。`detour.mjs` と `src/run-*.mjs`、`src/app.mjs`。上の「新しいアプリを足す」と「結果 14」）
+18. ~~アプリの部品の決まりを書き、データの写しと元に戻すキーをなくてもよい部品にする。~~（2026-12-13。同上）
 
 ### これから
 
-1. 変更が響く目的だけを流す（e2e の項目 8）。目的が増えてから。
+1. Jev を使う前の下見。でたらめの手で画面を回り、名前のない部品・押し損ね・指せない部品・覆われた部品を数える（新しいアプリで、Jev の費用を使う前に、試しが成り立つかを見る）。
+2. 変更が響く目的だけを流す（e2e の項目 8）。目的が増えてから。
 
 ## 目的の判定を確かめる
 
@@ -81,7 +127,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 Actual では、立ち上げてから次のコマンドで流す（目的ごとに新しい文脈で手順を 1 つずつ流す。g1〜g5 の 18 手順で約 2 分半）。指摘があれば終了コードが 1 になる。
 
 ```
-node trials/actual/check-goals.mjs [--goals g4,g5]
+node detour.mjs check-goals --app actual [--goals g4,g5]
 ```
 
 ```
@@ -134,7 +180,7 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 
 ```
 cd ../third_party/actual && git apply ../../detour-test/trials/actual/patches/faults.patch   # 立ち上げる前に
-node trials/actual/check-faults.mjs [--faults reload-data,undo-wrong]
+node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches/faults.patch  # 終わったら
 ```
 
@@ -147,7 +193,7 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 `trial.mjs` の記録（`trials/actual/runs/*.json`）の回を、Jev もでたらめも呼ばずに同じ手でくり返す（e2e-inc/e2e の項目 5 に倣った）。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
 
 ```
-node trials/actual/replay.mjs trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
+node detour.mjs replay --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
 ```
 
 - 記録は、手ごとに `act`（操作、対象の役割・名前・順番、入れた値）を持つ。対象は、要素の表の番号（`[e29]`）や木の中の位置ではなく、役割と名前と、役割が同じで名前の数字を伏せると同じ部品の中での順番で探す。番号と位置は、前に行が 1 つ増えるだけでずれる。2026-12-12 の結果 12 までの記録は `act` を持たないので、再生できない。

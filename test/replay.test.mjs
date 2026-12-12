@@ -1,7 +1,7 @@
 // 記録の再生の部品（手の形、対象の探し方、比べ方）のテスト。要素の表と記録は手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actOf, choiceOf, findTarget, hasActs, masked, replayLine, replayable, reproduced, shapeHash, stepMatch } from "../src/replay.mjs";
+import { actOf, startDiff, choiceOf, findTarget, hasActs, masked, replayLine, replayable, reproduced, shapeHash, stepMatch } from "../src/replay.mjs";
 
 const el = (index, role, name, nth) => ({ index, role, name, nth, operations: ["tap"] });
 const SCREEN = [el("e1", "button", "Menu", 0), el("e2", "button", "View notes", 1), el("e3", "button", "View notes", 2), el("e4", "textbox", "Name:", 0)];
@@ -87,4 +87,12 @@ test("ずれた所と、止めたわけを言う", () => {
   assert.match(line, /画面が最初にずれたのは 1 手目/);
   assert.match(replayLine(RUN, { startDiffers: true, steps: [], findings: [] }), /始めの画面が記録と違う/);
   assert.equal(reproduced(RUN, { result: "reached", steps: [{ step: 1, outcome: "ok", shape: "s1" }, { step: 3, outcome: "ok", shape: "s2" }], findings: RUN.findings }), false);
+});
+
+test("始めの画面が違えば、記録にだけある行と、いまだけある行を出す", () => {
+  const d = startDiff('- link "Budget"\n- alert: Welcome', '- link "Budget"\n- button "Close"');
+  assert.deepEqual(d, { onlyRecorded: ["- alert: Welcome"], onlyNow: ['- button "Close"'] });
+  assert.equal(startDiff(undefined, "x"), null);
+  const line = replayLine(RUN, { startDiffers: true, startDiff: d, steps: [], findings: [] });
+  assert.match(line, /記録にだけある行: - alert: Welcome\n  いまだけある行: - button "Close"/);
 });

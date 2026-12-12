@@ -54,6 +54,30 @@ export const hasActs = (run) => run.steps.some((step) => step.act);
 // 届いたか。記録の結果（stuck、limit など）は動かし手の止め方なので、再生では届いたかだけを比べる
 const reachedOf = (result) => (result === "reached" ? "reached" : "not reached");
 
+// 始めの画面の、記録にだけある行と、いまだけある行（伏せた木で比べる。数は limit まで）。記録に木がなければ null
+export function startDiff(recorded, now, limit = 5) {
+  if (typeof recorded !== "string") {
+    return null;
+  }
+  const a = recorded.split("\n");
+  const b = now.split("\n");
+  const inA = new Set(a);
+  const inB = new Set(b);
+  return { onlyRecorded: a.filter((line) => !inB.has(line)).slice(0, limit), onlyNow: b.filter((line) => !inA.has(line)).slice(0, limit) };
+}
+
+// 記録の回と、いまのアプリ（src/app.mjs の appInfo）が合うか。別のアプリなら { skip }、版が違えば { warn }、合えば null。
+// アプリの情報を記録する前（2026-12-13 より前）の記録は Actual のものなので、名前は比べない
+export function appMismatch(run, info) {
+  if (run.app?.name && run.app.name !== info.name) {
+    return { skip: `別のアプリ（${run.app.name}）の記録なので、再生しない` };
+  }
+  if (run.app?.version && info.version && run.app.version !== info.version) {
+    return { warn: `アプリの版が記録（${run.app.version}）と違う（いま ${info.version}）。違いが出たら、版の違いも疑う` };
+  }
+  return null;
+}
+
 // 1 手の比べ。記録と再生で、手のでき（ok か、できなかったか）と、手のあとの画面の形（shapeHash）が同じか
 export function stepMatch(recorded, replayed) {
   const kind = (outcome) => (outcome === "ok" ? "ok" : String(outcome ?? "").split(":")[0]);
@@ -70,7 +94,9 @@ const kinds = (findings) => [...new Set((findings ?? []).filter((f) => !f.extern
 export function replayLine(run, replayed) {
   const head = `再生 ${run.driver} ${run.goal} run${run.run}`;
   if (replayed.startDiffers) {
-    return `${head}: 始めの画面が記録と違うので、再生しない（--force で再生する）`;
+    const d = replayed.startDiff;
+    const lines = d ? `\n  記録にだけある行: ${d.onlyRecorded.join(" / ") || "なし"}\n  いまだけある行: ${d.onlyNow.join(" / ") || "なし"}` : "";
+    return `${head}: 始めの画面が記録と違うので、再生しない（--force で再生する）${lines}`;
   }
   if (replayed.error) {
     return `${head}: 道具の誤りで止まった。${replayed.error}`;

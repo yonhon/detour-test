@@ -1,0 +1,127 @@
+// 記録の再生の本体（部品は src/replay.mjs）。src/run-trial.mjs の記録（runs/*.json）の回を、Jev もでたらめも呼ばずに、
+// 同じ手でくり返す。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
+// コマンドは detour.mjs（README.md の「記録を再生する」）。Jev を呼ばないので、キーは要らない。
+//   --goals、--runs、--drivers で、再生する回を絞る（既定は全部）
+//   --fault は、壊れを仕込む差分の壊れ。記録した回と同じものを渡す
+//   --force は、始めの画面の形（数字と ID を伏せた画面のハッシュ）が記録と違っても再生する
+// 寄り道つきの回（detour）は、寄り道の確かめ（src/detour.mjs）も同じ手順でくり返し、指摘の種類を記録と比べる。
+// 別のアプリの記録は再生しない。アプリの版が記録と違えば知らせる。
+import { readFileSync } from "node:fs";
+import { perform } from "./act.mjs";
+import { appInfo, hasUndo, snapshotOf } from "./app.mjs";
+import { launchFor } from "./browser.mjs";
+import { runDetour, undoRedo } from "./detour.mjs";
+import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
+import { appMismatch, choiceOf, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
+import { screenForChoice, settle } from "./screen.mjs";
+
+async function replay(app, args, browser, run) {
+  const goal = app.goals[run.goal];
+  const { context, page, watcher } = await app.fresh(browser, { fault: args.fault });
+  const checking = run.driver === "detour";
+  const findings = [];
+  const steps = [];
+  const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
+  let result;
+  let error;
+  try {
+    let screen = await settle(page);
+    // 始めの画面が違えば、少し待って 2 回まで読み直す（出たばかりの通知などで、ときどき違った。2026-12-13）
+    for (let retry = 0; retry < 2 && shapeHash(screen.path, screen.tree) !== run.startShape; retry += 1) {
+      await page.waitForTimeout(2000);
+      screen = await settle(page);
+    }
+    if (shapeHash(screen.path, screen.tree) !== run.startShape && !("force" in args)) {
+      return { startDiffers: true, startDiff: startDiff(run.startTree, masked(screen.tree)), steps, findings };
+    }
+    let data = checking ? await snapshotOf(app, page) : null;
+    let lastChange = null;
+    for (const recorded of run.steps.filter(replayable)) {
+      collect(recorded.step - 1, watcher.drain());
+      // 記録したときと同じく、マウスを隅へよけてから読む（マウスが載ると出る部品で、要素の表が変わる）
+      screen = await screenForChoice(page);
+      const choice = recorded.act ? choiceOf(recorded.act, screen.elements) : null;
+      if (recorded.act && !choice) {
+        const { role, name, ordinal } = recorded.act;
+        steps.push({ step: recorded.step, missing: `${role} ${JSON.stringify(name ?? "")} の ${ordinal + 1} 個目` });
+        break;
+      }
+      if (recorded.detour) {
+        const d = await runDetour(page, app, screen, { kind: recorded.detour, choice }, data, lastChange);
+        screen = await settle(page);
+        data = d.data;
+        lastChange = d.lastChange;
+        collect(recorded.step, d.findings);
+        steps.push({ step: recorded.step, outcome: d.outcome, shape: shapeHash(screen.path, screen.tree) });
+        continue;
+      }
+      const outcome = await perform(page, screen, choice);
+      screen = await settle(page);
+      if (checking) {
+        const next = await snapshotOf(app, page);
+        if (data !== null && next !== null && diffSnapshots(data, next) !== null) {
+          lastChange = { label: recorded.chosen, before: data, after: next };
+        }
+        data = next;
+      }
+      steps.push({ step: recorded.step, outcome, shape: shapeHash(screen.path, screen.tree) });
+    }
+    result = (await goal.reached(page)) ? "reached" : "not reached";
+    // 記録した回が終わりに元に戻してやり直したなら、同じく行う（src/run-trial.mjs の endCheck）
+    if (run.endCheck && hasUndo(app) && lastChange && !screen.modal) {
+      await page.keyboard.press("Escape");
+      await settle(page);
+      collect(run.steps.length + 1, (await undoRedo(page, app, lastChange)).findings);
+    }
+  } catch (e) {
+    error = e.message.split("\n")[0];
+  } finally {
+    collect(run.steps.length, watcher.drain());
+    await context.close();
+  }
+  return { result, steps, findings, ...(error ? { error } : {}) };
+}
+
+// file の記録を再生する。args は src/args.mjs の parseArgs の形。返すのは再生した回ごとの結果
+export async function runReplay(app, args, file) {
+  const only = (key) => (args[key] ? new Set(String(args[key]).split(",")) : null);
+  const goals = only("goals");
+  const runNumbers = only("runs");
+  const drivers = only("drivers");
+  const records = JSON.parse(readFileSync(file, "utf8")).filter(
+    (r) => (!goals || goals.has(r.goal)) && (!runNumbers || runNumbers.has(String(r.run))) && (!drivers || drivers.has(r.driver)),
+  );
+  const browser = await launchFor(app);
+    const info = await appInfo(app);
+  const replayed = [];
+  let same = 0;
+  try {
+    for (const run of records) {
+      const mismatch = appMismatch(run, info);
+        if (mismatch?.skip) {
+          console.log(`再生 ${run.driver} ${run.goal} run${run.run}: ${mismatch.skip}`);
+          continue;
+        }
+        if (mismatch?.warn) {
+          console.log(`再生 ${run.driver} ${run.goal} run${run.run}: ${mismatch.warn}`);
+        }
+        if (!hasActs(run)) {
+        console.log(`再生 ${run.driver} ${run.goal} run${run.run}: 手の形（act）がない記録なので、再生できない（2026-12-12 の結果 12 までの記録）`);
+        continue;
+      }
+      const r = await replay(app, args, browser, run);
+      replayed.push({ ...run, result: r.result ?? "tool-error", findings: r.findings });
+      console.log(replayLine(run, r));
+      if (reproduced(run, r)) {
+        same += 1;
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(`\n記録どおりに起きた回（始めの画面・手の数・届いたか・指摘の種類が同じ）: ${same} / ${replayed.length}`);
+  if (replayed.some((r) => r.findings.length)) {
+    console.log(`\n${breakTally(replayed)}\n${breakReport(replayed)}`);
+  }
+  return replayed;
+}

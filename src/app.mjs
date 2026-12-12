@@ -1,0 +1,109 @@
+// アプリの部品の決まり。試すアプリごとに trials/<アプリ>/app.mjs が、次の形のオブジェクトを default で出す
+// （README.md の「新しいアプリを足す」）。回し方の本体（src/run-*.mjs）は、これだけを受け取って動く。
+//
+//   要るもの
+//     name         アプリの名前（記録に残す。再生で、別のアプリの記録を取り違えないため）
+//     description  Jev に渡すアプリの説明（1 文。英語）
+//     goals        目的（{ g1: { text, values, reached(page), checks } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）
+//     fresh(browser, { fault })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
+//                  watcher は、ページを作った直後に src/invariants.mjs の watchPage(page) で作る（開く途中のエラーも拾う）。
+//                  ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む）
+//     ready(page, { timeout, soft })  読み直したあとに、画面が出そろうまで待つ。soft なら、待ち切れても投げない
+//   なくてもよいもの
+//     snapshot(page)  データの写し（{ 表: 行の並び }。読めなければ null）。ないと、データの確かめ
+//                     （読み直し・元に戻す・Escape でデータが変わらないか）をしない
+//     undo            元に戻す・やり直すのキー（{ undo: "Control+z", redo: "Control+Shift+z" }）。snapshot もないと使わない
+//     version()       アプリの版（git のコミットなど）。記録に残し、再生で版が違えば知らせる
+//     launch()        ブラウザーの起動。なければ src/browser.mjs の launch
+//     faults          壊れの確かめの感度を見る手順（src/run-fault-check.mjs）。なければ、そのコマンドは使えない
+//     faultsReady(page)  壊れを仕込む差分が当たっているか。当たっていなければ、壊れの確かめを止める
+
+const REQUIRED = {
+  name: "string",
+  description: "string",
+  goals: "object",
+  fresh: "function",
+  ready: "function",
+};
+const OPTIONAL = {
+  snapshot: "function",
+  undo: "object",
+  version: "function",
+  launch: "function",
+  faults: "object",
+  faultsReady: "function",
+};
+
+// 部品の形を確かめる。足りない・形の違う部品があれば、まとめて投げる
+export function checkApp(app) {
+  const problems = [];
+  if (!app || typeof app !== "object") {
+    throw new Error("アプリの部品がありません（trials/<アプリ>/app.mjs が default でオブジェクトを出す）");
+  }
+  for (const [key, type] of Object.entries(REQUIRED)) {
+    if (typeof app[key] !== type || app[key] === null) {
+      problems.push(`${key} がない（${type}）`);
+    }
+  }
+  for (const [key, type] of Object.entries(OPTIONAL)) {
+    if (app[key] !== undefined && (typeof app[key] !== type || app[key] === null)) {
+      problems.push(`${key} の形が違う（${type}）`);
+    }
+  }
+  if (app.undo && (typeof app.undo.undo !== "string" || typeof app.undo.redo !== "string")) {
+    problems.push("undo は { undo: キー, redo: キー }");
+  }
+  if (app.goals && typeof app.goals === "object") {
+    if (Object.keys(app.goals).length === 0) {
+      problems.push("goals が空");
+    }
+    for (const [id, goal] of Object.entries(app.goals)) {
+      if (typeof goal.text !== "string" || typeof goal.reached !== "function") {
+        problems.push(`goals.${id} に text（文）か reached(page)（判定）がない`);
+      }
+    }
+  }
+  if (problems.length) {
+    throw new Error(`アプリ ${app.name ?? "（名前なし）"} の部品が足りません: ${problems.join("、")}`);
+  }
+  return app;
+}
+
+// データの写しがあるか、元に戻すの確かめができるか
+export const hasData = (app) => typeof app.snapshot === "function";
+export const hasUndo = (app) => hasData(app) && Boolean(app.undo?.undo && app.undo?.redo);
+
+// データの写し。なければ null（src/invariants.mjs は、null のときデータを比べない）
+export const snapshotOf = (app, page) => (hasData(app) ? app.snapshot(page) : null);
+
+// 記録に残すアプリの情報
+export async function appInfo(app) {
+  let version = null;
+  if (app.version) {
+    version = await Promise.resolve()
+      .then(() => app.version())
+      .catch((error) => `（版を読めない: ${error.message.split("\n")[0]}）`);
+  }
+  return { name: app.name, version, data: hasData(app), undo: hasUndo(app) };
+}
+
+// しなかった確かめの知らせ。全部できるなら null
+export function capabilityNote(app) {
+  if (!hasData(app)) {
+    return "データの写し（snapshot）がないので、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）はしていない。例外・コンソールのエラー・5xx と、画面の違いだけを見た";
+  }
+  if (!hasUndo(app)) {
+    return "元に戻すキー（undo）がないので、元に戻してやり直す確かめはしていない";
+  }
+  return null;
+}
+
+// 目的の番号を並べる。--goals があればその順に、知らない番号があれば投げる
+export function goalIdsOf(app, list) {
+  const ids = list ? String(list).split(",") : Object.keys(app.goals);
+  const unknown = ids.filter((id) => !app.goals[id]);
+  if (unknown.length) {
+    throw new Error(`知らない目的です: ${unknown.join("、")}（${Object.keys(app.goals).join("、")}）`);
+  }
+  return ids;
+}

@@ -1,15 +1,12 @@
-// Actual（手元のクローン、http://localhost:3001）を、ブラウザーで「Try the demo」の作り物の家計簿として開く。
-// trial.mjs（Jev・でたらめの試し）と check-goals.mjs（目的の判定の確かめ）で使う。
-import { createRequire } from "node:module";
+// Actual のアプリの部品（src/app.mjs の決まり）。手元のクローン（http://localhost:3001）を、ブラウザーで「Try the demo」の
+// 作り物の家計簿として開く。コマンドは detour.mjs の --app actual（README.md の「動かし方」）。
+import { execFileSync } from "node:child_process";
 import { watchPage } from "../../src/invariants.mjs";
+import { FAULTS } from "./faults.mjs";
+import { GOALS } from "./goals.mjs";
 
-const require = createRequire(import.meta.url);
-export const { chromium } = require("C:/Users/kyonh/AppData/Roaming/fnm/node-versions/v24.16.0/installation/node_modules/playwright-core");
-
-export const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 export const APP_URL = "http://localhost:3001";
-
-export const launch = () => chromium.launch({ executablePath: CHROME, headless: true });
+const CLONE = "C:/Users/kyonh/Project/third_party/actual";
 
 // 予算の表が出そろうまで待つ。サイドバーだけの画面（要素 25 個）が 2 秒近く続くことがあり、決まった秒数の待ちでは
 // 表の出る前の画面を読む回があった（2026-12-12 の g1 で 25 個）。読み直したあとも、同じ印を待つ（予算の画面のとき）
@@ -52,8 +49,6 @@ export const snapshot = (page) =>
 // 元に戻す・やり直すのキー（src/index.tsx。入力欄にいるときは効かない）
 export const UNDO = { undo: "Control+z", redo: "Control+Shift+z" };
 
-// src/detour.mjs に渡す、Actual の部品
-export const ACTUAL = { snapshot, ready, undo: UNDO };
 
 // 新しい文脈で、デモの家計簿を開いた最初の画面にする。回ごとに作り直すので、前の回の変更は残らない。
 // watcher は、開く前から例外・コンソールのエラー・5xx を拾う（src/invariants.mjs の watchPage）。
@@ -70,3 +65,25 @@ export async function fresh(browser, { fault } = {}) {
   await ready(page);
   return { context, page, watcher };
 }
+
+// クローンのコミット。差分（patches/ の name-controls.patch や faults.patch）を当てていれば「+変更あり」を付ける
+function version() {
+  const git = (...args) => execFileSync("git", ["-C", CLONE, ...args], { encoding: "utf8" }).trim();
+  return `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "--untracked-files=no") ? "+変更あり" : ""}`;
+}
+
+// 壊れを仕込む差分（patches/faults.patch）が当たっているか
+const faultsReady = (page) => page.evaluate(() => Array.isArray(window.__detourFaults));
+
+export default {
+  name: "actual",
+  description: "A personal budgeting app in the browser. You only know what the screen shows.",
+  goals: GOALS,
+  fresh,
+  ready,
+  snapshot,
+  undo: UNDO,
+  version,
+  faults: FAULTS,
+  faultsReady,
+};
