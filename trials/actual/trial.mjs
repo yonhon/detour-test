@@ -16,10 +16,12 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "../../src/args.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "../../src/decide.mjs";
 import { JevError, jevClient } from "../../src/jev.mjs";
-import { cancelCheck, reloadCheck, undoRedo } from "../../src/detour.mjs";
+import { perform } from "../../src/act.mjs";
+import { runDetour, undoRedo } from "../../src/detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "../../src/invariants.mjs";
+import { actOf, shapeHash } from "../../src/replay.mjs";
 import { compareTable, summaryLine, tally } from "../../src/report.mjs";
-import { locate, screenForChoice, settle } from "../../src/screen.mjs";
+import { screenForChoice, settle } from "../../src/screen.mjs";
 import { ACTUAL, fresh, launch, snapshot } from "./app.mjs";
 import { GOALS } from "./goals.mjs";
 
@@ -56,41 +58,13 @@ function randomOf(seed) {
   };
 }
 
-// 手を行う。返すのは "ok"、"tool-miss"（要素を指せなかった。道具の誤り）、"failed: 理由"
-async function perform(page, screen, choice) {
-  if (choice.op === "escape" || choice.op === "enter") {
-    await page.keyboard.press(choice.op === "escape" ? "Escape" : "Enter");
-    return "ok";
-  }
-  const loc = await locate(screen.root, choice.target.element);
-  if (!loc) {
-    return "tool-miss";
-  }
-  try {
-    if (choice.op === "tap") {
-      await loc.click({ timeout: 5000 });
-    } else {
-      await loc.fill(choice.target.value, { timeout: 5000 });
-      if (choice.op === "submit") {
-        await loc.press("Enter", { timeout: 5000 });
-      }
-    }
-    return "ok";
-  } catch (error) {
-    // 待ち切れの理由（ほかの部品が上に重なっている、見えていない、など）は、エラーの詳しい行の最後に出る
-    const lines = error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n").filter((line) => line.trim().startsWith("-"));
-    const reason = lines.filter((line) => !/waiting \d+ms|retrying click action|attempting click action|waiting for element to be visible/.test(line)).at(-1) ?? lines.at(-1);
-    return `failed: ${error.message.split("\n")[0]}${reason ? ` / ${reason.trim().slice(0, 200)}` : ""}`;
-  }
-}
-
-// 寄り道（driver が detour のとき、手の DETOUR の割合）。寄り道の種類を選んで行い、確かめの指摘を返す（src/detour.mjs）。
+// 寄り道を選ぶ（driver が detour のとき、手の DETOUR の割合）。行うのは src/detour.mjs の runDetour。
 //   random: でたらめの手を 1 つ（field_plan の *-goal の寄り道に当たる）
-//   reload: 読み直す。データも画面も変わらないか（窓が開いていないときだけ）
-//   undo:   元に戻してやり直す。戻すと直前の変更の前、やり直すと後のデータか（直前の変更があり、入力欄にいないときだけ）
-//   cancel: でたらめに押して、窓が開いたら Escape で閉じる。データは変わらず、画面は押す前に戻るか
-// 返すのは { kind, label, outcome, findings, data, lastChange }。data と lastChange は寄り道のあとのもの
-async function detour(page, screen, space, data, lastChange, random) {
+//   reload: 読み直す（窓が開いていないときだけ）
+//   undo:   元に戻してやり直す（直前の変更があり、入力欄にいないときだけ）
+//   cancel: でたらめに押して、窓が開いたら Escape で閉じる
+// 返すのは { kind, choice }（choice は random と cancel のときだけ）
+async function pickDetour(page, screen, space, lastChange, random) {
   const inInput = await page.evaluate(() => {
     const el = document.activeElement;
     return Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable));
@@ -106,40 +80,11 @@ async function detour(page, screen, space, data, lastChange, random) {
     kinds.push("cancel");
   }
   const kind = kinds[Math.floor(random() * kinds.length)];
-  const before = { data, hash: screen.hash, path: screen.path, tree: screen.tree };
-  if (kind === "reload") {
-    const r = await reloadCheck(page, ACTUAL, before);
-    // 元に戻すの履歴は画面の中にだけあるので、読み直すと消える
-    return { kind, label: "reload the page", outcome: "ok", findings: r.findings, data: r.data, lastChange: null };
-  }
-  if (kind === "undo") {
-    const r = await undoRedo(page, ACTUAL, lastChange);
-    return { kind, label: "press undo, then redo", outcome: "ok", findings: r.findings, data: r.data, lastChange };
+  if (kind === "reload" || kind === "undo") {
+    return { kind };
   }
   const targets = kind === "cancel" ? space.targets.tap.map((target) => ({ op: "tap", target })) : flatActions(space);
-  const choice = targets[Math.floor(random() * targets.length)];
-  const label = actionText(choice);
-  let outcome;
-  const act = async () => {
-    outcome = await perform(page, screen, choice);
-  };
-  let r;
-  if (kind === "cancel") {
-    r = await cancelCheck(page, ACTUAL, before, screen, act, label);
-  } else {
-    await act();
-    await settle(page);
-    r = { findings: [], cancelled: false, data: await snapshot(page) };
-  }
-  const changed = data !== null && r.data !== null && diffSnapshots(data, r.data) !== null;
-  return {
-    kind,
-    label: r.cancelled ? `${label}, then Escape` : label,
-    outcome,
-    findings: r.findings,
-    data: r.data,
-    lastChange: changed ? { label, before: data, after: r.data } : lastChange,
-  };
+  return { kind, choice: targets[Math.floor(random() * targets.length)] };
 }
 
 async function solve(browser, goalId, run, driver, jev) {
@@ -154,6 +99,7 @@ async function solve(browser, goalId, run, driver, jev) {
   let same = 0;
   let screen = await settle(page);
   const start = screen.hash; // lostness の、最初に訪れた画面（src/report.mjs）
+  const startShape = shapeHash(screen.path, screen.tree); // 記録の再生で、始めの画面が同じかを見る（src/replay.mjs）
   let data = checking ? await snapshot(page) : null;
   let lastChange = null; // 直前のデータの変更（元に戻すの確かめに使う）
   let result = "limit";
@@ -176,13 +122,16 @@ async function solve(browser, goalId, run, driver, jev) {
       if (checking && random() < DETOUR) {
         // 寄り道は、行き詰まりの数には入れない。Jev には、直前の操作として見せる（画面が変わったわけが分かるように）
         const before = screen.hash;
-        const d = await detour(page, screen, space, data, lastChange, random);
+        const pick = await pickDetour(page, screen, space, lastChange, random);
+        // 再生できる形（src/replay.mjs）。対象の順番は、選んだ画面の要素の表で数える
+        const act = pick.choice ? actOf(pick.choice, screen.elements) : undefined;
+        const d = await runDetour(page, ACTUAL, screen, pick, data, lastChange);
         screen = await settle(page);
         data = d.data;
         lastChange = d.lastChange;
         collect(step, d.findings);
         history.push({ action: `(interruption, not chosen by you) ${d.label}`, result: screen.hash === before ? "nothing changed" : "the screen changed" });
-        steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: d.label, asked: [], detour: d.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
+        steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: d.label, ...(act ? { act } : {}), asked: [], detour: pick.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
         continue;
       }
       let choice;
@@ -222,6 +171,7 @@ async function solve(browser, goalId, run, driver, jev) {
         continue;
       }
       const before = screen.hash;
+      record.act = actOf(choice, screen.elements);
       const outcome = await perform(page, screen, choice);
       screen = await settle(page);
       if (checking) {
@@ -235,7 +185,7 @@ async function solve(browser, goalId, run, driver, jev) {
       visits.set(screen.hash, (visits.get(screen.hash) ?? 0) + 1);
       const note = outcome !== "ok" ? `could not do it (${outcome})` : screen.hash === before ? "nothing changed" : "the screen changed";
       history.push({ action: actionText(choice), result: note });
-      steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
+      steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
       if (same >= STUCK || Math.max(...visits.values()) >= STUCK) {
         result = "stuck";
         break;
@@ -265,7 +215,7 @@ async function solve(browser, goalId, run, driver, jev) {
   collect(steps.length, watcher.drain());
   await page.screenshot({ path: join(OUT, `${driver}-${goalId}-run${run}.png`), timeout: 10000 }).catch(() => {});
   await context.close();
-  return { driver, goal: goalId, run, result, start, steps, findings, ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
+  return { driver, goal: goalId, run, result, start, startShape, steps, findings, ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
 }
 
 mkdirSync(OUT, { recursive: true });

@@ -115,6 +115,15 @@ export function cancelFindings(before, after, label) {
   return findings;
 }
 
+// where（コンソールのエラーの出どころ）が、ページと別のサーバーか
+export function isExternal(where, pageUrl) {
+  try {
+    return Boolean(where) && /^https?:/.test(where) && new URL(where).origin !== new URL(pageUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 // 例外、コンソールのエラー、5xx を拾い続ける。drain() で、前に drain してからのぶんを指摘の形で返す
 export function watchPage(page) {
   let found = [];
@@ -122,7 +131,10 @@ export function watchPage(page) {
   page.on("console", (message) => {
     if (message.type() === "error") {
       const where = message.location()?.url;
-      found.push({ kind: "console", detail: `${message.text().split("\n")[0].slice(0, 300)}${where ? ` （${where.slice(0, 120)}）` : ""}` });
+      // アプリとは別のサーバー（Actual の更新の知らせが問い合わせる GitHub の API）のエラーは、外の都合（回数の上限）で
+      // 出たり出なかったりする。記録の再生で比べるときに除けるように、印を付ける（src/replay.mjs）
+      const external = isExternal(where, page.url());
+      found.push({ kind: "console", detail: `${message.text().split("\n")[0].slice(0, 300)}${where ? ` （${where.slice(0, 120)}）` : ""}`, ...(external ? { external } : {}) });
     }
   });
   page.on("response", (response) => {

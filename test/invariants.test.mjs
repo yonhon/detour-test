@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakReport, breakTally, cancelFindings, diffSnapshots, reloadFindings, treeDiff, undoFindings } from "../src/invariants.mjs";
+import { breakReport, breakTally, cancelFindings, diffSnapshots, reloadFindings, treeDiff, undoFindings, isExternal } from "../src/invariants.mjs";
 
 const base = { accounts: [{ id: "a", name: "Cash" }, { id: "b", name: "Bank" }] };
 const added = { accounts: [...base.accounts, { id: "c", name: "Trial Wallet" }] };
@@ -60,4 +60,11 @@ test("写しが取れない（null）ときは、データを比べない", () =
 test("breakTally: コンソールのエラーは、文ごとにまとめて多い順に出す", () => {
   const results = [{ findings: [{ kind: "console", detail: "403" }, { kind: "console", detail: "warn" }, { kind: "console", detail: "403" }] }];
   assert.equal(breakTally(results), "壊れ: なし\n記録だけ: console 3\n  console 2 回: 403\n  console 1 回: warn");
+});
+
+test("isExternal は、ページと別のサーバーの出どころだけ", () => {
+  assert.equal(isExternal("https://api.github.com/repos/x/releases/latest", "http://localhost:3001/budget"), true);
+  assert.equal(isExternal("http://localhost:3001/@vite/client", "http://localhost:3001/budget"), false);
+  assert.equal(isExternal(undefined, "http://localhost:3001/budget"), false);
+  assert.equal(isExternal("chrome-extension://abc/x.js", "http://localhost:3001/"), false);
 });

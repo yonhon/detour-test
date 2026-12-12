@@ -1,7 +1,9 @@
 // 寄り道の確かめを、ブラウザーで行う部品（README.md の「壊れないかを見る」）。指摘の作り方は src/invariants.mjs。
 // app はアプリごとの部品: { snapshot(page) データの写し、ready(page, opts) 読み直したあとの待ち、undo: { undo, redo } キー }。
 // trials/actual/trial.mjs（寄り道つき Jev）と trials/actual/check-faults.mjs（壊れを仕込んだアプリでの確かめ）で使う。
-import { cancelFindings, reloadFindings, undoFindings } from "./invariants.mjs";
+import { perform } from "./act.mjs";
+import { actionText } from "./decide.mjs";
+import { cancelFindings, diffSnapshots, reloadFindings, undoFindings } from "./invariants.mjs";
 import { settle } from "./screen.mjs";
 
 // before と after の形: { data, hash, path, tree }（データの写しと、画面のハッシュ・パス・木）
@@ -42,4 +44,46 @@ export async function cancelCheck(page, app, before, beforeScreen, open, label) 
   const data = await app.snapshot(page);
   const findings = cancelled ? cancelFindings(before, { data, hash: screen.hash, tree: screen.tree }, label) : [];
   return { findings, cancelled, screen, data };
+}
+
+// 寄り道を行う。pick は { kind, choice }（kind が random と cancel のときだけ choice。src/act.mjs の perform に渡す形）。
+// 選ぶのは動かし手（trials/actual/trial.mjs）で、記録の再生（trials/actual/replay.mjs）は記録した寄り道をそのまま渡す。
+//   random: 手を 1 つ行う
+//   reload: 読み直す。データも画面も変わらないか
+//   undo:   元に戻してやり直す。戻すと直前の変更の前、やり直すと後のデータか
+//   cancel: 押して、窓が開いたら Escape で閉じる。データは変わらず、画面は押す前に戻るか
+// 返すのは { label, outcome, findings, data, lastChange }。data と lastChange は寄り道のあとのもの
+export async function runDetour(page, app, screen, pick, data, lastChange) {
+  const { kind, choice } = pick;
+  const before = { data, hash: screen.hash, path: screen.path, tree: screen.tree };
+  if (kind === "reload") {
+    const r = await reloadCheck(page, app, before);
+    // 元に戻すの履歴は画面の中にだけあるので、読み直すと消える
+    return { label: "reload the page", outcome: "ok", findings: r.findings, data: r.data, lastChange: null };
+  }
+  if (kind === "undo") {
+    const r = await undoRedo(page, app, lastChange);
+    return { label: "press undo, then redo", outcome: "ok", findings: r.findings, data: r.data, lastChange };
+  }
+  const label = actionText(choice);
+  let outcome;
+  const act = async () => {
+    outcome = await perform(page, screen, choice);
+  };
+  let r;
+  if (kind === "cancel") {
+    r = await cancelCheck(page, app, before, screen, act, label);
+  } else {
+    await act();
+    await settle(page);
+    r = { findings: [], cancelled: false, data: await app.snapshot(page) };
+  }
+  const changed = data !== null && r.data !== null && diffSnapshots(data, r.data) !== null;
+  return {
+    label: r.cancelled ? `${label}, then Escape` : label,
+    outcome,
+    findings: r.findings,
+    data: r.data,
+    lastChange: changed ? { label, before: data, after: r.data } : lastChange,
+  };
 }
