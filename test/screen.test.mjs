@@ -82,3 +82,50 @@ test("画面のハッシュは、パスか木が変われば変わる", () => {
   assert.notEqual(screenHash("/budget", TREE), screenHash("/accounts", TREE));
   assert.notEqual(screenHash("/budget", TREE), screenHash("/budget", `${TREE}\n- text: more`));
 });
+
+// 読み上げの木を順に返す偽のページ。waitForTimeout は時計を進めるだけ
+function fakePage(trees) {
+  let now = 0;
+  const realNow = Date.now;
+  return {
+    install: () => (Date.now = () => now),
+    restore: () => (Date.now = realNow),
+    url: () => "http://app.test/budget",
+    waitForTimeout: async (ms) => {
+      now += ms;
+    },
+    locator: (selector) => ({
+      count: async () => 0,
+      ariaSnapshot: async () => {
+        void selector;
+        return trees.length > 1 ? trees.shift() : trees[0];
+      },
+    }),
+  };
+}
+
+test("落ち着くまで待つ: 変わり続けるあいだは待ち、quiet のあいだ変わらなければ返す", async () => {
+  const { settle } = await import("../src/screen.mjs");
+  const page = fakePage(['- button "a"', '- button "a"\n- button "b"', '- button "a"\n- button "b"']);
+  page.install();
+  try {
+    const screen = await settle(page, { quiet: 500, interval: 250, timeout: 5000 });
+    assert.equal(screen.settled, true);
+    assert.equal(screen.elements.length, 2, "増えたあとの画面を返す");
+  } finally {
+    page.restore();
+  }
+});
+
+test("落ち着かなければ、timeout で settled: false を返す", async () => {
+  const { settle } = await import("../src/screen.mjs");
+  let i = 0;
+  const page = fakePage(Array.from({ length: 100 }, () => `- text: tick ${i++}`));
+  page.install();
+  try {
+    const screen = await settle(page, { quiet: 500, interval: 250, timeout: 2000 });
+    assert.equal(screen.settled, false);
+  } finally {
+    page.restore();
+  }
+});

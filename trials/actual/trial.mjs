@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "../../src/args.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "../../src/decide.mjs";
 import { JevError, jevClient } from "../../src/jev.mjs";
-import { locate, readScreen } from "../../src/screen.mjs";
+import { locate, settle } from "../../src/screen.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("C:/Users/kyonh/AppData/Roaming/fnm/node-versions/v24.16.0/installation/node_modules/playwright-core");
@@ -118,8 +118,9 @@ async function fresh(browser) {
   const page = await context.newPage();
   await page.goto(APP_URL, { waitUntil: "load", timeout: 120000 });
   await page.getByRole("button", { name: "Try the demo" }).click({ timeout: 60000 });
-  await page.getByRole("link", { name: "Budget", exact: true }).waitFor({ timeout: 60000 });
-  await page.waitForTimeout(3000);
+  // 予算の表が出そろうまで待つ。サイドバーだけの画面（要素 25 個）が 2 秒近く続くことがあり、決まった秒数の待ちでは
+  // 表の出る前の画面を読む回があった（2026-12-12 の g1 で 25 個）
+  await page.getByRole("button", { name: /^Open budget menu for .+ group$/ }).first().waitFor({ timeout: 60000 });
   return { context, page };
 }
 
@@ -131,7 +132,7 @@ async function solve(browser, goalId, run, jev) {
   const history = [];
   const visits = new Map();
   let same = 0;
-  let screen = await readScreen(page);
+  let screen = await settle(page);
   let result = "limit";
   for (let step = 1; step <= LIMIT; step += 1) {
     if (await goal.reached(page)) {
@@ -178,13 +179,12 @@ async function solve(browser, goalId, run, jev) {
     }
     const before = screen.hash;
     const outcome = await perform(page, screen, choice);
-    await page.waitForTimeout(1500);
-    screen = await readScreen(page);
+    screen = await settle(page);
     same = screen.hash === before ? same + 1 : 0;
     visits.set(screen.hash, (visits.get(screen.hash) ?? 0) + 1);
     const note = outcome !== "ok" ? `could not do it (${outcome})` : screen.hash === before ? "nothing changed" : "the screen changed";
     history.push({ action: actionText(choice), result: note });
-    steps.push({ ...record, outcome, changed: screen.hash !== before, statuses: screen.statuses });
+    steps.push({ ...record, outcome, changed: screen.hash !== before, statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
     if (same >= STUCK || Math.max(...visits.values()) >= STUCK) {
       result = "stuck";
       break;
