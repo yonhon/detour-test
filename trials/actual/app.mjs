@@ -52,10 +52,17 @@ export const snapshot = (page) =>
 // 元に戻す・やり直すのキー（src/index.tsx。入力欄にいるときは効かない）
 export const UNDO = { undo: "Control+z", redo: "Control+Shift+z" };
 
+// src/detour.mjs に渡す、Actual の部品
+export const ACTUAL = { snapshot, ready, undo: UNDO };
+
 // 新しい文脈で、デモの家計簿を開いた最初の画面にする。回ごとに作り直すので、前の回の変更は残らない。
-// watcher は、開く前から例外・コンソールのエラー・5xx を拾う（src/invariants.mjs の watchPage）
-export async function fresh(browser) {
+// watcher は、開く前から例外・コンソールのエラー・5xx を拾う（src/invariants.mjs の watchPage）。
+// fault を渡すと、壊れを仕込む差分（patches/faults.patch）の壊れを起こす（localStorage の detour-fault）
+export async function fresh(browser, { fault } = {}) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "en-US", timezoneId: "Asia/Tokyo" });
+  if (fault) {
+    await context.addInitScript((name) => localStorage.setItem("detour-fault", name), fault);
+  }
   const page = await context.newPage();
   const watcher = watchPage(page);
   await page.goto(APP_URL, { waitUntil: "load", timeout: 120000 });

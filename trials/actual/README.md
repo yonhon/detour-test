@@ -231,3 +231,32 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 - g2 の 1 回が、口座の窓が閉じる途中で画面を読み、10 秒待って止まった（道具の誤り）。窓の木を読めなければ読み直すように直し、g2 を 3 回流し直して、3 回とも届いた。
 - まだ、本物の壊れを指摘したことがない。わざと壊したアプリで指摘するかは、これから（README.md の「これから」の 1）。
 - 費用: 寄り道つき 15 回 $0.0375、終わりの確かめと直しの確かめ（g2・g3、計 6 回）$0.0089。寄り道だけの回は Jev を呼ばない。
+
+## 2026-12-12 の結果 9（壊れの確かめの感度）
+
+壊れを仕込む差分 `patches/faults.patch`（`index.tsx` に 48 行。`localStorage` の `detour-fault` で切り替える）を作った。壊れは 4 つ（README.md の「確かめの感度」）。寄り道の確かめを `src/detour.mjs` に移し、`trial.mjs` と `check-faults.mjs` で同じ部品を使う。
+
+### 決まった手順（`check-faults.mjs`、約 1 分）
+
+| 壊れ | 仕込んだときの指摘 | 対照（仕込まない）の指摘 |
+|---|---|---|
+| exception | exception、console | console |
+| reload-data | reload-data、console | console |
+| undo-wrong | undo-wrong、redo-wrong、console | console |
+| cancel-data | cancel-data、console | console |
+
+4 つとも、仕込むと指摘され、対照では壊れの指摘が出なかった（console は、どの回も出る GitHub の 403）。差分を外して流すと、差分が当たっていないと知らせて止まる。
+
+### 寄り道つき Jev（壊れごとに g1〜g3 を 1 回ずつ、上限 15 手、$0.020）
+
+| 壊れ | 指摘された回 | 行き当たり方 |
+|---|---|---|
+| exception | g1 | Jev が目的のために「Enable privacy mode」を押した |
+| reload-data | g3（2 回） | 読み直しの寄り道。g1・g2 は読み直しを選ばなかった |
+| undo-wrong | g2・g3 | 回の終わりの元に戻す確かめ（endCheck）。g1 のプライバシーモードは設定で、データの写しに入らない |
+| cancel-data | g1 | 寄り道で「View notes」の窓を開いて Escape |
+
+- 12 回とも目的には届いた（壊れは目的の邪魔をしない仕込み）。
+- 回の途中の寄り道で行き当たるかは、寄り道の種類の選ばれ方による（読み直しは 3 回のうち 1 回）。回の終わりの確かめは、データが変わる目的では必ず流れる。
+- cancel-data を仕込んだ g1 で、仕込んでいない例外が 2 件出た（`exception: Object`。同じ手で、コンソールに `SyncError: invalid-schema` が 4 回）。仕込みが足した支払先のあと、Jev が「Enable privacy mode」を押したとき。手順で 5 通り（仕込み・窓の種類・仕込まない対照）試したが再現せず、原因は分からない。
+- 同じ回で `undo-none`（記録だけ）が出た。仕込みが `send` で直接足した支払先は、元に戻すの履歴に入らない。

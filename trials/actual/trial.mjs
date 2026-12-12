@@ -8,6 +8,7 @@
 //   detour は、寄り道つきの Jev（--detour の割合、既定 0.3 で寄り道し、壊れないかを確かめる。src/invariants.mjs）。
 //   どの動かし手でも、例外・コンソールのエラー・5xx は毎手拾う
 //   --random-runs は、でたらめの回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
+//   --fault は、壊れを仕込む差分を当てたときに、起こす壊れ（README.md の「壊れないかを見る」）
 //   jev か detour を流すときだけ、環境変数 TYPESAFE_API_KEY が要る
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,10 +16,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "../../src/args.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "../../src/decide.mjs";
 import { JevError, jevClient } from "../../src/jev.mjs";
-import { breakReport, breakTally, cancelFindings, diffSnapshots, reloadFindings, undoFindings } from "../../src/invariants.mjs";
+import { cancelCheck, reloadCheck, undoRedo } from "../../src/detour.mjs";
+import { breakReport, breakTally, diffSnapshots } from "../../src/invariants.mjs";
 import { compareTable, summaryLine, tally } from "../../src/report.mjs";
 import { locate, settle } from "../../src/screen.mjs";
-import { UNDO, fresh, launch, ready, snapshot } from "./app.mjs";
+import { ACTUAL, fresh, launch, snapshot } from "./app.mjs";
 import { GOALS } from "./goals.mjs";
 
 const APP = "A personal budgeting app in the browser. You only know what the screen shows.";
@@ -37,6 +39,7 @@ const RUNS = Number(args.runs ?? 1);
 const RANDOM_RUNS = Number(args["random-runs"] ?? RUNS);
 const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
 const SEED = Number(args.seed ?? 1);
+const FAULT = args.fault; // 壊れを仕込む差分（patches/faults.patch）の壊れの名前。寄り道つき Jev が壊れに行き当たるかを見る
 const DETOUR = Number(args.detour ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
 
 const goalIds = (args.goals ?? Object.keys(GOALS).join(",")).split(",");
@@ -81,18 +84,7 @@ async function perform(page, screen, choice) {
   }
 }
 
-// 元に戻してやり直し、直前の変更（lastChange）の前と後のデータに戻るかを見る
-async function undoRedo(page, lastChange) {
-  await page.keyboard.press(UNDO.undo);
-  await settle(page);
-  const undone = await snapshot(page);
-  await page.keyboard.press(UNDO.redo);
-  await settle(page);
-  const data = await snapshot(page);
-  return { findings: undoFindings(lastChange, undone, data), data };
-}
-
-// 寄り道（driver が detour のとき、手の DETOUR の割合）。寄り道の種類を選んで行い、確かめの指摘を返す。
+// 寄り道（driver が detour のとき、手の DETOUR の割合）。寄り道の種類を選んで行い、確かめの指摘を返す（src/detour.mjs）。
 //   random: でたらめの手を 1 つ（field_plan の *-goal の寄り道に当たる）
 //   reload: 読み直す。データも画面も変わらないか（窓が開いていないときだけ）
 //   undo:   元に戻してやり直す。戻すと直前の変更の前、やり直すと後のデータか（直前の変更があり、入力欄にいないときだけ）
@@ -116,47 +108,43 @@ async function detour(page, screen, space, data, lastChange, random) {
   const kind = kinds[Math.floor(random() * kinds.length)];
   const before = { data, hash: screen.hash, path: screen.path, tree: screen.tree };
   if (kind === "reload") {
-    await page.reload({ waitUntil: "load", timeout: 120000 });
-    await ready(page, { timeout: 15000, soft: true });
-    const after = await settle(page);
-    const afterData = await snapshot(page);
+    const r = await reloadCheck(page, ACTUAL, before);
     // 元に戻すの履歴は画面の中にだけあるので、読み直すと消える
-    return { kind, label: "reload the page", outcome: "ok", findings: reloadFindings(before, { data: afterData, hash: after.hash, path: after.path, tree: after.tree }), data: afterData, lastChange: null };
+    return { kind, label: "reload the page", outcome: "ok", findings: r.findings, data: r.data, lastChange: null };
   }
   if (kind === "undo") {
-    const { findings, data: redone } = await undoRedo(page, lastChange);
-    return { kind, label: "press undo, then redo", outcome: "ok", findings, data: redone, lastChange };
+    const r = await undoRedo(page, ACTUAL, lastChange);
+    return { kind, label: "press undo, then redo", outcome: "ok", findings: r.findings, data: r.data, lastChange };
   }
   const targets = kind === "cancel" ? space.targets.tap.map((target) => ({ op: "tap", target })) : flatActions(space);
   const choice = targets[Math.floor(random() * targets.length)];
   const label = actionText(choice);
-  const outcome = await perform(page, screen, choice);
-  let after = await settle(page);
-  let findings = [];
-  let cancelled = false;
-  if (kind === "cancel" && after.modal && !screen.modal) {
-    await page.keyboard.press("Escape");
-    after = await settle(page);
-    cancelled = true;
+  let outcome;
+  const act = async () => {
+    outcome = await perform(page, screen, choice);
+  };
+  let r;
+  if (kind === "cancel") {
+    r = await cancelCheck(page, ACTUAL, before, screen, act, label);
+  } else {
+    await act();
+    await settle(page);
+    r = { findings: [], cancelled: false, data: await snapshot(page) };
   }
-  const afterData = await snapshot(page);
-  if (cancelled) {
-    findings = cancelFindings(before, { data: afterData, hash: after.hash, tree: after.tree }, label);
-  }
-  const changed = data !== null && afterData !== null && diffSnapshots(data, afterData) !== null;
+  const changed = data !== null && r.data !== null && diffSnapshots(data, r.data) !== null;
   return {
     kind,
-    label: cancelled ? `${label}, then Escape` : label,
+    label: r.cancelled ? `${label}, then Escape` : label,
     outcome,
-    findings,
-    data: afterData,
-    lastChange: changed ? { label, before: data, after: afterData } : lastChange,
+    findings: r.findings,
+    data: r.data,
+    lastChange: changed ? { label, before: data, after: r.data } : lastChange,
   };
 }
 
 async function solve(browser, goalId, run, driver, jev) {
   const goal = GOALS[goalId];
-  const { context, page, watcher } = await fresh(browser);
+  const { context, page, watcher } = await fresh(browser, { fault: FAULT });
   const random = randomOf(SEED * 1000 + run * 100 + Number(goalId.slice(1)));
   const steps = [];
   const history = [];
@@ -259,7 +247,7 @@ async function solve(browser, goalId, run, driver, jev) {
     if (checking && lastChange && !screen.modal) {
       await page.keyboard.press("Escape");
       await settle(page);
-      const { findings: found } = await undoRedo(page, lastChange);
+      const { findings: found } = await undoRedo(page, ACTUAL, lastChange);
       collect(steps.length + 1, found);
       endCheck = { chosen: `press undo, then redo (${lastChange.label})`, findings: found.map((f) => f.kind) };
     }

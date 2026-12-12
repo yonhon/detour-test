@@ -22,9 +22,11 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 - `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。
 - `src/report.mjs`: 結果のまとめ。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表と読み方、lostness。
 - `src/invariants.mjs`: 壊れないかを見る確かめ（例外・コンソールのエラー・5xx を拾う、データの写しの違い、読み直し・元に戻す・窓のキャンセルの指摘）と、そのまとめ。
+- `src/detour.mjs`: 寄り道の確かめ（読み直し、元に戻してやり直す、窓を開いてキャンセル）をブラウザーで行う部品。アプリの部品（データの写し、待ち、元に戻すキー）を受け取る。
+- `src/fault-check.mjs`: 壊れの確かめの感度を見た結果を、指摘と表にまとめる。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
-- `trials/actual/`: Actual Budget の作り物の家計簿での試し。`trial.mjs` が今の作り。目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、確かめるコマンドは `check-goals.mjs`。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+- `trials/actual/`: Actual Budget の作り物の家計簿での試し。`trial.mjs` が今の作り。目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、確かめるコマンドは `check-goals.mjs`。壊れの確かめの感度を見るコマンドは `check-faults.mjs`（壊れを仕込む差分は `patches/faults.patch`）。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
@@ -46,13 +48,13 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 9. ~~lostness（Smith 1996）を物差しに足す。~~（2026-12-12。並べ表の「lostness（届いた回）」。g2 の判定の誤りも見つかり、読み取りを直した。「結果 6」）
 10. ~~判定を確かめるコマンド。~~（2026-12-12。`trials/actual/check-goals.mjs`。g4・g5 の判定の甘さが見つかり、直した。「結果 7」）
 11. ~~壊れないかを見るほう: 寄り道をわざと混ぜ、汎用の確かめで照らす。~~（2026-12-12。動かし手 `detour`。`src/invariants.mjs`。下の「壊れないかを見る」と `trials/actual/README.md` の「結果 8」）
+12. ~~壊れの確かめの感度。~~（2026-12-12。`trials/actual/check-faults.mjs` と `patches/faults.patch`。4 つの壊れとも、決まった手順でも寄り道つき Jev でも指摘された。「結果 9」）
 
 ### これから
 
-1. 壊れの確かめの感度: わざと壊したアプリで、確かめが壊れを指摘するかを見る（判定の確かめの惜しい手順に当たる）。今は、本物の壊れを指摘したことがない（単体テストで、指摘の作り方だけを確かめている）。
-2. 窓ではない吹き出し（popover）が上に重なるとき、後ろの部品を候補から外す（でたらめで、押せない手になった）。
-3. 記録の再生（e2e の項目 5）。要素を位置ではなく役割と名前で探し、始めの画面が同じかを確かめてから再生する。
-4. 変更が響く目的だけを流す（e2e の項目 8）。目的が増えてから。
+1. 窓ではない吹き出し（popover）が上に重なるとき、後ろの部品を候補から外す（でたらめで、押せない手になった）。
+2. 記録の再生（e2e の項目 5）。要素を位置ではなく役割と名前で探し、始めの画面が同じかを確かめてから再生する。
+3. 変更が響く目的だけを流す（e2e の項目 8）。目的が増えてから。
 
 ## 目的の判定を確かめる
 
@@ -114,6 +116,27 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 - 並べ表の読み方: 寄り道つきが寄り道なしより届かない目的は、寄り道のあと目的へ戻る手がかりが乏しい。
 - 流したあとに、壊れの数と一覧、記録だけの数と、多いコンソールのエラーを出す。
 - 道具の誤り（待ち切れなど）で止まった回は、`tool-error` として、そこまでの手と止まった場所を残し、届いた割合には数えない。
+
+### 確かめの感度
+
+確かめが本当に壊れを指摘するかは、壊れを仕込んだアプリで見る（判定の確かめの惜しい手順に当たる）。Actual では、差分 `trials/actual/patches/faults.patch` を当てると、`localStorage` の `detour-fault` に名前を入れたときだけ壊れが起きる。
+
+| 壊れ | 仕込み | 指摘されるはずの種類 |
+|---|---|---|
+| `exception` | 「Enable privacy mode」を押すと、拾われない例外 | `exception` |
+| `reload-data` | 家計簿を開くたびに、支払先を 1 つ足す | `reload-data` |
+| `undo-wrong` | 元に戻すたびに、支払先を 1 つ足す | `undo-wrong` |
+| `cancel-data` | 窓で Escape を押すと、支払先を 1 つ足す | `cancel-data` |
+
+```
+cd ../third_party/actual && git apply ../../detour-test/trials/actual/patches/faults.patch   # 立ち上げる前に
+node trials/actual/check-faults.mjs [--faults reload-data,undo-wrong]
+cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches/faults.patch  # 終わったら
+```
+
+- 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。差分が当たっていなければ止まる。
+- 寄り道つき Jev が壊れに行き当たるかは、`trial.mjs --drivers detour --fault 名前` で見る。
+- 5xx は、Actual のデモが自分のサーバーを使わないので、仕込めていない（確かめていない）。
 
 ## テスト
 
