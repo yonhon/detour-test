@@ -3,6 +3,7 @@
 //   node detour.mjs replay       --app actual <記録.json> [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
 //   node detour.mjs check-goals  --app actual [--goals g1,g2]
 //   node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
+//   node detour.mjs survey       --app actual [--runs 5] [--steps 15] [--seed 1]
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの選び方は src/run-*.mjs の頭と README.md。jev か detour の動かし手を流すときだけ、TYPESAFE_API_KEY が要る。
 // 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
@@ -14,10 +15,11 @@ import { parseArgs } from "./src/args.mjs";
 import { runFaultCheck, faultFindings } from "./src/run-fault-check.mjs";
 import { runGoalCheck, judgeFindings } from "./src/run-goal-check.mjs";
 import { runReplay } from "./src/run-replay.mjs";
+import { runSurvey } from "./src/run-survey.mjs";
 import { runTrial } from "./src/run-trial.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const COMMANDS = ["trial", "replay", "check-goals", "check-faults"];
+const COMMANDS = ["survey", "trial", "replay", "check-goals", "check-faults"];
 
 const [command, ...rest] = process.argv.slice(2);
 if (!COMMANDS.includes(command)) {
@@ -34,9 +36,9 @@ if (!existsSync(appFile)) {
 const app = checkApp((await import(pathToFileURL(appFile).href)).default);
 const out = join(dirname(appFile), "runs");
 
-if (command === "trial") {
+if (command === "trial" || command === "survey") {
   mkdirSync(out, { recursive: true });
-  await runTrial(app, args, { out });
+  await (command === "trial" ? runTrial : runSurvey)(app, args, { out });
 } else if (command === "replay") {
   const file = rest.find((a) => !a.startsWith("--") && a.endsWith(".json"));
   if (!file) {

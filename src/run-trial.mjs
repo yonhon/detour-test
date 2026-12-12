@@ -11,6 +11,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
+import { randomOf } from "./random.mjs";
 import { appInfo, capabilityNote, goalIdsOf, hasUndo, snapshotOf } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "./decide.mjs";
@@ -22,18 +23,6 @@ import { compareTable, summaryLine, tally } from "./report.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
 
 const STUCK = 5;
-
-// 種から決まる乱数（mulberry32）
-function randomOf(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // 寄り道を選ぶ（driver が detour のとき、手の DETOUR の割合）。行うのは src/detour.mjs の runDetour。
 //   random: でたらめの手を 1 つ（field_plan の *-goal の寄り道に当たる）

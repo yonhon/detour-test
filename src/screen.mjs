@@ -279,7 +279,8 @@ export async function locate(root, { role, nth, name }) {
 //   invisible: 部品が 1 ピクセル以下（ラベルもない）か、幅か高さが 1 ピクセル以下ではみ出しを隠す祖先の中にある（見えなくする包み。
 //              Actual の Dismiss は、1 ピクセルの包みの中の 16×6 のボタン）
 //   covered:   真ん中の点が画面の中で、はみ出しを切り取るどの祖先の見える範囲の中にもあり、その点の一番上が別の部品。
-//              または、点が画面か祖先の見える範囲の外で、画面全体の覆い（案内のツアー）の下にある（このときは x, y を返さない）
+//              または、点が画面か祖先の見える範囲の外で、画面全体の覆い（案内のツアー）の下にある（このときは x, y を返さない）。
+//              または、点の一番上が部品の祖先か、部品が親の箱の後ろに回った負の z-index の祖先の中にある
 //   ok:        それ以外。点が祖先の見える範囲の外（入れ物の中でスクロールされている）なら、Playwright が押す前にスクロールする
 //              （2026-12-12、予算の表の金額のボタンがそうだった。ここを外すと、押せる部品を 10 個以上隠した）
 // 返すのは、要素ごとに { hit, x, y }。ページの中で動くので、外の名前を使わない（Playwright は関数の本体だけを送る）
@@ -318,6 +319,28 @@ const hitAll = (els) => {
       if (b.width <= 1 || b.height <= 1) return { hit: "invisible" };
       if (!clipper && (x < b.left || x >= b.right || y < b.top || y >= b.bottom)) clipper = box;
     }
+    // 負の z-index の祖先の中にあり、その祖先の親が重なりの基準（stacking context）を作っていなければ、親の箱が上に来て、
+    // 押すと親が受け取る（どこへスクロールしても同じ）。2026-12-13、Actual のレポートの並べ替え（Edit dashboard）の画面で、
+    // カレンダーのカードの日付の表が z-index: -1 になり、スクロールで隠れた日付を押せるとみて 10 手続けて押し損ねた
+    for (let a = target; a && a !== document.body; a = a.parentElement) {
+      const st = getComputedStyle(a);
+      if (st.position === "static" || !(parseInt(st.zIndex, 10) < 0)) continue;
+      const p = a.parentElement;
+      if (!p || p === document.body) break;
+      const ps = getComputedStyle(p);
+      const root =
+        (ps.position !== "static" && ps.zIndex !== "auto") ||
+        ps.position === "fixed" ||
+        ps.position === "sticky" ||
+        Number(ps.opacity) < 1 ||
+        ps.transform !== "none" ||
+        ps.filter !== "none" ||
+        ps.isolation === "isolate" ||
+        ps.mixBlendMode !== "normal";
+      const pb = p.getBoundingClientRect();
+      if (!root && x >= pb.left && x < pb.right && y >= pb.top && y < pb.bottom) return { hit: "covered", ...(x >= 0 && y >= 0 && x < vw && y < vh ? { x, y } : {}) };
+      break;
+    }
     // 画面の外や、入れ物の中でスクロールされて隠れている部品は、Playwright が押す前にスクロールするので押せるとみる。
     // ただし画面全体の覆いがあり、部品がその中になければ、どこへスクロールしても押せない（2026-12-12、でたらめがツアーを
     // 始めた回の押し損ね）。入れ物の見える範囲を覆うかで見分けると、表の上に張り付いた見出しの下の押せる部品まで外したので、
@@ -338,6 +361,9 @@ const hitAll = (els) => {
     const hit = document.elementFromPoint(x, y);
     if (!hit || target === hit || target.contains(hit) || el.contains(hit)) return { hit: "ok" };
     if (el.labels && [...el.labels].some((label) => label.contains(hit))) return { hit: "ok" };
+    // 一番上が部品の祖先なら、その祖先が押されるのを受け取る（部品の上に祖先の箱が来ている。上の負の z-index の形など）。
+    // スクロールしても祖先は一緒に動くので、スクロールできる入れ物の決まり（下）より先に外す
+    if (hit.contains(target)) return { hit: "covered", x, y };
     // スクロールできる入れ物の中で、重なるものが入れ物の見える範囲をまるごと覆ってはいない（画面の隅のお知らせ）なら、
     // Playwright はスクロールの位置を変えて、重なりの外で押す（2026-12-12、「Welcome to Actual!」の下の金額のボタン）。
     // 画面全体の覆い（案内のツアー）は、どこへスクロールしても押せないので外す

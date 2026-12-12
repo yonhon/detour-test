@@ -19,12 +19,14 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 コマンドは `detour.mjs` 1 つで、試すアプリを `--app` で渡す（`trials/` の下のフォルダーの名前か、`app.mjs` のパス）。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
 
 ```
+node detour.mjs survey       --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]
 node detour.mjs trial        --app actual [--drivers jev,random,detour] [--goals g1,g2] [--steps 15] [--runs 1] [--random-runs 回数] [--seed 1] [--detour 0.3] [--fault 名前]
 node detour.mjs replay       --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
 node detour.mjs check-goals  --app actual [--goals g4,g5]
 node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 ```
 
+- `survey`: Jev を使う前の下見（下の「下見」）。Jev は呼ばない。新しいアプリでは最初に流す。
 - `trial`: 動かし手（`jev`、`random`、`detour`）で目的に向かわせる（本体は `src/run-trial.mjs`）。`jev` と `detour` は `TYPESAFE_API_KEY` が要る。
 - `replay`: 記録を、Jev を呼ばずに同じ手でくり返す（下の「記録を再生する」）。
 - `check-goals`: 目的の判定を、決まった手順で確かめる（下の「目的の判定を確かめる」）。Jev を流す前に流す。
@@ -50,12 +52,14 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 | `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（システムの Chrome。別のマシンでは環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME`） |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順と、壊れを仕込む差分が当たっているか（`trials/actual/faults.mjs`） |
 
-始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
+部品を書いたら、まず `survey` で下見をし、見立てに △ がないか（あれば、そのわけ）を見てから、`check-goals`、Jev の順に進む。始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
 
 ## 中身
 
 - `detour.mjs`: コマンド（上の「動かし方」）。
 - `src/run-trial.mjs`、`src/run-replay.mjs`、`src/run-goal-check.mjs`、`src/run-fault-check.mjs`: コマンドの本体。アプリの部品だけを受け取る。
+- `src/run-survey.mjs`、`src/survey.mjs`: 下見の本体と、数えてまとめる部品。
+- `src/random.mjs`: 種から決まる乱数（でたらめの動かし手、寄り道、下見）。
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ（上の「新しいアプリを足す」）。
 - `src/browser.mjs`: ブラウザーの起動。
 
@@ -100,11 +104,11 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 16. ~~記録の再生（e2e の項目 5）。~~（2026-12-12。`trials/actual/replay.mjs`。下の「記録を再生する」と「結果 13」）
 17. ~~回し方の本体を `src/` に移し、アプリの部品を渡すだけで動くようにする。~~（2026-12-13。`detour.mjs` と `src/run-*.mjs`、`src/app.mjs`。上の「新しいアプリを足す」と「結果 14」）
 18. ~~アプリの部品の決まりを書き、データの写しと元に戻すキーをなくてもよい部品にする。~~（2026-12-13。同上）
+19. ~~Jev を使う前の下見。~~（2026-12-13。`node detour.mjs survey`。下の「下見」と「結果 15」）
 
 ### これから
 
-1. Jev を使う前の下見。でたらめの手で画面を回り、名前のない部品・押し損ね・指せない部品・覆われた部品を数える（新しいアプリで、Jev の費用を使う前に、試しが成り立つかを見る）。
-2. 変更が響く目的だけを流す（e2e の項目 8）。目的が増えてから。
+1. 変更が響く目的だけを流す（e2e の項目 8）。目的が増えてから。
 
 ## 目的の判定を確かめる
 
@@ -187,6 +191,20 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 - 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。差分が当たっていなければ止まる。
 - 寄り道つき Jev が壊れに行き当たるかは、`trial.mjs --drivers detour --fault 名前` で見る。
 - 5xx は、Actual のデモが自分のサーバーを使わないので、仕込めていない（確かめていない）。
+
+## 下見
+
+新しいアプリで、Jev の費用を使う前に、この道具の試しがそのアプリで成り立つかを見る（`node detour.mjs survey --app <アプリ>`。Jev は呼ばない。Actual で 5 回 × 15 手、3〜8 分）。でたらめの手で画面を回り、次を数えて、見立て（○ と △）を出す。記録は `runs/survey-*.json`。
+
+| 見るもの | わけ | 目安 |
+|---|---|---|
+| 画面の種類 | でたらめが画面を回れているか。1 種類なら、開き方か待ち方が合っていない | 2 種類以上 |
+| 名前のない部品 | Jev は名前で選ぶので、名前がないと選べない。読み上げを使う人にも分からないので、アプリの指摘にもなる。直す所を探せるよう、`data-testid`・`title`（中の要素のものも）・アイコン・近くの文字を添える | なし（あれば、目的に要る部品かを見る） |
+| 押し損ね | 押せない部品の見分け（`src/screen.mjs` の `hitTest`）が、そのアプリの重なり方に合っているか。わけ（重なり、見えない、など）と例を出す | 5% 以内 |
+| 指せない部品 | 部品の探し方（`locate`）が、そのアプリの読み上げの木に合っているか（道具の誤り） | 0 |
+| 覆われたと見て外した部品 | 外しすぎていないか。外した部品を Playwright の試し押し（押さずに、押せるかだけを見る）で確かめる（`--checks` 個まで、同じ部品は 1 度） | 押せたもの 0 |
+
+目安は、Actual で見た値から決めたおおよその線（`src/survey.mjs` の `LIMITS`）。△ は、Jev を流す前に見ることで、流せないという意味ではない。
 
 ## 記録を再生する
 
