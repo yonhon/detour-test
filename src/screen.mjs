@@ -38,7 +38,7 @@ export function parseLine(line) {
     return null;
   }
   const depth = m[1].length / 2;
-  let rest = m[2];
+  let rest = unwrap(m[2]);
   if (rest.startsWith("/")) {
     const p = /^\/([\w-]+):\s*(.*)$/.exec(rest);
     return p ? { depth, prop: p[1], value: unquote(p[2]) } : null;
@@ -62,6 +62,43 @@ export function parseLine(line) {
   const t = /^:\s*(.*)$/.exec(rest);
   const text = t && t[1] !== "" ? unquote(t[1]) : null;
   return { depth, role, name, attrs, text };
+}
+
+// 名前に「: 」や「#」などがあると、木（YAML）は行の頭の部分を引用符で包む: - 'button "Positive amount: 21.00"':
+// 包みを解いて、ふつうの行の形にする。解かないと部品を文として読み、同じ役割の部品の番号（nth）がページとずれて、
+// そのあとの部品を指せなくなる（2026-12-12、Actual のレポートの画面で、162 個のうち 127 個）
+const ROLE_LINE = /^[a-z]+( "| \[|$)/;
+
+function unwrap(rest) {
+  if (rest.startsWith("'")) {
+    // 一重引用符の中では、'' が ' を表す
+    let i = 1;
+    let inner = "";
+    for (; i < rest.length; i += 1) {
+      if (rest[i] === "'" && rest[i + 1] === "'") {
+        inner += "'";
+        i += 1;
+      } else if (rest[i] === "'") {
+        break;
+      } else {
+        inner += rest[i];
+      }
+    }
+    // 役割の行（button "..." など）のときだけ解く。ただの文を包んだ行は、文のまま読む
+    return i < rest.length && ROLE_LINE.test(inner) ? inner + rest.slice(i + 1) : rest;
+  }
+  if (rest.startsWith('"')) {
+    const end = /^"((?:[^"\\]|\\.)*)"/.exec(rest);
+    if (end) {
+      try {
+        const inner = JSON.parse(end[0]);
+        return ROLE_LINE.test(inner) ? inner + rest.slice(end[0].length) : rest;
+      } catch {
+        return rest;
+      }
+    }
+  }
+  return rest;
 }
 
 function unquote(text) {
@@ -230,9 +267,9 @@ export async function locate(root, { role, nth, name }) {
   if (!(await loc.count())) {
     return null;
   }
-  const own = (await loc.ariaSnapshot({ timeout: 3000 }).catch(() => "")).split("\n")[0];
-  const want = name ? `- ${role} "${name.replace(/"/g, '\\"')}"` : `- ${role}`;
-  return own.startsWith(want) ? loc : null;
+  // たどった先の 1 行目を、木と同じ読み方で読んで、役割と名前を比べる（行が引用符で包まれていても合う）
+  const own = parseLine((await loc.ariaSnapshot({ timeout: 3000 }).catch(() => "")).split("\n")[0]);
+  return own && own.role === role && (own.name ?? "") === (name ?? "") ? loc : null;
 }
 
 // 部品が押せるかを、その真ん中の点で調べる。吹き出し（popover）や画面全体の覆いが上に重なった部品と、画面読み上げのための

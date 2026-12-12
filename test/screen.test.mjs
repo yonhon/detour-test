@@ -164,3 +164,35 @@ test("applyHits: 結果のない部品と、もともと押せない部品はそ
   assert.equal(hit[0], elements[0]);
   assert.equal(hit[1], elements[1]);
 });
+
+test("parseLine: 引用符で包まれた役割の行を解いて読む（名前に「: 」や「'」がある）", () => {
+  assert.deepEqual(parseLine(`- 'button "Total Income Positive amount: 21,067.99"':`), {
+    depth: 0,
+    role: "button",
+    name: "Total Income Positive amount: 21,067.99",
+    attrs: {},
+    text: null,
+  });
+  const quoted = parseLine(`  - 'link "Bob''s card: 1" [disabled]': more`);
+  assert.equal(quoted.role, "link");
+  assert.equal(quoted.name, "Bob's card: 1");
+  assert.equal(quoted.attrs.disabled, true);
+  assert.equal(quoted.text, "more");
+  assert.equal(parseLine(`- "button \\"Rate: 5\\""`).name, "Rate: 5");
+});
+
+test("parseLine: ただの文を包んだ行は、文のまま読む", () => {
+  assert.deepEqual(parseLine(`- 'Note: hello'`), { depth: 0, role: "text", name: null, attrs: {}, text: "'Note: hello'" });
+});
+
+test("parseTree: 包まれた行も部品に数え、同じ役割の nth がページの並びと合う", () => {
+  const { elements } = parseTree(`- button "A"\n- 'button "B: 1"':\n- button "C"`);
+  assert.deepEqual(
+    elements.map((e) => [e.name, e.nth]),
+    [
+      ["A", 0],
+      ["B: 1", 1],
+      ["C", 2],
+    ]
+  );
+});
