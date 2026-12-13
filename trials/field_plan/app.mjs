@@ -79,10 +79,14 @@ export async function ready(page, { timeout = 30000, soft = false } = {}) {
 }
 
 // データの写し。保存した中身のうち、表（行の並び）だけ
+// 足すだけの履歴の表（操作の記録 audit と、変更の履歴 changes）は写しに入れない。元に戻すも 1 つの操作として履歴に足すので、
+// 入れると、元に戻すの確かめがいつも「前と違う」になる（2026-12-13、explore で undo-wrong・redo-wrong が 10 件）
+const HISTORY = new Set(["audit", "changes"]);
+
 export async function snapshot(page) {
   try {
     const data = await read(page);
-    return data ? Object.fromEntries(Object.entries(data).filter(([, rows]) => Array.isArray(rows))) : null;
+    return data ? Object.fromEntries(Object.entries(data).filter(([key, rows]) => Array.isArray(rows) && !HISTORY.has(key))) : null;
   } catch {
     return null;
   }
@@ -98,7 +102,10 @@ export async function fresh(browser, { init } = {}) {
     db.seed(recordSeed());
   }
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "ja-JP", timezoneId: "Asia/Tokyo", serviceWorkers: "block" });
-  await context.route("**/*", (route) => (allowed.includes(new URL(route.request().url()).origin) ? route.fallback() : route.abort()));
+  // 手元の Supabase は Edge Function（天気の field-weather など）を動かしていないので、天気やフォントと同じく外への通信として
+  // 止める（止めないと 503 を返し、壊れの指摘になる。2026-12-13、explore で 55 件）
+  const local = (url) => allowed.includes(url.origin) && !url.pathname.startsWith("/functions/");
+  await context.route("**/*", (route) => (local(new URL(route.request().url())) ? route.fallback() : route.abort()));
   if (init) {
     await context.addInitScript(init);
   }

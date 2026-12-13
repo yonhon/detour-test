@@ -3,7 +3,9 @@
 // 呼ばない（キーは要らない）。記録の再生（src/run-replay.mjs）とは別のコマンド: 再生は記録どおりに起きるかを見るもので、
 // こちらはわざと条件を変えて、新しい壊れを探す。README.md の「返事の時期を確かめる」。
 //   --forms       試す形（既定は全部）。late-response、reversed、double-action、navigate-away
-//   --goals、--runs、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない
+//   --goals、--runs、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない。
+//                 広く探す回（src/run-explore.mjs）は、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに
+//                 切って使う（--all で全部の区切りを、切らずに）
 //   --each        同じ道筋（目的と手の並びが同じ）の回もそれぞれ流す。既定は最初の 1 回だけ
 // 始めの画面の形が記録と違っても流す（比べるのは記録ではなく対照の 2 回。記録は道筋を借りるだけで、道筋が合わなければ
 // 対照の回で対象が見つからない）。違ったことは結果に残す（Grocy はコンテナを作り直すと、値段と家事の担当者が変わる）
@@ -21,9 +23,10 @@ import { perform } from "./act.mjs";
 import { apiOriginsOf, appInfo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { KINDS, treeDiff } from "./invariants.mjs";
-import { appMismatch, choiceOf, hasActs, masked, shapeHash } from "./replay.mjs";
+import { trimToNovel } from "./explore.mjs";
+import { actOf, appMismatch, choiceOf, hasActs, masked, shapeHash } from "./replay.mjs";
 import { locate, readScreen, screenForChoice, settle } from "./screen.mjs";
-import { FORMS, FORM_NAMES, changeOf, changeText, confirmWriteFinding, countRequests, deltaOf, inputChangeKind, installHold, newFindings, planProbes, stableKeys, writeFinding } from "./timing.mjs";
+import { FORMS, FORM_NAMES, changeOf, changeText, confirmWriteFinding, countRequests, deltaOf, inputChangeKind, installHold, newFindings, planProbes, repeatWriteFinding, stableKeys, writeFinding } from "./timing.mjs";
 
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
 const statusesOf = async (page) => (await readScreen(page).catch(() => ({ statuses: [] }))).statuses;
@@ -184,6 +187,18 @@ const doubleAt = () => async ({ page, screen, choice, hold }) => {
   return { outcome, second, released: released.length, stop: true };
 };
 
+// 返事を待ってから、もう一度押す（double-action の比べの相手）。押すたびに書く手（足すボタンなど）は、これでも 2 回分書く。
+// 1 回目で画面が変わり、部品の順番がずれることがあるので、読み直して同じ部品を探す
+const twiceAt = () => async ({ page, screen, choice, calm }) => {
+  const act = actOf(choice, screen.elements);
+  const outcome = await perform(page, screen, choice);
+  await calm(page);
+  const again = await screenForChoice(page);
+  const next = choiceOf(act, again.elements);
+  const second = next ? await pressAgain(page, again, next) : "押せない（消えた）";
+  return { outcome, second, stop: true };
+};
+
 const navigateAt = () => async ({ page, screen, choice, hold, start, calm }) => {
   hold.start();
   const outcome = await perform(page, screen, choice);
@@ -228,13 +243,21 @@ export function pickRuns(records, args, info) {
   const skipped = [];
   const seen = new Map();
   for (const run of records) {
-    const head = `${run.driver} ${run.goal} run${run.run}`;
+    const head = `${run.driver} ${run.goal ?? "-"} run${run.run}`;
     if ((goals && !goals.has(run.goal)) || (runs && !runs.has(String(run.run))) || (drivers && !drivers.has(run.driver))) continue;
     const mismatch = appMismatch(run, info);
     if (mismatch?.skip) skipped.push(`${head}: ${mismatch.skip}`);
-    else if (run.driver === "detour") skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
+    else if (run.driver === "detour" || run.steps.some((step) => step.detour)) skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
     else if (!hasActs(run)) skipped.push(`${head}: 手の形（act）がない記録`);
-    else if (run.result !== "reached" && !("all" in args)) skipped.push(`${head}: 届かなかった回（--all で使う）`);
+    else if (run.driver === "explore" && !("all" in args)) {
+      const cut = run.novel ? trimToNovel(run) : null;
+      if (!cut) skipped.push(`${head}: 新しい書き込みの手がない区切り（--all で使う）`);
+      else if (seen.has(routeKey(cut))) skipped.push(`${head}: ${seen.get(routeKey(cut))} と同じ道筋`);
+      else {
+        seen.set(routeKey(cut), head);
+        use.push(cut);
+      }
+    } else if (run.result !== "reached" && !("all" in args)) skipped.push(`${head}: 届かなかった回（--all で使う）`);
     else if (seen.has(routeKey(run)) && !("each" in args)) skipped.push(`${head}: ${seen.get(routeKey(run))} と同じ道筋（--each でそれぞれ流す）`);
     else {
       seen.set(routeKey(run), head);
@@ -313,7 +336,13 @@ async function checkRun(app, args, browser, run, forms, wait) {
       findings.push(...fresh(p.findings));
       if (!/問い合わせがない/.test(what)) {
         const stable = stableKeys(a.steps[i].change, b.steps[i].change);
-        const f = writeFinding(form, a.steps[i], s, label(i), stable);
+        let f = writeFinding(form, a.steps[i], s, label(i), stable);
+        // 1 回より多く書いたときは、返事を待って 2 回押したときと比べる。同じなら、押すたびに書く手（記録だけ）。
+        // 2026-12-13、field_plan の畝を足すボタンが、待つ間に 2 回押すと 2 本足すのを壊れとみていた
+        if (form === "double-action" && f && KINDS[f.kind] === "break") {
+          const twice = (await walk(app, browser, run, { hooks: { [i]: twiceAt() }, until: i, wait })).steps[i];
+          f = repeatWriteFinding(f, twice, s, label(i), stable);
+        }
         if (f?.soft && KINDS[f.kind] === "break") {
           findings.push({ step: i, ...(await confirmWrite(f, i)) });
         } else if (f) {
@@ -332,7 +361,7 @@ const isBreak = (f) => KINDS[f.kind] === "break";
 export function timingReport(results) {
   const lines = [];
   for (const r of results) {
-    const head = `${r.run.driver} ${r.run.goal} run${r.run.run}`;
+    const head = `${r.run.driver} ${r.run.goal ?? "-"} run${r.run.run}`;
     if (r.controlError) {
       lines.push(`${head}: ${r.controlError}`);
       continue;

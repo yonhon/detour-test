@@ -1,0 +1,178 @@
+// 広く探す（src/explore.mjs、src/run-explore.mjs）のテスト。決め事は画面なしで、全体は手元に立てた作り物のアプリで見る。
+// アプリは、「Next」で履歴を足したあとにブラウザーの戻るを押すと例外を投げ、「Save」で POST を送る。Chrome を起動するので、
+// playwright-core か Chrome が見つからなければ飛ばす
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import { launch } from "../src/browser.mjs";
+import { EDGE_VALUES, isWrite, markNovel, pickAction, shrink, signatureOf, trimToNovel, valuePool, writeKey } from "../src/explore.mjs";
+import { watchPage } from "../src/invariants.mjs";
+import { randomOf } from "../src/random.mjs";
+import { actOf, choiceOf } from "../src/replay.mjs";
+import { runExplore } from "../src/run-explore.mjs";
+import { pickRuns } from "../src/run-timing.mjs";
+
+const element = (index, role, name, operations) => ({ index, role, name, operations });
+
+test("手は、戻る・進むを行き先があるときだけ選び、打つ値は目的の値と境目の値とでたらめな文字から選ぶ", () => {
+  const screen = { elements: [element("e1", "button", "Save", ["tap"]), element("e2", "textbox", "Name", ["tap", "type", "submit"]), element("e3", "button", "Gone", [])] };
+  const pool = ["Cheese", "2026-11-09"];
+  const ops = {};
+  const values = new Set();
+  const random = randomOf(7);
+  for (let i = 0; i < 3000; i += 1) {
+    const nav = { back: i % 2 === 0, forward: false };
+    const choice = pickAction(random, screen, nav, pool);
+    ops[choice.op] = (ops[choice.op] ?? 0) + 1;
+    // 押せない部品（operations が空）は選ばない
+    assert.notEqual(choice.target?.element.name, "Gone");
+    if (choice.op === "back") assert.ok(nav.back);
+    if (choice.target?.value !== undefined) values.add(choice.target.value);
+  }
+  assert.equal(ops.forward, undefined);
+  assert.ok(ops.back > 30 && ops.escape > 30 && ops.enter > 30 && ops.tap > 500 && ops.type > 500 && ops.submit > 50, JSON.stringify(ops));
+  assert.ok(values.has("Cheese") && values.has("2026-11-09") && values.has(EDGE_VALUES[0]));
+  assert.ok([...values].some((v) => !pool.includes(v) && !EDGE_VALUES.includes(v)), "でたらめな文字もある");
+  // 押せる部品がなければ、戻るか、何もしない
+  assert.deepEqual(pickAction(() => 0.9, { elements: [] }, { back: true }, []), { op: "back" });
+  assert.equal(pickAction(() => 0.9, { elements: [] }, { back: false }, []), null);
+});
+
+test("目的の値を重ねずに集め、書き込みの問い合わせを見分ける", () => {
+  assert.deepEqual(valuePool({ goals: { a: { values: ["x", "y"] }, b: { values: ["y", "z"] }, c: {} } }), ["x", "y", "z"]);
+  assert.ok(isWrite("POST") && isWrite("patch") && !isWrite("GET") && !isWrite("OPTIONS"));
+});
+
+test("戻る・進むの手は、対象なしで記録して再生する", () => {
+  assert.deepEqual(actOf({ op: "back" }, []), { op: "back" });
+  assert.deepEqual(choiceOf({ op: "forward" }, []), { op: "forward" });
+});
+
+test("それまでの区切りに出ていない書き込みの手に印を付け、その手までに切る", () => {
+  const act = (name) => ({ op: "tap", role: "button", name });
+  const seen = new Set();
+  const first = [{ act: act("Save 12"), chosen: "save", writes: 1 }, { act: act("Open"), chosen: "open" }];
+  assert.deepEqual(markNovel(first, seen), ["save"]);
+  // 名前の数字だけが違う部品は、同じ書き込み。寄り道の手は数えない
+  const second = [{ act: act("Save 8"), chosen: "save", writes: 1 }, { act: act("Delete"), chosen: "delete", writes: 2 }, { act: act("Open"), chosen: "open" }, { act: act("Undo"), chosen: "undo", writes: 1, detour: "cancel" }];
+  assert.deepEqual(markNovel(second, seen), ["delete"]);
+  assert.equal(seen.has(writeKey(act("Save 99"))), true);
+  assert.deepEqual(trimToNovel({ steps: second }).steps.map((s) => s.chosen), ["save", "delete"]);
+  assert.equal(trimToNovel({ steps: [{ chosen: "x" }] }), null);
+});
+
+test("check-timing は、新しい書き込みのある区切りだけを、その手までに切って使う", () => {
+  const act = (name, extra = {}) => ({ act: { op: "tap", role: "button", name, ordinal: 0 }, chosen: name, ...extra });
+  const run = (n, steps, extra = {}) => ({ driver: "explore", goal: null, run: n, result: "explored", steps, ...extra });
+  const records = [
+    run(1, [act("Open"), act("Save", { writes: 1, novelWrite: true }), act("Close")], { novel: ["Save"] }),
+    run(2, [act("Open"), act("Close")]),
+    run(3, [act("Open"), act("Save", { writes: 1 }), act("Delete", { detour: "cancel" })], { checked: true }),
+  ];
+  const { use, skipped } = pickRuns(records, {}, { name: "x" });
+  assert.deepEqual(use.map((r) => [r.run, r.steps.map((s) => s.chosen)]), [[1, ["Open", "Save"]]]);
+  assert.match(skipped.join("\n"), /explore - run2: 新しい書き込みの手がない区切り/);
+  assert.match(skipped.join("\n"), /explore - run3: 寄り道つきの回は使わない/);
+  // --all なら、書き込みのない区切りも、切らずに使う
+  assert.deepEqual(pickRuns(records, { all: undefined }, { name: "x" }).use.map((r) => [r.run, r.steps.length]), [[1, 3], [2, 2]]);
+});
+
+test("手の並びを、壊れが出るのに要る手だけに縮める", async () => {
+  const items = Array.from({ length: 30 }, (_, i) => i);
+  let calls = 0;
+  const { items: left, tries } = await shrink(items, async (list) => {
+    calls += 1;
+    return list.includes(4) && list.includes(21);
+  }, 100);
+  assert.deepEqual(left, [4, 21]);
+  assert.equal(tries, calls);
+  // 試す回数の上限で止まる
+  assert.equal((await shrink(items, async () => false, 5)).tries, 5);
+  assert.equal(signatureOf({ kind: "exception", detail: "x is 12 at id 3f2a1b2c-0000-4000-8000-000000000000\nmore" }), "exception: x is # at id <id>");
+});
+
+const PAGE = `<!DOCTYPE html><html><body>
+<h1>Fixture</h1>
+<button id="next">Next</button>
+<button>Red</button>
+<button>Green</button>
+<label>Note <input id="note"></label>
+<button id="save">Save</button>
+<div role="status" id="status"></div>
+<script>
+let pushed = 0;
+document.getElementById("next").onclick = () => { pushed += 1; history.pushState({}, "", "#p" + pushed); };
+addEventListener("popstate", () => { throw new Error("popped back after Next " + pushed); });
+document.getElementById("save").onclick = async () => {
+  await fetch("/api/save", { method: "POST", body: document.getElementById("note").value });
+  document.getElementById("status").textContent = "Saved";
+};
+</script></body></html>`;
+
+let server = null;
+let base = "";
+let browser = null;
+let skip = false;
+before(async () => {
+  try {
+    browser = await launch();
+  } catch (error) {
+    skip = `ブラウザーを起動できない: ${error.message.split("\n")[0]}`;
+    return;
+  }
+  server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      if (req.url === "/") {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end(PAGE);
+      } else if (req.url === "/api/save") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end("{}");
+      } else {
+        res.writeHead(204);
+        res.end();
+      }
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  base = `http://127.0.0.1:${server.address().port}/`;
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((resolve) => (server ? server.close(resolve) : resolve()));
+});
+
+test("戻るで起きる例外を見つけて縮め、書き込みの手に印を付ける", { timeout: 300000 }, async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const app = {
+    name: "explore-fixture",
+    description: "A test page.",
+    goals: { g1: { text: "Save a note.", values: ["hello"], reached: async () => false } },
+    async fresh() {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const watcher = watchPage(page);
+      await page.goto(base);
+      return { context, page, watcher };
+    },
+    ready: async () => {},
+    launch: async () => ({ newContext: (o) => browser.newContext(o), close: async () => {} }),
+  };
+  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 120, segment: 40, quiet: 100, shrink: 15 });
+  assert.ok(breaks.some((f) => f.kind === "exception" && /popped back/.test(f.detail)), "戻るの例外を見つける");
+  const segments = runs.filter((r) => typeof r.run === "number");
+  assert.ok(segments.some((r) => r.steps.some((s) => s.act?.op === "back")), "戻るを押す");
+  assert.ok(segments.some((r) => r.novel?.length), "書き込みの手に印を付ける");
+  assert.equal(segments.filter((r) => r.checked).length, Math.floor(segments.length / 2), "1 つおきに確かめる区切り");
+  const small = runs.find((r) => r.shrunk && /popped back/.test(r.shrunk.finding));
+  assert.ok(small, "縮めた回がある");
+  // 要る手は「Next を押す」と「戻る」。速さに関わらず出る
+  const ops = small.steps.map((s) => (s.act.op === "back" ? "back" : `${s.act.op} ${s.act.name}`));
+  assert.ok(ops.includes("tap Next") && ops.at(-1) === "back", ops.join(" / "));
+  assert.ok(small.steps.length <= 3, ops.join(" / "));
+  assert.equal(small.shrunk.humanPace, true);
+});

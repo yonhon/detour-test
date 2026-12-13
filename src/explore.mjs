@@ -1,0 +1,127 @@
+// 広く探す（src/run-explore.mjs）の、ブラウザーを使わない部品。手の選び方、打つ値、新しい書き込みの見分け、手の縮め方。
+import { masked } from "./replay.mjs";
+
+// 打つ値のうち、目的の値（values）でもでたらめな文字でもない、境目の値。空、数の端、ない日付、全角、HTML と引用符、長い文字
+export const EDGE_VALUES = ["", "0", "-1", "1.5", "99999999", "2026-02-30", "テスト", "<b>x</b>", "'\"", "x".repeat(40)];
+const CHARS = "abcxyz0129 -_.,/:あア漢";
+
+// でたらめな文字（1〜12 文字）
+export function randomString(random) {
+  const length = 1 + Math.floor(random() * 12);
+  let text = "";
+  for (let i = 0; i < length; i += 1) {
+    text += CHARS[Math.floor(random() * CHARS.length)];
+  }
+  return text;
+}
+
+// 全部の目的の values を、重ねずに並べる。日付や名前のように、アプリが受け付ける値で書き込みまで届くため（field_plan の
+// 開始日のない作業の例外は、日付の欄に正しい日付を入れて初めて起きた。2026-12-13）
+export const valuePool = (app) => [...new Set(Object.values(app.goals ?? {}).flatMap((goal) => goal.values ?? []))];
+
+// 打つ値。半分は目的の値、3 割は境目の値、残りはでたらめな文字（目的の値がなければ、境目の値とでたらめな文字）
+export function pickValue(random, pool) {
+  const r = random();
+  if (pool.length && r < 0.5) {
+    return pool[Math.floor(random() * pool.length)];
+  }
+  if (r < 0.8) {
+    return EDGE_VALUES[Math.floor(random() * EDGE_VALUES.length)];
+  }
+  return randomString(random);
+}
+
+// 部品を選ばない手の割合。ブラウザーの戻る・進むは、行き先があるときだけ（field_plan の、入力の窓のタブの切り替えの確かめと
+// 戻るが重なる例外は、戻るを押して初めて起きた。2026-12-13、Bombadil）
+export const WEIGHTS = { back: 0.05, forward: 0.02, escape: 0.03, enter: 0.03 };
+
+// 次の手を選ぶ。screen は src/screen.mjs の screenForChoice の画面（押せない部品は operations が空）。nav は
+// { back, forward }（戻る・進むの行き先があるか）。返すのは src/act.mjs の perform に渡す形。選べる手がなければ null
+export function pickAction(random, screen, nav, pool) {
+  const r = random();
+  let edge = 0;
+  for (const op of Object.keys(WEIGHTS)) {
+    edge += WEIGHTS[op];
+    if (r < edge) {
+      if ((op === "back" && nav.back) || (op === "forward" && nav.forward) || op === "escape" || op === "enter") {
+        return { op };
+      }
+      break;
+    }
+  }
+  const targets = screen.elements.filter((element) => element.operations.includes("tap") || element.operations.includes("type"));
+  if (targets.length === 0) {
+    return nav.back ? { op: "back" } : null;
+  }
+  const element = targets[Math.floor(random() * targets.length)];
+  // 打てる欄は、たいてい打つ（押すだけでは何も起きない欄が多い）
+  if (element.operations.includes("type") && (!element.operations.includes("tap") || random() < 0.8)) {
+    const op = element.operations.includes("submit") && random() < 0.15 ? "submit" : "type";
+    return { op, target: { element, value: pickValue(random, pool) } };
+  }
+  return { op: "tap", target: { element } };
+}
+
+// 書き込みとみる問い合わせ（GET・HEAD・OPTIONS 以外）
+export const isWrite = (method) => !["GET", "HEAD", "OPTIONS"].includes(String(method).toUpperCase());
+
+// 書き込みの手の鍵。同じ部品（役割と、数字と ID を伏せた名前）を同じ操作で使った手は、どの画面でも同じ書き込みとみる
+export const writeKey = (act) => JSON.stringify([act.op, act.role ?? "", masked(act.name ?? "")]);
+
+// 区切りの手のうち、それまでの区切りに出ていない書き込みの手に印（novelWrite）を付ける。seen は区切りをまたいで持つ鍵の
+// 集まり（ここで足す）。寄り道の手は数えない。返すのは新しい書き込みの手の言葉
+export function markNovel(steps, seen) {
+  const novel = [];
+  for (const step of steps) {
+    if (!step.writes || !step.act || step.detour) {
+      continue;
+    }
+    const key = writeKey(step.act);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    step.novelWrite = true;
+    novel.push(step.chosen);
+  }
+  return novel;
+}
+
+// 返事の時期の確かめ（src/run-timing.mjs）に渡す形。最後の新しい書き込みの手までに切る（その先の手は、確かめる手を
+// 増やさずに、流す時間と画面のずれだけを増やす）。印がなければ null
+export function trimToNovel(run) {
+  const last = run.steps.findLastIndex((step) => step.novelWrite);
+  return last < 0 ? null : { ...run, steps: run.steps.slice(0, last + 1) };
+}
+
+// 指摘の見分け。種類と、数字と ID を伏せた 1 行目
+export const signatureOf = (finding) => `${finding.kind}: ${masked(String(finding.detail ?? "").split("\n")[0])}`;
+
+// 手の並びを縮める（delta debugging の、除く側だけ）。test(並び) が true なら、その並びでも壊れが出る。並びを n 個に分けて
+// 1 つずつ除き、出たら除いたまま続け、出なければ細かく分ける。試すのは budget 回まで。返すのは { items, tries }
+export async function shrink(items, test, budget) {
+  let list = items;
+  let n = 2;
+  let tries = 0;
+  while (list.length >= 2 && tries < budget) {
+    const size = Math.ceil(list.length / n);
+    let reduced = false;
+    for (let i = 0; i < list.length && tries < budget; i += size) {
+      const rest = [...list.slice(0, i), ...list.slice(i + size)];
+      tries += 1;
+      if (await test(rest)) {
+        list = rest;
+        n = Math.max(n - 1, 2);
+        reduced = true;
+        break;
+      }
+    }
+    if (!reduced) {
+      if (n >= list.length) {
+        break;
+      }
+      n = Math.min(n * 2, list.length);
+    }
+  }
+  return { items: list, tries };
+}

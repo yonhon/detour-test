@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import { launch } from "../src/browser.mjs";
 import { KINDS, watchPage } from "../src/invariants.mjs";
 import { pickRuns, runTiming } from "../src/run-timing.mjs";
-import { changeOf, confirmWriteFinding, contentDiff, deltaOf, inputChangeKind, newFindings, planProbes, stableKeys, writeFinding } from "../src/timing.mjs";
+import { changeOf, confirmWriteFinding, contentDiff, deltaOf, inputChangeKind, newFindings, planProbes, repeatWriteFinding, stableKeys, writeFinding } from "../src/timing.mjs";
 
 // 行の数の違いだけを持つ手（足された行は中身なし）
 const changeFrom = (delta) => Object.fromEntries(Object.entries(delta).map(([t, d]) => [t, { added: Array.from({ length: d }, () => ({})), removed: [] }]));
@@ -62,6 +62,18 @@ test("行の数の違いと、書いた手の比べ", () => {
   assert.equal(writeFinding("navigate-away", w({ items: 1, logs: 1 }), w({}), "x").kind, "write-lost");
   // 写しがなければ比べない
   assert.equal(writeFinding("navigate-away", w({ items: 1 }), { delta: null, change: null }, "x"), null);
+});
+
+test("待つ間の 2 回押しが、返事を待って 2 回押したときと同じなら、押すたびに書く手とみる", () => {
+  const w = (delta) => ({ delta, change: changeFrom(delta) });
+  const f = writeFinding("double-action", w({ beds: 1 }), w({ beds: 2 }), "x");
+  assert.equal(f.kind, "double-action");
+  // 足すボタン: 待って 2 回押しても 2 本
+  assert.equal(repeatWriteFinding(f, w({ beds: 2 }), w({ beds: 2 }), "x").kind, "repeat-write");
+  // 保存ボタン: 待って 2 回押すと 2 回目は押せず 1 件。待つ間の 2 件は二重
+  assert.equal(repeatWriteFinding(f, w({ beds: 1 }), w({ beds: 2 }), "x").kind, "double-action");
+  // 比べの回がそこまで進めなければ、もとの指摘のまま
+  assert.equal(repeatWriteFinding(f, undefined, w({ beds: 2 }), "x").kind, "double-action");
 });
 
 test("足された行と消えた行。中身の書き換えは両方に出る", () => {
@@ -156,6 +168,8 @@ document.getElementById("save").onclick = async (e) => {
   if (!fixed) await fetch("${api}/api/detail", { method: "POST" });
   document.getElementById("status").textContent = "Saved " + r.id;
   if (fixed) e.target.disabled = false;
+  // 保存の窓が閉じるのと同じく、保存し終えたら押せなくなる（返事を待って 2 回押しても、2 回目は押せない）
+  e.target.hidden = true;
 };
 </script></body></html>`;
 

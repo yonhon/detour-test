@@ -19,7 +19,7 @@ import { randomOf } from "./random.mjs";
 import { appInfo, capabilityNote, goalIdsOf, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "./decide.mjs";
-import { runDetour, undoRedo } from "./detour.mjs";
+import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
@@ -27,35 +27,6 @@ import { compareTable, summaryLine, tally } from "./report.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
 
 const STUCK = 5;
-
-// 寄り道を選ぶ（driver が detour のとき、手の DETOUR の割合）。行うのは src/detour.mjs の runDetour。
-//   random: でたらめの手を 1 つ（field_plan の *-goal の寄り道に当たる）
-//   reload: 読み直す（窓が開いていないときだけ）
-//   undo:   元に戻してやり直す（アプリに元に戻すキーとデータの写しがあり、直前の変更があり、入力欄にいないときだけ）
-//   cancel: でたらめに押して、窓が開いたら Escape で閉じる
-// 返すのは { kind, choice }（choice は random と cancel のときだけ）
-async function pickDetour(app, page, screen, space, lastChange, random) {
-  const inInput = await page.evaluate(() => {
-    const el = document.activeElement;
-    return Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable));
-  });
-  const kinds = ["random"];
-  if (!screen.modal) {
-    kinds.push("reload");
-  }
-  if (hasUndo(app) && lastChange && !screen.modal && !inInput) {
-    kinds.push("undo");
-  }
-  if (space.targets.tap.length) {
-    kinds.push("cancel");
-  }
-  const kind = kinds[Math.floor(random() * kinds.length)];
-  if (kind === "reload" || kind === "undo") {
-    return { kind };
-  }
-  const targets = kind === "cancel" ? space.targets.tap.map((target) => ({ op: "tap", target })) : flatActions(space);
-  return { kind, choice: targets[Math.floor(random() * targets.length)] };
-}
 
 // 試しを流す。args は src/args.mjs の parseArgs の形。out は記録とスクリーンショットを置くフォルダー。返すのは回ごとの結果
 export async function runTrial(app, args, { out }) {

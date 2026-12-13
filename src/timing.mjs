@@ -393,4 +393,17 @@ export function confirmWriteFinding(f, control, again, third, label, stable) {
   return { kind: "data-unsteady", detail: `${f.detail}。ただし、${why}。アプリが回ごとに違う中身を書くので、比べられない` };
 }
 
+// 待つ間に 2 回押して 1 回より多く書いた指摘（f）を、返事を待って 2 回押した手（twice）と比べる。待つ間の 2 回が、待って 2 回より
+// 多く書いていなければ、押すたびに書く手（足すボタンなど）として repeat-write（記録だけ）。twice がなければ（そこまで進めない）、
+// もとの指摘に、比べられなかったことを添える
+export function repeatWriteFinding(f, twice, probe, label, stable) {
+  if (!twice?.change) {
+    return { ...f, detail: `${f.detail}（返事を待って 2 回押す比べは、そこまで進めなかった）` };
+  }
+  if (touched(twice.change) && writeFinding("double-action", twice, probe, label, stable) === null) {
+    return { kind: "repeat-write", detail: `${f.detail}。ただし、返事を待って 2 回押しても同じだけ書く（${changeText(twice.change)}）。押すたびに書く手なので、二重ではない` };
+  }
+  return { ...f, detail: `${f.detail}（返事を待って 2 回押すと ${changeText(twice.change)}）` };
+}
+
 export { deltaText, sameShape };

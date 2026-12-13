@@ -21,7 +21,8 @@ async function replay(app, args, browser, run) {
   const { context, page, watcher } = await openFor(app, browser, goal, { fault: args.fault });
   // 記録した回と同じ通信の遅れで流す（--latency で変えられる）
   await slowNetwork(page, Number(args.latency ?? run.latency ?? 0));
-  const checking = run.driver === "detour";
+  // 寄り道つきの回（detour と、広く探す回の確かめる区切り）は、寄り道の確かめもくり返す
+  const checking = run.driver === "detour" || run.steps.some((step) => step.detour);
   const findings = [];
   const steps = [];
   const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
@@ -69,7 +70,8 @@ async function replay(app, args, browser, run) {
       }
       steps.push({ step: recorded.step, outcome, shape: shapeHash(screen.path, screen.tree) });
     }
-    result = (await goal.reached(page)) ? "reached" : "not reached";
+    // 広く探す回（src/run-explore.mjs）は目的を持たない
+    result = goal && (await goal.reached(page)) ? "reached" : "not reached";
     // 記録した回が終わりに元に戻してやり直したなら、同じく行う（src/run-trial.mjs の endCheck）
     if (run.endCheck && hasUndo(app) && lastChange && !screen.modal) {
       await page.keyboard.press("Escape");

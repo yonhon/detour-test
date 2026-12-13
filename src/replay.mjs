@@ -19,10 +19,13 @@ export const shapeHash = (path, tree) => createHash("sha256").update(`${masked(p
 
 const sameKind = (role, name) => (e) => e.role === role && masked(e.name) === masked(name);
 
-// 手を、再生できる形にする。escape と enter は操作だけ。ほかは対象の役割・名前と、役割が同じで数字を伏せた名前が同じ部品の
+// 対象のない操作（キーと、ブラウザーの戻る・進む。戻る・進むは src/run-explore.mjs の広く探す手）
+export const BARE = new Set(["escape", "enter", "back", "forward"]);
+
+// 手を、再生できる形にする。escape、enter、back、forward は操作だけ。ほかは対象の役割・名前と、役割が同じで数字を伏せた名前が同じ部品の
 // 中での順番と、入れた値。名前は記録のまま残す（読む人のため）
 export function actOf(choice, elements) {
-  if (choice.op === "escape" || choice.op === "enter") {
+  if (BARE.has(choice.op)) {
     return { op: choice.op };
   }
   const { element, value } = choice.target;
@@ -37,7 +40,7 @@ export function findTarget(elements, act) {
 
 // 記録した手を、手を行う部品（src/act.mjs の perform）に渡す形にする。対象が見つからなければ null
 export function choiceOf(act, elements) {
-  if (act.op === "escape" || act.op === "enter") {
+  if (BARE.has(act.op)) {
     return { op: act.op };
   }
   const element = findTarget(elements, act);
@@ -92,7 +95,7 @@ const kinds = (findings) => [...new Set((findings ?? []).filter((f) => !f.extern
 
 // 1 回の再生の言葉。replayed: { result, steps: [{ step, outcome, screen, missing }], findings, startDiffers }
 export function replayLine(run, replayed) {
-  const head = `再生 ${run.driver} ${run.goal} run${run.run}`;
+  const head = `再生 ${run.driver} ${run.goal ?? "-"} run${run.run}`;
   if (replayed.startDiffers) {
     const d = replayed.startDiff;
     const lines = d ? `\n  記録にだけある行: ${d.onlyRecorded.join(" / ") || "なし"}\n  いまだけある行: ${d.onlyNow.join(" / ") || "なし"}` : "";

@@ -32,6 +32,7 @@ export const KINDS = {
   "data-unsteady": "note", // 行の中身の違いが、確かめ直すと出ないか、対照でも出た（アプリが乱数で書く欄など。比べられない）
   "browser-dialog": "note", // ブラウザーの窓（alert・confirm・prompt）が開いた。道具は OK を押し、文を通知として Jev に渡す
   "new-tab": "note", // 新しいタブが開いた。道具はそのタブを閉じ、同じタブで開き直す
+  "repeat-write": "note", // 待つ間に 2 回押すと 2 回分書いたが、返事を待って 2 回押しても同じ（足すボタンなど、押すたびに書く手）
   "write-lost": "note", // 返事を待つ間に画面を移ると、何も保存されなかった（キャンセルと同じ。データは半端にならない）
   "late-screen": "note", // 画面を移ったあとに前の画面の返事が届き、移った先の画面が変わった
 };
@@ -263,7 +264,7 @@ export function breakReport(results) {
         continue;
       }
       const [head, ...rest] = f.detail.split("\n");
-      lines.push(`- ${r.goal} ${r.driver} ${r.run} 回目 ${f.step} 手目 ${f.kind}: ${head}`);
+      lines.push(`- ${r.goal === null ? "" : `${r.goal} `}${r.driver} ${r.run} 回目 ${f.step} 手目 ${f.kind}: ${head}`);
       lines.push(...rest.map((line) => `    ${line}`));
     }
   }

@@ -3,8 +3,8 @@
 // snapshot がなければデータは比べず、画面だけを比べる。src/run-trial.mjs（寄り道つき Jev）、src/run-replay.mjs（記録の再生）、
 // src/run-fault-check.mjs（壊れを仕込んだアプリでの確かめ）で使う。
 import { perform } from "./act.mjs";
-import { snapshotOf } from "./app.mjs";
-import { actionText } from "./decide.mjs";
+import { hasUndo, snapshotOf } from "./app.mjs";
+import { actionText, flatActions } from "./decide.mjs";
 import { cancelFindings, diffSnapshots, reloadFindings, undoFindings } from "./invariants.mjs";
 import { settle } from "./screen.mjs";
 
@@ -46,6 +46,35 @@ export async function cancelCheck(page, app, before, beforeScreen, open, label) 
   const data = await snapshotOf(app, page);
   const findings = cancelled ? cancelFindings(before, { data, hash: screen.hash, tree: screen.tree }, label) : [];
   return { findings, cancelled, screen, data };
+}
+
+// 寄り道を選ぶ（src/run-trial.mjs の detour の動かし手と、src/run-explore.mjs の確かめる区切り）。行うのは src/detour.mjs の runDetour。
+//   random: でたらめの手を 1 つ（field_plan の *-goal の寄り道に当たる）
+//   reload: 読み直す（窓が開いていないときだけ）
+//   undo:   元に戻してやり直す（アプリに元に戻すキーとデータの写しがあり、直前の変更があり、入力欄にいないときだけ）
+//   cancel: でたらめに押して、窓が開いたら Escape で閉じる
+// 返すのは { kind, choice }（choice は random と cancel のときだけ）
+export async function pickDetour(app, page, screen, space, lastChange, random) {
+  const inInput = await page.evaluate(() => {
+    const el = document.activeElement;
+    return Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable));
+  });
+  const kinds = ["random"];
+  if (!screen.modal) {
+    kinds.push("reload");
+  }
+  if (hasUndo(app) && lastChange && !screen.modal && !inInput) {
+    kinds.push("undo");
+  }
+  if (space.targets.tap.length) {
+    kinds.push("cancel");
+  }
+  const kind = kinds[Math.floor(random() * kinds.length)];
+  if (kind === "reload" || kind === "undo") {
+    return { kind };
+  }
+  const targets = kind === "cancel" ? space.targets.tap.map((target) => ({ op: "tap", target })) : flatActions(space);
+  return { kind, choice: targets[Math.floor(random() * targets.length)] };
 }
 
 // 寄り道を行う。pick は { kind, choice }（kind が random と cancel のときだけ choice。src/act.mjs の perform に渡す形）。

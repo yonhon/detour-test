@@ -165,6 +165,8 @@ export function actionText(choice) {
   if (choice.none) return `${choice.op}: no target fit`;
   if (choice.op === "escape") return "press Escape";
   if (choice.op === "enter") return "press Enter";
+  if (choice.op === "back") return "press the browser's Back";
+  if (choice.op === "forward") return "press the browser's Forward";
   // 押す前の状態（checked=false など）は書かない。書くと、押したあとも「まだ付いていない」と読まれ、もう一度押して外した
   // （2026-12-12 の g2）。今の状態は、要素の表で見る
   const { element, value } = choice.target;

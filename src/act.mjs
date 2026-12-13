@@ -61,6 +61,16 @@ export async function perform(page, screen, choice, { typed } = {}) {
     await page.keyboard.press(choice.op === "escape" ? "Escape" : "Enter");
     return "ok";
   }
+  if (choice.op === "back" || choice.op === "forward") {
+    // ブラウザーの戻る・進む（src/run-explore.mjs の広く探す手）。行き先がなければ何も起きない（同じページの中の移り
+    // （# の付く URL）でも null を返すので、返り値では見分けない）
+    try {
+      await (choice.op === "back" ? page.goBack({ timeout: 5000 }) : page.goForward({ timeout: 5000 }));
+      return "ok";
+    } catch (error) {
+      return `failed: ${error.message.split("\n")[0]}`;
+    }
+  }
   const loc = await locate(screen.root, choice.target.element);
   if (!loc) {
     return "tool-miss";

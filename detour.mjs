@@ -5,6 +5,7 @@
 //   node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 //   node detour.mjs check-timing --app grocy <記録.json> [--forms late-response,reversed] [--goals g3] [--all] [--each]
 //   node detour.mjs survey       --app actual [--runs 5] [--steps 15] [--seed 1]
+//   node detour.mjs explore      --app actual [--minutes 10] [--segment 40] [--seed 1] [--quiet 200] [--shrink 20]
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの選び方は src/run-*.mjs の頭と README.md。jev か detour の動かし手を流すときだけ、TYPESAFE_API_KEY が要る。
 // 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
@@ -17,11 +18,12 @@ import { runFaultCheck, faultFindings } from "./src/run-fault-check.mjs";
 import { runGoalCheck, judgeFindings } from "./src/run-goal-check.mjs";
 import { runReplay } from "./src/run-replay.mjs";
 import { runSurvey } from "./src/run-survey.mjs";
+import { runExplore } from "./src/run-explore.mjs";
 import { readRecords, runTiming, timingBreaks } from "./src/run-timing.mjs";
 import { runTrial } from "./src/run-trial.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const COMMANDS = ["survey", "trial", "replay", "check-goals", "check-faults", "check-timing"];
+const COMMANDS = ["survey", "trial", "explore", "replay", "check-goals", "check-faults", "check-timing"];
 
 const [command, ...rest] = process.argv.slice(2);
 if (!COMMANDS.includes(command)) {
@@ -52,6 +54,9 @@ if (command === "trial" || command === "survey") {
     mkdirSync(out, { recursive: true });
     process.exitCode = timingBreaks(await runTiming(app, args, readRecords(file), { out })).length > 0 ? 1 : 0;
   }
+} else if (command === "explore") {
+  mkdirSync(out, { recursive: true });
+  process.exitCode = (await runExplore(app, args, { out })).breaks.length > 0 ? 1 : 0;
 } else if (command === "check-goals") {
   process.exitCode = judgeFindings(await runGoalCheck(app, args)).length > 0 ? 1 : 0;
 } else {
