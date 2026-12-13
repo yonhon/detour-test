@@ -262,7 +262,7 @@ node detour.mjs survey --app <アプリ>
 3. 名前を補った版を作ったなら（4.3）、同じく 1 回ずつ流して、2 と比べます。
 4. 回数を増やす（`--runs 3 --random-runs 5` など）。1 回ずつでは、届いた割合は読めません。
 5. 気になる回は `replay` で起こし直します。
-6. `node detour.mjs check-timing --app <アプリ> <記録.json>`: 届いた回の道筋で、返事の時期の確かめをします（Jev は呼びません）。アプリがサーバーとやりとりするときに効きます。
+6. `node detour.mjs check-timing --app <アプリ> <記録.json>`: 届いた回の道筋で、返事の時期の確かめをします（Jev は呼びません）。アプリがサーバーとやりとりするときに効きます。同じ道筋の回は 1 回だけ流すので、回数を増やした記録を渡しても、かかる時間は道筋の数で決まります（1 つの道筋で 1 分ほど）。
 
 ここまでの全体の順番は、部品と仮の目的（4.2）→ 下見（4.3）→ 目的（4.4）→ 判定の確かめ → Jev → 返事の時期の確かめです。Jev を呼ぶのは Jev の段だけです。
 
@@ -277,9 +277,9 @@ node detour.mjs survey --app <アプリ>
 | `trial` | `jev`・`detour` のとき | 目的に向かわせる試し | `--drivers jev,random,detour` `--goals` `--runs 1` `--random-runs` `--steps 15` `--seed 1` `--detour 0.3` `--latency` |
 | `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--runs` `--drivers` `--force` `--latency` |
 | `check-faults` | 呼ばない | 壊れの確かめの感度（壊れを仕込んだアプリで） | `--faults` |
-| `check-timing` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away` `--goals` `--runs` `--drivers` `--all` |
+| `check-timing` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away` `--goals` `--runs` `--drivers` `--all` `--each` |
 
-どれも `node detour.mjs <コマンド> --app <アプリ> [オプション]` の形です。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`check-timing` は、既定では届いた回だけを使います（`--all` で届かなかった回も）。
+どれも `node detour.mjs <コマンド> --app <アプリ> [オプション]` の形です。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`check-timing` は、既定では届いた回だけを使い（`--all` で届かなかった回も）、同じ道筋の回は 1 回だけ流します（`--each` でそれぞれ流します）。
 
 ## 6. 結果の読み方
 

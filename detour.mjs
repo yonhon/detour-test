@@ -3,7 +3,7 @@
 //   node detour.mjs replay       --app actual <記録.json> [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
 //   node detour.mjs check-goals  --app actual [--goals g1,g2]
 //   node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
-//   node detour.mjs check-timing --app grocy <記録.json> [--forms late-response,reversed] [--goals g3] [--all]
+//   node detour.mjs check-timing --app grocy <記録.json> [--forms late-response,reversed] [--goals g3] [--all] [--each]
 //   node detour.mjs survey       --app actual [--runs 5] [--steps 15] [--seed 1]
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの選び方は src/run-*.mjs の頭と README.md。jev か detour の動かし手を流すときだけ、TYPESAFE_API_KEY が要る。

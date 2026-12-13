@@ -4,6 +4,7 @@
 // こちらはわざと条件を変えて、新しい壊れを探す。README.md の「返事の時期を確かめる」。
 //   --forms       試す形（既定は全部）。late-response、reversed、double-action、navigate-away
 //   --goals、--runs、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない
+//   --each        同じ道筋（目的と手の並びが同じ）の回もそれぞれ流す。既定は最初の 1 回だけ
 // 始めの画面の形が記録と違っても流す（比べるのは記録ではなく対照の 2 回。記録は道筋を借りるだけで、道筋が合わなければ
 // 対照の回で対象が見つからない）。違ったことは結果に残す（Grocy はコンテナを作り直すと、値段と家事の担当者が変わる）
 // 回ごとに、まず返事を止めずに 2 回流し（対照）、手ごとの問い合わせの数、データの行の数の変わり方、手のあとの画面の形を
@@ -209,13 +210,22 @@ const navigateAt = () => async ({ page, screen, choice, hold, start, calm }) => 
 
 const filterOf = (args, key) => (args[key] ? new Set(String(args[key]).split(",")) : null);
 
-// 使う回を選ぶ。返すのは { use: [回], skipped: [言葉] }
+// 回の道筋の鍵。目的と、手ごとの操作・対象の役割・数字と ID を伏せた名前・同じ部品の中での順番・入れた値
+// （記録の再生が対象を探すのと同じ見方。src/replay.mjs の findTarget）。鍵が同じ回は、同じ画面で同じ手を行う
+export function routeKey(run) {
+  const acts = run.steps.filter((step) => step.act).map(({ act }) => [act.op, act.role ?? "", masked(act.name ?? ""), act.ordinal ?? 0, act.value ?? null]);
+  return JSON.stringify([run.goal, acts]);
+}
+
+// 使う回を選ぶ。同じ道筋の回は、最初の 1 回だけ使う（--each でそれぞれ流す。返事の時期の確かめは同じ道筋なら同じ結果に
+// なる。2026-12-13、Grocy の同じ道筋の 3 回は、3 回とも同じだった）。返すのは { use: [回], skipped: [言葉] }
 export function pickRuns(records, args, info) {
   const goals = filterOf(args, "goals");
   const runs = filterOf(args, "runs");
   const drivers = filterOf(args, "drivers");
   const use = [];
   const skipped = [];
+  const seen = new Map();
   for (const run of records) {
     const head = `${run.driver} ${run.goal} run${run.run}`;
     if ((goals && !goals.has(run.goal)) || (runs && !runs.has(String(run.run))) || (drivers && !drivers.has(run.driver))) continue;
@@ -224,7 +234,11 @@ export function pickRuns(records, args, info) {
     else if (run.driver === "detour") skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
     else if (!hasActs(run)) skipped.push(`${head}: 手の形（act）がない記録`);
     else if (run.result !== "reached" && !("all" in args)) skipped.push(`${head}: 届かなかった回（--all で使う）`);
-    else use.push(run);
+    else if (seen.has(routeKey(run)) && !("each" in args)) skipped.push(`${head}: ${seen.get(routeKey(run))} と同じ道筋（--each でそれぞれ流す）`);
+    else {
+      seen.set(routeKey(run), head);
+      use.push(run);
+    }
   }
   return { use, skipped };
 }

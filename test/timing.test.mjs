@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { after, before, test } from "node:test";
 import { launch } from "../src/browser.mjs";
 import { KINDS, watchPage } from "../src/invariants.mjs";
-import { runTiming } from "../src/run-timing.mjs";
+import { pickRuns, runTiming } from "../src/run-timing.mjs";
 import { deltaOf, inputChangeKind, newFindings, planProbes, writeFinding } from "../src/timing.mjs";
 
 const step = (op, xhr, delta = {}, shape = "s") => ({ op, xhr, delta, shape });
@@ -21,6 +21,30 @@ test("どの手で試すかを、対照の 2 回から決める", () => {
   // 2 回で行の数の変わり方が違う手（5）は、比べられないので試さない
   assert.deepEqual(plan.writes, [4]);
   assert.deepEqual(plan.stableShape, [0, 1, 2, 3, 4]);
+});
+
+test("同じ道筋の回は、最初の 1 回だけ使う", () => {
+  const act = (name, ordinal = 0, value) => ({ act: { op: value === undefined ? "tap" : "type", role: "button", name, ordinal, ...(value === undefined ? {} : { value }) } });
+  const run = (driver, goal, n, steps, result = "reached") => ({ driver, goal, run: n, result, steps });
+  const records = [
+    run("jev", "g1", 1, [act("Save 12.50")]),
+    // 名前の数字だけが違う（デモの金額）のは、同じ道筋
+    run("jev", "g1", 2, [act("Save 8.00")]),
+    // 順番が違えば、別の道筋
+    run("jev", "g1", 3, [act("Save 12.50", 1)]),
+    // 入れた値が違えば、別の道筋
+    run("jev", "g1", 4, [act("Amount", 0, "2")]),
+    run("jev", "g1", 5, [act("Amount", 0, "3")]),
+    // 目的が違えば、別の道筋
+    run("jev", "g2", 1, [act("Save 12.50")]),
+    // 届かなかった回は、既定では使わない
+    run("random", "g1", 1, [act("Save 12.50")], "limit"),
+  ];
+  const info = { name: "x" };
+  const { use, skipped } = pickRuns(records, {}, info);
+  assert.deepEqual(use.map((r) => `${r.goal}#${r.run}`), ["g1#1", "g1#3", "g1#4", "g1#5", "g2#1"]);
+  assert.match(skipped.join("\n"), /jev g1 run2: jev g1 run1 と同じ道筋/);
+  assert.equal(pickRuns(records, { each: undefined }, info).use.length, 6);
 });
 
 test("行の数の違いと、書いた手の比べ", () => {
