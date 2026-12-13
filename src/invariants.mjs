@@ -204,7 +204,10 @@ export function watchPage(page) {
       await page.goto(url).catch(() => {});
     }
   });
-  page.on("pageerror", (error) => found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300) }));
+  page.on("pageerror", (error) => {
+    const where = stackOf(error.stack);
+    found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300), ...(where ? { where } : {}) });
+  });
   page.on("console", (message) => {
     if (message.type() === "error") {
       const where = message.location()?.url;
@@ -256,6 +259,20 @@ export function breakTally(results) {
 }
 
 // 壊れの一覧（目的・動かし手・回・手ごとに 1 行。詳しい違いは字下げして続ける）
+// 例外の出た場所。スタックの上から 3 つの関数と、ファイルの名前と行（出どころは除く）。データが積み重なって起きる例外は
+// 縮められないことがあり、1 行目だけでは場所が分からなかった（2026-12-13、field_plan の 1 万手の区切りの null の split）
+export function stackOf(stack) {
+  const frames = String(stack ?? "")
+    .split("\n")
+    .filter((line) => /^\s+at /.test(line))
+    .slice(0, 3)
+    .map((line) => {
+      const m = line.trim().match(/^at (?:(.+?) \()?(.+?):(\d+):\d+\)?$/);
+      return m ? `${m[1] ? `${m[1]} ` : ""}${m[2].replace(/^[a-z]+:\/\/[^/]+\//, "")}:${m[3]}` : line.trim().slice(3);
+    });
+  return frames.join(" ← ");
+}
+
 export function breakReport(results) {
   const lines = [];
   for (const r of results) {
@@ -264,7 +281,7 @@ export function breakReport(results) {
         continue;
       }
       const [head, ...rest] = f.detail.split("\n");
-      lines.push(`- ${r.goal === null ? "" : `${r.goal} `}${r.driver} ${r.run} 回目 ${f.step} 手目 ${f.kind}: ${head}`);
+      lines.push(`- ${r.goal === null ? "" : `${r.goal} `}${r.driver} ${r.run} 回目 ${f.step} 手目 ${f.kind}: ${head}${f.where ? `（${f.where}）` : ""}`);
       lines.push(...rest.map((line) => `    ${line}`));
     }
   }
