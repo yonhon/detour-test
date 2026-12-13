@@ -8,6 +8,8 @@
 //   窓を開いてキャンセル: データは変わらず、画面は開く前に戻る
 //   入力欄に入れる: 通信が落ち着いたあとも、入れた値のまま（src/act.mjs の perform が見る）
 
+import { addNote } from "./screen.mjs";
+
 // 指摘の種類。break は壊れ（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
 export const KINDS = {
   exception: "break", // 拾われない例外
@@ -28,6 +30,8 @@ export const KINDS = {
   "double-action": "break", // 返事を待つ間にもう一度押すと、データの変わり方が 1 回のときより多い（記録が 2 つできた、など）
   "write-mismatch": "break", // 返事を待つ間に画面を移ると、データの変わり方が移らないときと違う（保存が途中で切れた、など）
   "data-unsteady": "note", // 行の中身の違いが、確かめ直すと出ないか、対照でも出た（アプリが乱数で書く欄など。比べられない）
+  "browser-dialog": "note", // ブラウザーの窓（alert・confirm・prompt）が開いた。道具は OK を押し、文を通知として Jev に渡す
+  "new-tab": "note", // 新しいタブが開いた。道具はそのタブを閉じ、同じタブで開き直す
   "write-lost": "note", // 返事を待つ間に画面を移ると、何も保存されなかった（キャンセルと同じ。データは半端にならない）
   "late-screen": "note", // 画面を移ったあとに前の画面の返事が届き、移った先の画面が変わった
 };
@@ -161,10 +165,44 @@ export function isExternal(where, pageUrl) {
   }
 }
 
-// 例外、コンソールのエラー、5xx を拾い続ける。drain() で、前に drain してからのぶんを指摘の形で返す
+const isSameOrigin = (url, pageUrl) => {
+  try {
+    return new URL(url).origin === new URL(pageUrl).origin;
+  } catch {
+    return false;
+  }
+};
+
+// 例外、コンソールのエラー、5xx を拾い続ける。drain() で、前に drain してからのぶんを指摘の形で返す。
+// 木に出ない 2 つの出来事も、ここで受ける（どのアプリの fresh も、ページを作った直後にこれを呼ぶので）:
+//   ブラウザーの窓（alert・confirm・prompt）: 開いている間はページが止まり、画面を読めない。道具が OK を押し、窓の文を
+//     次の手まで通知として Jev に渡す（目的を持って消すを押した人は、ふつう OK を押す）。何もしないと Playwright は窓を
+//     閉じ、confirm は「いいえ」になる（2026-12-13、patterns の confirm で消す手が効かず、alert の文は Jev に届かなかった）
+//   新しいタブ: 道具は 1 つのタブだけを読むので、開いたタブを閉じ、その URL を同じタブで開き直す（patterns の new-tab）。
+//     開き直すのは、アプリと同じ出どころのときだけ（Actual のヘルプのような外のサイトへ移ると、アプリに戻れない）。
+//     元のタブには戻れないので、目的の途中で別のタブを開く作り（Grocy の REST API の画面）では、そこで止まることがある
 export function watchPage(page) {
   let found = [];
   watchers.set(page, { push: (finding) => found.push(finding) });
+  page.on("dialog", (dialog) => {
+    const ok = dialog.type() === "alert" ? "" : "。道具が OK を押した";
+    const text = `ブラウザーの窓（${dialog.type()}）: ${dialog.message().slice(0, 200)}${ok}`;
+    addNote(page, text);
+    found.push({ kind: "browser-dialog", detail: text });
+    dialog.accept().catch(() => {});
+  });
+  page.on("popup", async (popup) => {
+    await popup.waitForURL((url) => url.href !== "about:blank", { timeout: 3000 }).catch(() => {});
+    const url = popup.url();
+    await popup.close().catch(() => {});
+    const same = isSameOrigin(url, page.url());
+    const text = `新しいタブで ${url} が開いた。${same ? "道具は同じタブで開き直した" : "アプリの外なので、道具は開かずに閉じた"}`;
+    addNote(page, text);
+    found.push({ kind: "new-tab", detail: url });
+    if (same) {
+      await page.goto(url).catch(() => {});
+    }
+  });
   page.on("pageerror", (error) => found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300) }));
   page.on("console", (message) => {
     if (message.type() === "error") {

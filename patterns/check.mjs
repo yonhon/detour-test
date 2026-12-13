@@ -11,6 +11,7 @@
 //   出てしまう: 押せないはずの部品が、候補に出た
 // 手のあいだの指摘（例外、input-changed など）も出す（取り違えがないか）
 import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
 import { perform } from "../src/act.mjs";
 import { launch } from "../src/browser.mjs";
 import { watchPage } from "../src/invariants.mjs";
@@ -52,11 +53,8 @@ async function checkPattern(browser, pattern, bases) {
   const opened = [];
   context.on("page", (p) => opened.push(p.url()));
   const dialogs = [];
-  // 聞くと、Playwright は窓を自分で閉じなくなる。道具と同じく閉じる（confirm は「いいえ」）
-  page.on("dialog", (d) => {
-    dialogs.push(`${d.type()} "${d.message()}"`);
-    d.dismiss().catch(() => {});
-  });
+  // 窓に答えるのは道具（watchPage）。ここは記録だけ
+  page.on("dialog", (d) => dialogs.push(`${d.type()} "${d.message()}"`));
   const result = { id: pattern.id, name: pattern.name, verdict: "通った", detail: "", findings: [], notes: [] };
   try {
     await page.goto(`${bases.main}/${pattern.id}/`, { waitUntil: "load" });
@@ -109,13 +107,10 @@ async function checkPattern(browser, pattern, bases) {
   } finally {
     result.findings = watcher.drain().map((f) => `${f.kind}: ${f.detail.slice(0, 120)}`);
     if (opened.length) result.notes.push(`新しいタブが開いた: ${opened.join("、")}`);
-    if (dialogs.length) result.notes.push(`ブラウザーの窓: ${dialogs.join("、")}（道具は閉じる。confirm は「いいえ」）`);
+    if (dialogs.length) result.notes.push(`ブラウザーの窓: ${dialogs.join("、")}`);
     await context.close();
   }
 }
-
-const only = process.argv[2]?.split(",");
-const patterns = PATTERNS.filter((p) => !only || only.includes(p.id));
 
 let bases = {};
 const handler = (cross) => (req, res) => {
@@ -134,24 +129,37 @@ const handler = (cross) => (req, res) => {
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   res.end(fixed);
 };
-const main = await serve(handler(false));
-const cross = await serve(handler(true));
-bases = { main: urlOf(main), cross: urlOf(cross) };
 
-const browser = await launch();
-const results = [];
-try {
-  for (const pattern of patterns) {
-    const r = await checkPattern(browser, pattern, bases);
-    results.push(r);
-    console.log(`${r.verdict === "通った" ? "○" : "×"} ${r.id}（${r.name}）: ${r.verdict}${r.detail ? ` — ${r.detail}` : ""}`);
-    for (const n of r.notes) console.log(`    ・${n}`);
-    for (const f of r.findings) console.log(`    ! ${f}`);
+// ids のページ（なければ全部）を確かめ、ページごとの結果を返す。each(r) は 1 ページ終えるごとに呼ぶ
+export async function checkPatterns(browser, ids, each = () => {}) {
+  const patterns = PATTERNS.filter((p) => !ids || ids.includes(p.id));
+  const main = await serve(handler(false));
+  const cross = await serve(handler(true));
+  bases = { main: urlOf(main), cross: urlOf(cross) };
+  const results = [];
+  try {
+    for (const pattern of patterns) {
+      const r = await checkPattern(browser, pattern, bases);
+      results.push(r);
+      each(r);
+    }
+  } finally {
+    main.close();
+    cross.close();
   }
-} finally {
-  await browser.close();
-  main.close();
-  cross.close();
+  return results;
 }
-const passed = results.filter((r) => r.verdict === "通った").length;
-console.log(`\n${passed} / ${results.length} 通った`);
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const browser = await launch();
+  try {
+    const results = await checkPatterns(browser, process.argv[2]?.split(","), (r) => {
+      console.log(`${r.verdict === "通った" ? "○" : "×"} ${r.id}（${r.name}）: ${r.verdict}${r.detail ? ` — ${r.detail}` : ""}`);
+      for (const n of r.notes) console.log(`    ・${n}`);
+      for (const f of r.findings) console.log(`    ! ${f}`);
+    });
+    console.log(`\n${results.filter((r) => r.verdict === "通った").length} / ${results.length} 通った`);
+  } finally {
+    await browser.close();
+  }
+}

@@ -1,6 +1,6 @@
 // 手を行う部品。src/run-trial.mjs（Jev・でたらめ・寄り道つき）、src/run-replay.mjs（記録の再生）、src/run-survey.mjs（下見）で使う。
 import { report, sameInput } from "./invariants.mjs";
-import { locate } from "./screen.mjs";
+import { clearNotes, locate } from "./screen.mjs";
 
 // 通信が落ち着くのを待つ。track を呼んだあとに始まった通信が全部終わり、idle ミリ秒のあいだ新しい通信がなければ落ち着いたとみる
 // （前から続いている通信は数えない）。timeout で打ち切る
@@ -50,7 +50,13 @@ async function checkKept(page, loc, element, value, shown, settled) {
 
 // 手を行う。返すのは "ok"、"tool-miss"（要素を指せなかった。道具の誤り）、"failed: 理由"。
 // typed(loc) は、打ち終えた直後、書き換わらないかを見る前に呼ぶ（src/run-timing.mjs が、止めていた返事をここで渡す）
+// 値をキーで打たず、流し込む欄。日付・時刻の欄は、キーでは地域の形（12/13/2026 など）でしか打てず、「2026-12-13」と打つと
+// 値が入らない（2026-12-13、patterns の date）。スライダーと色は、キーで値を打てない
+const FILLED = new Set(["date", "datetime-local", "month", "week", "time", "range", "color"]);
+
 export async function perform(page, screen, choice, { typed } = {}) {
+  // 前の手のあとの通知（ブラウザーの窓、新しいタブ）は、この手を選ぶ画面までで Jev に渡した
+  clearNotes(page);
   if (choice.op === "escape" || choice.op === "enter") {
     await page.keyboard.press(choice.op === "escape" ? "Escape" : "Enter");
     return "ok";
@@ -97,8 +103,13 @@ export async function perform(page, screen, choice, { typed } = {}) {
       // 値は、欄を空にしてから 1 文字ずつ打つ。人と同じくキーを打たないと、打つと候補が出る欄（Grocy の品目の欄）は
       // 候補を出さず、品目が決まらない（2026-12-13。fill で流し込むと、保存で「品目が空」になった）
       const settled = track(page);
-      await loc.fill("", { timeout: 5000 });
-      await loc.pressSequentially(choice.target.value, { delay: 10, timeout: 5000 });
+      const kind = await loc.evaluate((el) => (el.tagName === "INPUT" ? el.type : ""), null, { timeout: 5000 });
+      if (FILLED.has(kind)) {
+        await loc.fill(choice.target.value, { timeout: 5000 });
+      } else {
+        await loc.fill("", { timeout: 5000 });
+        await loc.pressSequentially(choice.target.value, { delay: 10, timeout: 5000 });
+      }
       const shown = await loc.inputValue({ timeout: 1000 }).catch(() => null);
       if (typed) {
         await typed(loc);

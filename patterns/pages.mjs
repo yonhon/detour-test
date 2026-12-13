@@ -255,6 +255,15 @@ document.getElementById("save").onclick = () => { ${say("chosen ? 'Saved ' + cho
     steps: [{ op: "tap", role: "link", name: "Open report" }, { op: "tap", role: "button", name: "Export" }, { status: "Exported" }],
   },
   {
+    id: "new-tab-external",
+    name: "別の出どころを新しいタブで開くリンク（開き直さない）",
+    pages: {
+      "/": `<!DOCTYPE html><a href="CROSS/help" target="_blank">Help</a><button onclick="${say("'Saved'")}">Save</button>${STATUS}`,
+      "/help": { cross: true, html: `<!DOCTYPE html><h1>Help</h1>` },
+    },
+    steps: [{ op: "tap", role: "link", name: "Help" }, { heard: "アプリの外" }, { op: "tap", role: "button", name: "Save" }, { status: "Saved" }],
+  },
+  {
     id: "virtual-list",
     name: "見えている行だけを作る一覧（1000 行）",
     pages: {

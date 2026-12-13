@@ -25,6 +25,8 @@ export const INTERACTIVE = {
   searchbox: ["tap", "type", "submit"],
   spinbutton: ["tap", "type", "submit"],
   combobox: ["tap", "type", "submit"],
+  // スライダー（<input type=range>）は、値を入れる手だけ（src/act.mjs が値を流し込む）
+  slider: ["type"],
 };
 const CHECKABLE = new Set(["checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
 const LIVE = new Set(["status", "alert", "log"]);
@@ -270,6 +272,34 @@ function pushStatus(statuses, live) {
 // 画面のハッシュ。パスと木から作る（木には部品の id が出ないので、そのまま使える）
 export const screenHash = (path, tree) => createHash("sha256").update(`${path}\n${tree}`).digest("hex").slice(0, 12);
 
+// ブラウザーの窓（alert・confirm）と新しいタブのように、木に出ない出来事を、次の手まで通知として Jev に渡す
+// （src/invariants.mjs の watchPage が足し、src/act.mjs の perform が手の前に消す）
+const notes = new WeakMap();
+export const addNote = (page, text) => notes.set(page, [...(notes.get(page) ?? []), text]);
+export const clearNotes = (page) => notes.delete(page);
+
+// <details> の summary は、Chrome と画面読み上げは開け閉めのボタンとして読むが、Playwright の木には出ない（details の
+// group の文になる。2026-12-13、patterns の details で押せなかった）。役割のない summary に、読む前に role=button と
+// aria-expanded の印を付ける（見た目と動きは変えない。印は data-detour-summary で見分け、開け閉めのたびに付け直す）
+// 印を付けられなくても（窓が閉じる途中など）、読むのは止めない
+async function markSummaries(body) {
+  try {
+    await body.evaluate(
+      () => {
+        for (const s of document.querySelectorAll("summary:not([role]), summary[data-detour-summary]")) {
+          s.setAttribute("data-detour-summary", "");
+          s.setAttribute("role", "button");
+          s.setAttribute("aria-expanded", String(Boolean(s.parentElement?.open)));
+        }
+      },
+      null,
+      { timeout: 1000 },
+    );
+  } catch {
+    // 読むのを続ける
+  }
+}
+
 // 画面読み上げが読む範囲を読む。窓（モーダル）が開いて後ろの画面が inert のときは、いちばん上の窓の中だけ
 // （ariaSnapshot は inert の部品も出すので、そのままだと押せない後ろの部品まで候補になる。2026-12-12 の Actual の試し）
 export async function readScreen(page, retries = 2) {
@@ -302,6 +332,7 @@ export async function readScreen(page, retries = 2) {
     }
   }
   let tree;
+  await markSummaries(page.locator("body"));
   try {
     tree = await root.ariaSnapshot({ timeout: modal ? 2000 : 10000 });
   } catch (error) {
@@ -315,7 +346,8 @@ export async function readScreen(page, retries = 2) {
   const framed = await withFrames(root, tree);
   tree = framed.tree;
   const path = new URL(page.url()).pathname;
-  return { root, modal, path, tree, hash: screenHash(path, tree), unreadFrames: framed.unread, ...parseTree(tree) };
+  const parsed = parseTree(tree);
+  return { root, modal, path, tree, hash: screenHash(path, tree), unreadFrames: framed.unread, ...parsed, statuses: [...parsed.statuses, ...(notes.get(page) ?? [])] };
 }
 
 // iframe の中の部品の入れ物。frame は parseTree が付ける印（"0"、"0.1"）。なければ root のまま
@@ -330,8 +362,10 @@ export function rootOf(root, frame) {
 // 読み上げの木（ariaSnapshot）は、iframe の中を読まず「- iframe」の 1 行だけを出す。Grocy の Add・Edit は iframe の
 // ダイアログで開き、中の欄とボタンが Jev に見えなかった（2026-12-13）。見える iframe を順に読み、その行の下に字下げして
 // 差し込む。木の iframe の行の数と、見える iframe の数が合わなければ、どれがどれか分からないので差し込まない。
-// 読めなかった iframe の数を unread で返す（下見で数える）。入れ子は 2 段まで
+// 読めなかった iframe の数を unread で返す（下見で数える）。入れ子は 4 段まで（2 段までにしていたが、patterns の iframe-3 で
+// 3 段目が読めなかった。支払いの窓などは、iframe の中にさらに iframe を置くことがある）
 const FRAME_LINE = /^(\s*)- iframe\b[^:]*$/;
+const FRAME_DEPTH = 4;
 
 async function withFrames(root, tree, level = 0) {
   const lines = tree.split("\n");
@@ -340,13 +374,14 @@ async function withFrames(root, tree, level = 0) {
     return { tree, unread: 0 };
   }
   const frames = root.locator("iframe").filter({ visible: true });
-  if (level >= 2 || (await frames.count().catch(() => -1)) !== at.length) {
+  if (level >= FRAME_DEPTH || (await frames.count().catch(() => -1)) !== at.length) {
     return { tree, unread: at.length };
   }
   let unread = 0;
   for (let k = at.length - 1; k >= 0; k -= 1) {
     const body = frames.nth(k).contentFrame().locator("body");
     let inner = null;
+    await markSummaries(body);
     try {
       const read = await withFrames(body, await body.ariaSnapshot({ timeout: 3000 }), level + 1);
       inner = read.tree;
@@ -423,6 +458,17 @@ const hitAll = (els) => {
     }
     return null;
   };
+  // 点の一番上の部品。shadow DOM の中は、外からはホスト（入れ物）が返るので、shadow root の中へ降りて調べ直す
+  // （2026-12-13、patterns の shadow-open で、shadow の中の欄を覆われたとみて外した）
+  const deepAt = (px, py) => {
+    let top = document.elementFromPoint(px, py);
+    while (top?.shadowRoot) {
+      const inner = top.shadowRoot.elementFromPoint(px, py);
+      if (!inner || inner === top) break;
+      top = inner;
+    }
+    return top;
+  };
   const corner = fullAt(1, 1);
   const veil = corner && corner === fullAt(vw - 2, vh - 2) ? corner : null;
   return els.map((el) => {
@@ -485,12 +531,12 @@ const hitAll = (els) => {
         const b = clipper.getBoundingClientRect();
         const cx = (Math.max(b.left, 0) + Math.min(b.right, vw)) / 2;
         const cy = (Math.max(b.top, 0) + Math.min(b.bottom, vh)) / 2;
-        const top = document.elementFromPoint(cx, cy);
+        const top = deepAt(cx, cy);
         if (top && clipper.contains(top)) return { hit: "ok" };
       }
       return { hit: "covered" };
     }
-    const hit = document.elementFromPoint(x, y);
+    const hit = deepAt(x, y);
     if (!hit || target === hit || target.contains(hit) || el.contains(hit)) return { hit: "ok" };
     if (el.labels && [...el.labels].some((label) => label.contains(hit))) return { hit: "ok" };
     // 一番上が部品の祖先なら、その祖先が押されるのを受け取る（部品の上に祖先の箱が来ている。上の負の z-index の形など）。
@@ -537,7 +583,13 @@ const hitAll = (els) => {
 
 // マウスを (x, y) に載せたあとに、その点の一番上が el（かその中、ラベル）か
 const onTop = (el, [x, y]) => {
-  const hit = document.elementFromPoint(x, y);
+  let hit = document.elementFromPoint(x, y);
+  // shadow DOM の中へ降りる（hitAll の deepAt と同じ）
+  while (hit?.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
   return Boolean(hit && (el === hit || el.contains(hit) || el.closest("label")?.contains(hit) || [...(el.labels ?? [])].some((label) => label.contains(hit))));
 };
 
