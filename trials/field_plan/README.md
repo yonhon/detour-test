@@ -110,10 +110,60 @@ g3 の道筋で、Jev は日程の画面の「＋ 作業を入力」から区画
 今日より前で実績がないので「遅れている作業」に入り、日付を書くところで落ちる。その行がある間は、日程と圃場図を開くたびに落ちる。
 止めずに保存して圃場図へ移っただけでは出なかった（描き直す時期の違いと見ている）。check-timing は、戻ったあとの描き直しで拾った。
 
-field_plan は変えていない。直し方（開始日のない作業を保存させないか、一覧が開始日のない作業に耐えるか）は field_plan の側で決める。
+field_plan は変えていない。field_plan の Issue 15 にした。直し方（開始日のない作業を保存させないか、一覧が開始日のない作業に耐えるか）は field_plan の側で決める。
+
+## 段 4: Bombadil と比べる（2026-12-13、field_plan c8008b1）
+
+Grocy と同じく、Bombadil（`antithesishq/bombadil:0.8.1`）を標準の条件（拾われない例外、処理されない Promise の拒否、コンソールの
+エラー、HTTP のエラー）で 10 分ずつ流し、detour のでたらめと比べた。データはローカルの保存（作り物の `recordSeed`）。
+
+```
+# 初めのデータ（seed.json）と bombadil/serve.mjs を 1 つのフォルダー（<出力>）に置く
+docker run -d --rm --name detour-field-plan --network detour-bombadil -v <field_plan>/app:/app:ro -v <出力>:/srv:ro node:24 node /srv/serve.mjs
+docker run --rm --network container:detour-field-plan -v <出力>:/out antithesishq/bombadil:0.8.1 \
+  browser test --headless --no-sandbox --time-limit 10m --output-path /out/fp1.bin http://localhost:8080/start
+docker run --rm -v <出力>:/out antithesishq/bombadil:0.8.1 trace --json /out/fp1.bin > fp1.jsonl
+python trials/grocy/bombadil/summary.py fp1.jsonl --hash
+```
+
+- `bombadil/serve.mjs` は、外へ出られない Docker のネットワーク（`detour-bombadil`）の中の node のコンテナで、field_plan の
+  `app/` を読み取りだけで配る。`/start` が初めのデータを localStorage に入れて、ローカルの保存でアプリを開く。
+- **localhost で開く**: 最初は `http://detour-field-plan:8080` で開き、10 分ずっと起動前の画面の見出しを押し続けた（15,097 手、
+  画面 1 つ）。名前で開く http は安全な出どころ（secure context）ではなく、`crypto.randomUUID` がない。field_plan の
+  `store.js` は読み込んだ直後にそれを呼ぶので、モジュールごと読み込めず、アプリが起動しない（本番は https、テストは
+  127.0.0.1 なので起きない）。Bombadil を配り手のコンテナのネットワークの中で動かし（`--network container:`）、
+  `http://localhost:8080` で開いた。Bombadil の画面は日本語のフォントがなく、文字は四角になる（押すのには響かない）。
+
+| | 時間 | 手 | 回った画面（# の後ろ） | 見つけたもの |
+|---|---|---|---|---|
+| Bombadil 1 | 10 分 | 10,932 | 9 | 例外 1 種類（A） |
+| Bombadil 2 | 10 分 | 11,289 | 9 | 例外 5 種類（A、B 2 つ、C、D。計 25 回） |
+| detour のでたらめ | 段 2 の 8 回と、目的ごとに 3 回の 12 回（1 回目の 4 回は段 2 と同じ種） | 約 250 | — | なし（止めた外への通信のコンソールのエラーだけ） |
+
+Bombadil の手は、押す 7 割、スクロール 2 割、戻る 700 回前後、打つ 200〜300 回（でたらめな Unicode の文字列）。
+
+見つけた例外は、どれも入力の窓で書きかけのまま上のタブ（工程の計画、実績、収量と単価）を切り替える確かめ
+（「捨てて切り替える」）の前後で起きた。
+
+- **A**（`switchKind` で null の `kind`）: 切り替えの確かめが出ているときにブラウザーの「戻る」を押すと、閉じるときの確かめが
+  上に重なり、「捨てて閉じる」のあとに残った「捨てて切り替える」を押すと起きる。人の速さ（1 手 0.6 秒）でも起きた。
+  field_plan の Issue 16 にした。
+- **B〜D**（`addDays` の Invalid time value、`fitChoices` の `draft.plantings is not iterable`、`onClick` の undefined の
+  `has`）: 切り替えたあとに、前のタブのボタンを押して起きた。C の手順を人の速さでたどっても起きなかった。A と同じ形か、
+  速く押したときだけ起きるのかは分けられていない。Issue 16 に添えた。
+
+比べて分かったこと:
+
+- **Grocy と逆で、field_plan では Bombadil だけが壊れを見つけた**。field_plan は 1 つのページの中で窓とタブを開き閉めする作りで、
+  決まった値を打たなくても、押し方の順番（窓の上に窓、戻る）だけで壊れる。Bombadil は 10 分に 700 回ほど戻り、窓の重なりを
+  何度も作った。detour のでたらめは 1 手 3〜4 秒で、20 回あまりの回で 250 手ほど。戻る手もあるが、回ごとに始めから開き直し、
+  25 手までで止まるので、窓を重ねる所まで行きにくい。
+- detour が field_plan で見つけたもの（段 2 の分かりにくさ、段 3 の開始日のない作業の例外）は、Bombadil では出なかった。
+  開始日のない作業の例外は、日付の欄に日付を入れる必要があり、Bombadil の打つ値（でたらめな文字列）では入らない。
+- 2 つのアプリで、役割の分け方は同じに見える。広く速く押して、押し方の順番だけで起きる壊れを拾うのは Bombadil。決まった値で
+  起きる壊れ、返事の時期の壊れ、分かりにくさは detour。detour のでたらめは、壊れを探す役としては Bombadil に及ばない。
 
 ## これから
 
-- 段 4: Bombadil。
 - 畝の幅を直すところは `window.prompt` で値を聞く。道具はブラウザーの窓を受け入れるだけで値を入れられないので、
   そこを通る目的は、今の道具では果たせない見込み。

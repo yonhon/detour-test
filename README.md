@@ -130,6 +130,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 33. ~~field_plan で下見と目的の判定。~~（2026-12-13。道具を直さずに通った。判定の確かめは 4 目的とも指摘なし、下見は 75 手で押し損ね 0。`trials/field_plan/README.md`）
 34. ~~field_plan で Jev とでたらめ。~~（2026-12-13。`showModal()` の窓を読み違える道具の穴を 1 つ直した。Jev は g1 を 2 回中 1 回だけ届き、g2〜g4 は 2 回とも同じ所で止まった。`trials/field_plan/README.md` の「段 2」）
 35. ~~field_plan で返事の時期の確かめ（手元の Supabase）。~~（2026-12-13。API が別の出どころのアプリのために `apiOrigins` を足した。Jev の 5 つの道筋で、開始日のない区画の作業を保存すると日程と圃場図の一覧が例外で落ちる field_plan の不具合が見つかった（返事の時期ではなく、データで起きる）。`trials/field_plan/README.md` の「段 3」）
+36. ~~field_plan で Bombadil と比べる。~~（2026-12-13。Grocy と逆に、Bombadil だけが例外を見つけた（10 分 × 2 回で 5 種類。入力の窓のタブの切り替えの確かめと戻るの重なり）。detour のでたらめは 20 回あまりで 0。押し方の順番だけで起きる壊れは Bombadil、決まった値・返事の時期・分かりにくさは detour。`trials/field_plan/README.md` の「段 4」）
 
 ### これから
 
