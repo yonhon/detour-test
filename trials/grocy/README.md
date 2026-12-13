@@ -228,3 +228,52 @@ g1・g2・g3・g5 が届いた回）と、そのままの版の記録（`runs/je
 - このくじの欄で誤った指摘が出ないよう、行の数が同じで中身だけが違うときは確かめ直すようにした（`data-unsteady`。
   README.md の「返事の時期を確かめる」）。この回のあとに足したので、Grocy ではまだ流していない。作り物のアプリのテストで見ている。
 - 書いた手として試す手は、前と同じだった（届いた道筋の保存は、どれも行を足すか消す）。
+
+### Bombadil と比べる（2026-12-13）
+
+同じ Grocy に [Bombadil](https://github.com/antithesishq/bombadil)（Antithesis、MIT、v0.8.1）を流し、detour が見つけたものを
+見つけるかを比べた。Bombadil はでたらめに押し・打ち・戻り、条件（標準は、拾われない例外、処理されない Promise の拒否、
+コンソールのエラー、HTTP のエラー）が破れないかを見る。返事を遅らせる機能はない。
+
+Windows の実行ファイルはないので、Docker のイメージ（`antithesishq/bombadil:0.8.1`、約 2 GB、Chromium 151 入り）で流した。
+外へ出られない Docker のネットワークに Grocy とつなぎ、Grocy のほかへは通信できないようにした。どの回も、始める前に
+Grocy の DB を控えに書き戻した。
+
+```
+docker network create --internal detour-bombadil
+docker network connect detour-bombadil detour-grocy
+docker run --rm --network detour-bombadil -v <出力のフォルダー>:/out antithesishq/bombadil:0.8.1 \
+  browser test --headless --no-sandbox --time-limit 10m --output-path /out/run.bin http://detour-grocy:8080/ [/out/amount.ts]
+docker run --rm -v <出力のフォルダー>:/out antithesishq/bombadil:0.8.1 trace --json /out/run.bin > run.jsonl
+python trials/grocy/bombadil/summary.py run.jsonl
+```
+
+| 回 | 条件 | 手 | 回った画面 | 見つけたもの |
+|---|---|---|---|---|
+| 1 | 標準 | 4,026 | 43 | ログアウトの 500（10 回）、コンソールのエラー 2,096 回 |
+| 2 | 標準 + 数の欄（`bombadil/amount.ts`） | 13,896 | 3 | なし（4 手目で About の画面に閉じ込められた） |
+| 3 | 同じ | 4,100 | 39 | ログアウトの 500（10 回）、コンソールのエラー 2,073 回。数の欄は 1 度も出なかった |
+
+それぞれ 10 分。
+
+- **detour が見つけた例外 2 つは、どちらも見つからなかった**（1 と 3 で計 20 分、約 8,100 手）。手の 8 割が押す手で、文字を
+  打ったのは 10 分で 100 回ほど、それも多くはでたらめな Unicode の文字列だった。2 つの例外は、決まった欄に決まった形の値
+  （置き場所の欄にない名前、品目を選ばずに値段と数）を打たないと起きない。detour のでたらめは、目的の値（品目や場所の名前、
+  数）を打つので届いた（Inventory の例外は 29 手目、Purchase の例外は 339 手目）。
+- **数が 1 に戻るバグも見つからなかった**。「数の欄は、待つ・スクロールだけの手のあいだに変わらない」という条件を書いたが、
+  Bombadil は 20 分で買い物リストの窓を 1 度も開かず、数の欄が出なかった。開けたとしても、返事を遅らせる機能がなく、手元の
+  Grocy は返事が速いので、まず起きない。detour の `check-timing` は、Jev が届いた道筋で返事を止めて毎回起こした。
+- **Bombadil だけが見つけたもの: ログアウトの 500**。ログインのない設定（demo モード）でログアウトを押すと、セッションの
+  トークンがないまま消そうとして型のエラーになる（`SessionService::DeleteToken(): Argument #2 ($token) must be of type string,
+  null given`）。手で `/logout` を開いても 500 になった。detour も 5xx は壊れとして指摘するが、でたらめがログアウトを押さなかった。
+- **コンソールのエラーは騒音**。ほとんどが Grocy の裏の更新の問い合わせ（`grocy_dbchangedhandling.js`）で、Bombadil が速く画面を
+  移る（戻る、読み直し）ので途中で切れたもの。Bombadil は標準でこれを条件違反とする。detour は記録だけにしている。
+- **探索の速さと広さ**: Bombadil は 1 手 0.15 秒ほどで、10 分に 4,000 手、40 前後の画面を回る。detour のでたらめは 1 手 3〜4 秒
+  （画面が落ち着くのを待ち、押せる部品を調べる）。広く回って、押すだけで起きる壊れ（ログアウトの 500）を拾うのは Bombadil が
+  強い。決まった値を打って起きる壊れと、返事の時期の壊れは、detour が強い。
+- **閉じ込め**: 2 の回は、iframe の中で見せるための About の画面（`/about?embedded`）に入り、出るメニューがなく、ページの中の
+  タブを戻るだけで 10 分を使った。detour のでたらめは、回ごとに始めの画面から開き直す（15 手まで）。
+
+条件ファイルを書けば Bombadil も特定の欄を狙える（決まった値を打つ手を足せる）が、それは道筋を人が書くことになる。比べたのは
+どちらも手を書かない使い方。
+
