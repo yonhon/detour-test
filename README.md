@@ -289,7 +289,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 | 同じ | 画面全体の覆いの下で、スクロールされて隠れた部品 | Actual | 5953a66 |
 | 同じ | 自分の祖先に覆われる部品（負の z-index） | Actual | 8247e1d |
 | 同じ | 張り付いた見出しの下の部品、透明なチェックボックス | Grocy | 2e19226 |
-| 同じ | `showModal()` の窓（`[inert]` の印がない）も、窓の中だけを読む | field_plan | （段 2 のコミット） |
+| 同じ | `showModal()` の窓（`[inert]` の印がない）も、窓の中だけを読む | field_plan | 3adb621 |
 | 同じ | 折り返した 2 行のリンク（最初の行の真ん中で調べる） | Grocy | 3ed51c6 |
 | 同じ | マウスを右上へよけてから読む（行に載せたときだけ出る部品で、読む画面と押す画面がずれた） | Actual | 8c116a0 |
 | 操作 | `<select>` は、同じ表示か、値で始まるただ 1 つの項目を選ぶ | Grocy | ca232d9 |
