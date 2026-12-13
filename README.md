@@ -23,6 +23,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 ```
 node detour.mjs survey       --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]
 node detour.mjs trial        --app actual [--drivers jev,random,detour] [--goals g1,g2] [--steps 15] [--runs 1] [--random-runs 回数] [--seed 1] [--detour 0.3] [--fault 名前]
+node detour.mjs explore      --app actual [--minutes 10] [--steps 上限] [--segment 40] [--seed 1] [--quiet 200] [--detour 0.2] [--shrink 20]
 node detour.mjs replay       --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
 node detour.mjs check-goals  --app actual [--goals g4,g5]
 node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
@@ -31,6 +32,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 
 - `survey`: Jev を使う前の下見（下の「下見」）。Jev は呼ばない。新しいアプリでは最初に流す。
 - `trial`: 動かし手（`jev`、`random`、`detour`）で目的に向かわせる（本体は `src/run-trial.mjs`）。`jev` と `detour` は `TYPESAFE_API_KEY` が要る。
+- `explore`: 目的を持たずに、決めた時間のあいだ速く押し続けて壊れを探す（下の「広く探す」）。Jev は呼ばない。記録は `replay` と `check-timing` に渡せる。
 - `replay`: 記録を、Jev を呼ばずに同じ手でくり返す（下の「記録を再生する」）。
 - `check-goals`: 目的の判定を、決まった手順で確かめる（下の「目的の判定を確かめる」）。Jev を流す前に流す。
 - `check-faults`: 壊れの確かめの感度を見る（下の「確かめの感度」）。アプリが壊れを仕込む手順（`faults`）を持つときだけ。
@@ -64,6 +66,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 - `detour.mjs`: コマンド（上の「動かし方」）。
 - `src/run-trial.mjs`、`src/run-replay.mjs`、`src/run-goal-check.mjs`、`src/run-fault-check.mjs`: コマンドの本体。アプリの部品だけを受け取る。
 - `src/run-survey.mjs`、`src/survey.mjs`: 下見の本体と、数えてまとめる部品。
+- `src/run-explore.mjs`、`src/explore.mjs`: 広く探す本体と、手の選び方・打つ値・新しい書き込みの見分け・手の縮め方（下の「広く探す」）。
 - `src/random.mjs`: 種から決まる乱数（でたらめの動かし手、寄り道、下見）。
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ（上の「新しいアプリを足す」）。
 - `src/browser.mjs`: ブラウザーの起動（playwright-core と Chrome を、このマシンのパスに頼らず探す）。
@@ -76,7 +79,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 - `src/report.mjs`: 結果のまとめ。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表と読み方、lostness。
 - `src/invariants.mjs`: 壊れないかを見る確かめ（例外・コンソールのエラー・5xx を拾う、データの写しの違い、読み直し・元に戻す・窓のキャンセルの指摘）と、そのまとめ。
 - `src/detour.mjs`: 寄り道の確かめ（読み直し、元に戻してやり直す、窓を開いてキャンセル）をブラウザーで行う部品。アプリの部品（データの写し、待ち、元に戻すキー）を受け取る。
-- `src/act.mjs`: 手（押す、入れる、Escape、Enter）を行う部品。
+- `src/act.mjs`: 手（押す、入れる、Escape、Enter、ブラウザーの戻る・進む）を行う部品。
 - `src/replay.mjs`: 記録の再生の部品（手の形、対象の探し方、画面の形、記録との比べ）。下の「記録を再生する」。
 - `src/fault-check.mjs`: 壊れの確かめの感度を見た結果を、指摘と表にまとめる。
 - `src/run-timing.mjs`、`src/timing.mjs`: 返事の時期の確かめの本体と、返事を止める仕組み・どの手で試すかの決め事（下の「返事の時期を確かめる」）。
@@ -132,6 +135,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 35. ~~field_plan で返事の時期の確かめ（手元の Supabase）。~~（2026-12-13。API が別の出どころのアプリのために `apiOrigins` を足した。Jev の 5 つの道筋で、開始日のない区画の作業を保存すると日程と圃場図の一覧が例外で落ちる field_plan の不具合が見つかった（返事の時期ではなく、データで起きる）。`trials/field_plan/README.md` の「段 3」）
 36. ~~field_plan で Bombadil と比べる。~~（2026-12-13。Grocy と逆に、Bombadil だけが例外を見つけた（10 分 × 2 回で 5 種類。入力の窓のタブの切り替えの確かめと戻るの重なり）。detour のでたらめは 20 回あまりで 0。押し方の順番だけで起きる壊れは Bombadil、決まった値・返事の時期・分かりにくさは detour。`trials/field_plan/README.md` の「段 4」）
 37. ~~field_plan で、目的の始めの場所から Jev を流す。~~（2026-12-13。目的に `start` を足し、閉じた `<select>` の項目を押せるように直した。g4 は日程のタブから始めれば 2 回とも 2 手で届いた。g1〜g3 は始めの場所を変えても止まり、止まった所は場所の中の部品（作業時間の機能との取り違え、作物名のボタン、品目の畝を全部選ぶチェックボックス）。`trials/field_plan/README.md` の「段 2b」）
+38. ~~Bombadil に倣って広く探す（`explore`）を足し、その記録を `check-timing` に渡す。~~（2026-12-13。field_plan で 10 分に 1,279 手、例外 0（Bombadil は約 11,000 手で 5 種類）。出た壊れの指摘は、どれも道具か部品の誤りで、直した。手元の Supabase の版の 9 区切りで `check-timing` が動いた。`trials/field_plan/README.md` の「段 5」）
 
 ### これから
 
@@ -235,6 +239,52 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 
 目安は、Actual で見た値から決めたおおよその線（`src/survey.mjs` の `LIMITS`）。△ は、Jev を流す前に見ることで、流せないという意味ではない。
 
+## 広く探す
+
+目的を持たずに、決めた時間のあいだ、でたらめな手を速く続けて壊れを探す（`node detour.mjs explore --app <アプリ>`。Jev は呼ばない）。
+field_plan で Bombadil が、detour のでたらめ（12 回、約 250 手）の見つけなかった例外を 5 種類見つけたのを受けて、Bombadil の
+やり方に倣った（`src/run-explore.mjs`、`src/explore.mjs`）。`trial` のでたらめは、Jev と比べる基準として残す。
+
+```
+node detour.mjs explore --app <アプリ> [--minutes 10] [--steps 上限] [--segment 40] [--seed 1] [--quiet 200] [--detour 0.2] [--shrink 20]
+```
+
+- 手: 押す、打つ、Escape、Enter と、ブラウザーの戻る・進む（行き先があるときだけ）。打つ値は、半分が全部の目的の `values`、
+  3 割が境目の値（空、0、-1、ない日付、全角、HTML、長い文字など）、残りがでたらめな文字。目的の値は、アプリが受け付ける値で
+  書き込みまで届くため（field_plan の開始日のない作業の例外は、正しい日付を入れて初めて起きた）。
+- 速さ: 画面が落ち着いたとみるまでの待ちを 200 ミリ秒にする（`trial` は 750）。アプリの外へ出たら（外へのリンク）、戻る。
+- 区切り: `--segment` 手（既定 40）ごとに開き直し、区切りを 1 回ずつ記録する（`runs/explore-*.json`。`driver` は `explore`、
+  `goal` は `null`）。記録は `replay` と `check-timing` に渡せる。
+- 確かめる区切り: 1 つおき（偶数番）の区切りでは、`--detour` の割合（既定 0.2）で寄り道の確かめ（読み直し、元に戻す、窓の
+  キャンセル）をし、データの写しも見る。寄り道は道筋を変えるので、この区切りは `check-timing` には使わない。
+- 書き込みの印: 手ごとに、返事の届いた書き込みの問い合わせ（アプリの出どころと `apiOrigins` への xhr・fetch の、GET・HEAD・
+  OPTIONS でないもの）を数える。それまでの区切りに出ていない書き込みの手（同じ部品を同じ操作で使った手は同じとみる）に
+  `novelWrite` の印を付ける。`check-timing` は、印のある区切りだけを、最後の印の手までに切って使う（`--all` で全部を、切らずに）。
+  読み込みにも POST を使うアプリ（Supabase の RPC）では、読むだけの手にも印が付く。
+- 縮める: 壊れが出たら、出た手までの並びを新しく開いて流し直し、出るなら手を除いて縮める（delta debugging の除く側。
+  `--shrink` 回まで）。縮めた並びを人の速さ（待ち 750 ミリ秒）でも流し、「人の速さでも出る」か「速いときだけ」かを出す。
+  縮めた回は、区切りの番号に `m` を付けて同じ記録に入れる（`--drivers explore --runs 4m` で再生できる）。同じ見分け（種類と、
+  数字と ID を伏せた 1 行目）の指摘と、同じ手の指摘は、最初の 1 つだけ縮める。
+- 速いときだけ出る指摘は、まず道具の待ちの短さを疑う（アプリが少し遅れて保存する前にデータの写しを取ると、読み直すとデータが
+  変わったように見える）。
+
+### field_plan での結果（2026-12-13）
+
+| | detour `explore`（10 分） | Bombadil（10 分 × 2） | detour `trial` のでたらめ |
+|---|---|---|---|
+| 手の数 | 1,279（1 秒に 2.1 手） | 約 11,000（状態の数） | 約 250（12 回） |
+| 例外 | 0 | 5 種類 | 0 |
+
+- 手の数は Bombadil の 9 分の 1 ほど。1 手のほとんどは、押す操作と、画面が落ち着くのを確かめる読み直し（画面を読むのは 1 回
+  20 ミリ秒ほど）。待ちを 50 ミリ秒にしても 1 秒に 3.1 手だった。
+- Bombadil の例外（入力の窓のタブの切り替えの確かめと戻るの重なり）は出なかった。戻るは 1,279 手のうち 59 手。
+- 道具とアプリの部品の誤りが 3 つ見つかり、直した。元に戻すの確かめが、足すだけの履歴の表（`audit`、`changes`）まで比べて
+  いた（undo-wrong・redo-wrong が 10 件）。手元の Supabase で動かしていない天気の関数の 503 を壊れとみていた（55 件）。
+  同じ手の 2 つの指摘を別々に縮め、同じ名前の回が 2 つできた。
+- 手元の Supabase の版（10 分、1,120 手）は、直したあと壊れ 0。新しい書き込みを含む区切り 19 のうち、9 区切り（250 手）が
+  `check-timing` に渡った（2,648 秒）。壊れと出た 10 件は畝を足すボタンで、返事を待って 2 回押した回とも比べるように直すと、
+  記録だけ（`repeat-write`）になった。
+
 ## 記録を再生する
 
 `trial.mjs` の記録（`trials/actual/runs/*.json`）の回を、Jev もでたらめも呼ばずに同じ手でくり返す（e2e-inc/e2e の項目 5 に倣った）。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
@@ -267,7 +317,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 |---|---|---|---|
 | `late-response` | 打つ手と、その前の 3 手のうち問い合わせた最も近い手 | 前の手から返事を止め、打ち終えてから渡す | 壊れ（`input-changed`。入れた値が黙って書き換わった）。同時に読み上げの通知が出たら記録だけ（`input-changed-notified`）、欄が作り直されたら記録だけ（`input-recreated`） |
 | `reversed` | 問い合わせが 2 つ以上ある打つ手（打つたびに探す欄など） | 返事を止め、新しいものから渡す | 壊れ（`stale-response`。手のあとの画面が対照と違う。古い返事が新しい結果を上書きした、など） |
-| `double-action` | データを書いた押す手（行の中身の書き換えも入る） | 返事を止め、待つ間にもう一度押す | 壊れ（`double-action`。データの変わり方が 1 回のときより多い。変わった行の数が同じなら、書いた中身が 1 回のときと違う） |
+| `double-action` | データを書いた押す手（行の中身の書き換えも入る） | 返事を止め、待つ間にもう一度押す | 壊れ（`double-action`。データの変わり方が 1 回のときより多い。変わった行の数が同じなら、書いた中身が 1 回のときと違う）。1 回より多いときは、返事を待って 2 回押した回とも比べ、同じなら押すたびに書く手（足すボタンなど）として記録だけ（`repeat-write`） |
 | `navigate-away` | データを書いた押す手（行の中身の書き換えも入る） | 返事を止め、待つ間に前の画面へ戻る（戻る先がなければ最初の画面を開き直す） | 壊れ（`write-mismatch`。データの変わり方が半端か、書いた中身が移らないときと違う）。何も書かれなければ記録だけ（`write-lost`。取り消しと同じ）。戻った画面が、あとから届いた返事で変われば記録だけ（`late-screen`） |
 
 - 読み込み中（`aria-busy`）か書き換えられない欄は、人に待つよう示しているので、返事を渡してから打つ。返事を止めると次の手の対象が出ないときは、返事を渡して続ける（止めると打てない手。結果に書く）。
@@ -296,11 +346,13 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 | 同じ | `showModal()` の窓（`[inert]` の印がない）も、窓の中だけを読む | field_plan | 3adb621 |
 | 同じ | 閉じた `<select>` の項目は、その `<select>` で当たり判定をする（名前が `aria-label` だけの選び） | field_plan | a759dfa |
 | 返事の時期 | 画面と別の出どころの API（`apiOrigins`）への問い合わせも止める | field_plan | cfc1a90 |
+| 同じ | 待つ間の 2 回押しを、返事を待って 2 回押した回とも比べる（足すボタンを二重とみていた） | field_plan | b011a53 |
 | 同じ | 折り返した 2 行のリンク（最初の行の真ん中で調べる） | Grocy | 3ed51c6 |
 | 同じ | マウスを右上へよけてから読む（行に載せたときだけ出る部品で、読む画面と押す画面がずれた） | Actual | 8c116a0 |
 | 操作 | `<select>` は、同じ表示か、値で始まるただ 1 つの項目を選ぶ | Grocy | ca232d9 |
 | 同じ | 閉じた `<select>` の項目を押すと、その項目を選ぶ | field_plan | a759dfa |
 | 始めの場所 | 目的ごとに、始めの場所へ移る手順（`start`）を持てる | field_plan | a759dfa |
+| 広く探す | 同じ手の 2 つの指摘を 1 度だけ縮める。書き込みは、返事の届いた問い合わせだけを数える | field_plan | b011a53 |
 | 同じ | 1 文字ずつ打つ（流し込むと、打つと候補が出る欄が候補を出さない） | Grocy | e604f44 |
 | 同じ | 欄に合わない値（選べない値など）を、失敗として訳を返す | Grocy | 2e19226 |
 | 待ち | 決まった待ちをやめ、画面が落ち着くまで待つ | Actual | c84ff41 |
