@@ -301,11 +301,14 @@ async function markSummaries(body) {
 }
 
 // 画面読み上げが読む範囲を読む。窓（モーダル）が開いて後ろの画面が inert のときは、いちばん上の窓の中だけ
-// （ariaSnapshot は inert の部品も出すので、そのままだと押せない後ろの部品まで候補になる。2026-12-12 の Actual の試し）
+// （ariaSnapshot は inert の部品も出すので、そのままだと押せない後ろの部品まで候補になる。2026-12-12 の Actual の試し）。
+// <dialog> の showModal は、後ろを inert にするが [inert] の印を付けないので、:modal でも見る（2026-12-13、field_plan の
+// 実績の窓。後ろの <select> の項目を候補に出し、押して 5 秒待って失敗した。ページがスクロールすると、窓を張り付いた見出しと
+// 取り違え、後ろの部品を押せるとみていた）
 export async function readScreen(page, retries = 2) {
   let root = page.locator("body");
   let modal = false;
-  if (await page.locator("[inert]").count()) {
+  if (await page.locator("[inert], dialog:modal").count()) {
     const dialogs = page.locator('[role="dialog"], [role="alertdialog"], dialog[open]');
     for (let i = (await dialogs.count()) - 1; i >= 0; i -= 1) {
       const dialog = dialogs.nth(i);

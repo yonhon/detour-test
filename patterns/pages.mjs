@@ -178,6 +178,22 @@ document.getElementById("save").onclick = () => { ${say("chosen ? 'Saved ' + cho
     steps: [{ op: "tap", role: "option", name: "Blue" }, { op: "tap", role: "button", name: "Save" }, { status: "Saved Blue" }],
   },
   {
+    id: "select-under-modal",
+    name: "showModal の窓の後ろの <select>（[inert] の印がなく、ページがスクロールする。2026-12-13、field_plan の日程の画面）",
+    pages: {
+      "/": `<!DOCTYPE html><label>View <select id="v"><option>All</option><option>Bed 1</option></select></label>
+<button onclick="document.getElementById('d').showModal()">Open</button>
+<dialog id="d"><button onclick="${say("'Saved'")}; document.getElementById('d').close()">Save</button></dialog>${STATUS}<div style="height:2000px"></div>`,
+    },
+    steps: [
+      { op: "tap", role: "button", name: "Open" },
+      { offered: false, role: "option", name: "Bed 1" },
+      { offered: false, role: "combobox", name: "View" },
+      { op: "tap", role: "button", name: "Save" },
+      { status: "Saved" },
+    ],
+  },
+  {
     id: "hover-display",
     name: "行にマウスを載せたときだけ出るボタン（display: none）",
     pages: {
