@@ -83,6 +83,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.mjs`・`replay.mjs`・`check-goals.mjs`・`check-faults.mjs` は、`detour.mjs` を呼ぶだけの前のコマンド。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 - `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
+- `trials/field_plan/`: field_plan（畑の計画と作業の記録）のローカルの保存での試し。field_plan の `app/` を配り、field_plan のテストの作り物のデータで開く。目的は g1〜g4（`goals.mjs`。`trials/field_plan/README.md`）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
@@ -125,6 +126,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 30. ~~返事の時期の確かめで、書いた行の中身も比べる。~~（2026-12-13。行の数だけでは、保存が途中で切れて中身だけが違う壊れを見逃す。対照の 2 回で同じだった欄だけを比べ、中身の書き換えだけの押す手も試す。始めの画面が記録と違っても対照を 2 回流す。Grocy では指摘は前と同じで、誤りは出なかった。家事の担当者のくじのように回ごとに違う中身もあるので、中身だけの違いは確かめ直す（`data-unsteady`）。`trials/grocy/README.md` の「書いた行の中身も比べる」）
 31. ~~これまでの手当てを一覧にし、まだ当たっていない画面の作りを作り物のページで確かめる。~~（2026-12-13。下の「これまでの手当て」と「画面の作りの確かめ」。27 ページのうち 13 が通り、道具の穴の 8 つを直して 21 に。直さないと決めた 6 つも含めて `test/patterns.test.mjs` で見る）
 32. ~~Grocy で Bombadil と比べる。~~（2026-12-13。10 分を 3 回。detour が見つけた例外 2 つと数が 1 に戻るバグは、どれも見つからなかった。Bombadil はログアウトの 500 を見つけた（detour のでたらめは押さなかった）。広く速く押すのは Bombadil、決まった値を打つ壊れと返事の時期の壊れは detour。`trials/grocy/README.md` の「Bombadil と比べる」）
+33. ~~field_plan で下見と目的の判定。~~（2026-12-13。道具を直さずに通った。判定の確かめは 4 目的とも指摘なし、下見は 75 手で押し損ね 0。`trials/field_plan/README.md`）
 
 ### これから
 
