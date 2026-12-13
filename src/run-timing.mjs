@@ -15,6 +15,8 @@
 //   reversed       問い合わせが 2 つ以上ある打つ手で、返事を止め、新しいものから渡す。手のあとの画面が対照と同じか
 //   double-action  データを書いた押す手で、返事を止め、待つ間にもう一度押す。データの変わり方が対照と同じか
 //   navigate-away  データを書いた押す手で、返事を止め、待つ間に前の画面へ戻る。データの変わり方と、戻った画面が変わらないか
+//   lagged         どの手の返事も、次の手を打ったあとに渡す（遅い回線で、人が返事を待たずに次の手を打つ形。速く押したときに
+//                  出る壊れが、人の速さでも起きるかを見る。src/run-explore.mjs）。対照に出なかった例外・5xx などを指摘する
 // double-action と navigate-away は、試す手ごとに新しく開き、試した手で止める。late-response と reversed は 1 回で通す。
 // 対照に出なかった例外・5xx なども指摘に入れる。壊れ（KINDS の break）があれば、コマンドの終了コードを 1 にする。
 import { readFileSync, writeFileSync } from "node:fs";
@@ -199,6 +201,20 @@ const twiceAt = () => async ({ page, screen, choice, calm }) => {
   return { outcome, second, stop: true };
 };
 
+// 返事を 1 手遅らせる。この手の前に預かった返事（前の手の返事）を取り出し、この手を打って画面が落ち着いてから渡す
+const laggedAt = () => async ({ page, screen, choice, hold, calm }) => {
+  if (!hold.active) {
+    hold.start();
+  }
+  const previous = hold.detach();
+  const outcome = await perform(page, screen, choice);
+  await calm(page);
+  for (const entry of previous) {
+    await entry.deliver();
+  }
+  return { outcome, lagged: previous.length };
+};
+
 const navigateAt = () => async ({ page, screen, choice, hold, start, calm }) => {
   hold.start();
   const outcome = await perform(page, screen, choice);
@@ -249,6 +265,7 @@ export function pickRuns(records, args, info) {
     if (mismatch?.skip) skipped.push(`${head}: ${mismatch.skip}`);
     else if (run.driver === "detour" || run.steps.some((step) => step.detour)) skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
     else if (!hasActs(run)) skipped.push(`${head}: 手の形（act）がない記録`);
+    else if (run.fast) skipped.push(`${head}: 速い区切りは使わない（落ち着くのを待たずに押した道筋は、人の速さで流すとずれやすい）`);
     else if (run.driver === "explore" && !("all" in args)) {
       const cut = run.novel ? trimToNovel(run) : null;
       if (!cut) skipped.push(`${head}: 新しい書き込みの手がない区切り（--all で使う）`);
@@ -278,7 +295,7 @@ async function checkRun(app, args, browser, run, forms, wait) {
   }
   const plan = planProbes(a.steps, b.steps);
   const controls = [a, b];
-  const result = { ...(a.startDiffers ? { startDiffers: true } : {}), plan: { late: plan.late, reversed: plan.reversed, writes: plan.writes, stableShape: plan.stableShape.length, steps: a.steps.length }, forms: {} };
+  const result = { ...(a.startDiffers ? { startDiffers: true } : {}), plan: { late: plan.late, reversed: plan.reversed, writes: plan.writes, lagged: plan.lagged, stableShape: plan.stableShape.length, steps: a.steps.length }, forms: {} };
   const label = (i) => `${i + 1} 手目 ${a.steps[i].label}`;
   const fresh = (found) => newFindings(found, controls);
   // 行の数は同じで、変わった行の数か中身だけが違う指摘を確かめ直す。同じ形をもう 1 回と、対照をもう 1 回流す。
@@ -351,6 +368,15 @@ async function checkRun(app, args, browser, run, forms, wait) {
       }
     }
     result.forms[form] = { tried, findings };
+  }
+  if (forms.has("lagged")) {
+    // 全部の手で、前の手の返事をこの手のあとに渡す（最初の手から止め始める）
+    const hooks = Object.fromEntries(a.steps.map((_, i) => [i, laggedAt()]));
+    const p = plan.lagged.length ? await walk(app, browser, run, { hooks, wait }) : null;
+    result.forms.lagged = {
+      tried: plan.lagged.map((i) => `${label(i)}: ${p?.steps[i + 1] ? `返事を ${label(i + 1).replace(/^\d+ 手目 /, "")} のあとに渡した` : p?.error ? `止まった（${p.error}）` : "そこまで進めなかった"}`),
+      findings: p ? fresh(p.findings) : [],
+    };
   }
   return result;
 }

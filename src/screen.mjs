@@ -544,7 +544,9 @@ const hitAll = (els) => {
       return { hit: "covered" };
     }
     const hit = deepAt(x, y);
-    if (!hit || target === hit || target.contains(hit) || el.contains(hit)) return { hit: "ok" };
+    // 押せる点（速い区切りは、この点をマウスでそのまま押す。src/run-explore.mjs）。閉じた選ぶ欄の項目は、欄で選ぶので点を持たない
+    const at = hit && !(dropdown && target === dropdown) ? { px: x, py: y } : {};
+    if (!hit || target === hit || target.contains(hit) || el.contains(hit)) return { hit: "ok", ...at };
     if (el.labels && [...el.labels].some((label) => label.contains(hit))) return { hit: "ok" };
     // 一番上が部品の祖先なら、その祖先が押されるのを受け取る（部品の上に祖先の箱が来ている。上の負の z-index の形など）。
     // スクロールしても祖先は一緒に動くので、スクロールできる入れ物の決まり（下）より先に外す
@@ -604,11 +606,13 @@ const onTop = (el, [x, y]) => {
 // hits の鍵は、役割（iframe の中の部品は「frame|役割」。hitKey）
 export const hitKey = (element) => (element.frame === undefined ? element.role : `${element.frame}|${element.role}`);
 
-export function applyHits(elements, hits) {
+// points は役割 → 押せる点の並び（なければ点を付けない）
+export function applyHits(elements, hits, points = {}) {
   return elements.map((element) => {
     const hit = hits[hitKey(element)]?.[element.nth];
     if (!hit || hit === "ok" || element.operations.length === 0) {
-      return element;
+      const point = hit === "ok" ? points[hitKey(element)]?.[element.nth] : null;
+      return point ? { ...element, point } : element;
     }
     return { ...element, [hit]: true, operations: [] };
   });
@@ -618,9 +622,11 @@ export function applyHits(elements, hits) {
 // 覆われていると出た部品は、その点にマウスを載せて調べ直す。行にマウスを載せたときだけ前に出るボタン（Actual の予算の表の
 // メニュー）は、載せる前は金額のセルが上にあるが、Playwright は押す前にマウスを載せるので押せる（2026-12-12、載せずに
 // 調べると、最初の画面で 22 個を外し、うち 16 個はこの形だった）。終わったら、マウスを画面の右上の隅へよける
-export async function hitTest(screen) {
+// fast（速い区切り）では、終わってもマウスをよけない
+export async function hitTest(screen, { fast = false } = {}) {
   const page = screen.root.page();
   const hits = {};
+  const points = {};
   let moved = false;
   // 役割ごと（iframe の中の部品は、iframe と役割ごと）に調べる。iframe の中の点は iframe の左上からなので、マウスを
   // 載せるときは、iframe の中身の左上（ページの座標）を足す
@@ -648,11 +654,15 @@ export async function hitTest(screen) {
       if (top) h.hit = "ok";
     }
     hits[key] = found.map((h) => h.hit);
+    // iframe の中の部品は点を持たない（iframe の左上を足すのは、マウスで確かめ直すときだけ）
+    if (frame === undefined || frame === null) {
+      points[key] = found.map((h) => (h.hit === "ok" && h.px !== undefined ? [h.px, h.py] : null));
+    }
   }
-  if (moved) {
+  if (moved && !fast) {
     await rest(page);
   }
-  return { ...screen, elements: applyHits(screen.elements, hits) };
+  return { ...screen, elements: applyHits(screen.elements, hits, points) };
 }
 
 // iframe の中身の左上の、ページの座標。iframe の外なら 0。読めなければ null（マウスで確かめ直さない）
@@ -683,4 +693,10 @@ async function rest(page) {
 export async function screenForChoice(page, options) {
   await rest(page);
   return hitTest(await settle(page, options));
+}
+
+// 落ち着くのを待たずに、いまの画面を 1 回だけ読んで、押せるかを付ける（src/run-explore.mjs の速い区切り）。マウスは
+// よけない（よけるのに 1 手 8 ミリ秒かかっていた。マウスが行に載っていて出る部品も、そのまま候補にする）
+export async function glance(page) {
+  return hitTest({ ...(await readScreen(page)), settled: false }, { fast: true });
 }

@@ -6,13 +6,14 @@
 // 返事がブラウザーに届く時期だけ（遅い回線の帰り道と同じ）。画面やスクリプトの読み込み（document、script など）は止めない。
 // ブラウザーの中で処理するアプリ（Actual は家計簿の中身を Web Worker で扱う）は、止める問い合わせがほとんどない。
 
-export const FORMS = ["late-response", "reversed", "double-action", "navigate-away"];
+export const FORMS = ["late-response", "reversed", "double-action", "navigate-away", "lagged"];
 
 export const FORM_NAMES = {
   "late-response": "返事を入力のあとに渡す",
   reversed: "返事の順番を入れ替える",
   "double-action": "待つ間にもう一度押す",
   "navigate-away": "待つ間に画面を移る",
+  lagged: "返事を 1 手遅らせる",
 };
 
 const HELD_TYPES = new Set(["xhr", "fetch"]);
@@ -79,6 +80,12 @@ export async function installHold(page, extra = []) {
       return active;
     },
     count: () => held.length,
+    // 預かった返事を、渡さずに取り出す（止めるのは続ける）。渡すのは、取り出した側が entry.deliver を呼んで行う
+    detach() {
+      const list = held;
+      held = [];
+      return list;
+    },
     // 預かった問い合わせが ms のあいだ増えなくなるまで待つ（timeout で打ち切る）
     async quiet(ms = 500, timeout = 3000) {
       const begun = Date.now();
@@ -287,10 +294,15 @@ export function planProbes(a, b, { back = 3 } = {}) {
   const late = [];
   const reversed = [];
   const writes = [];
+  const lagged = [];
   let free = 0;
   for (let i = 0; i < n; i += 1) {
     if (a[i].shape === b[i].shape) {
       stableShape.push(i);
+    }
+    // 返事を 1 手遅らせる手: 問い合わせがあり、次の手がある
+    if (a[i].xhr > 0 && b[i].xhr > 0 && i < n - 1) {
+      lagged.push(i);
     }
     if (TYPING.has(a[i].op) && a[i].xhr >= 2 && b[i].xhr >= 2) {
       reversed.push(i);
@@ -312,7 +324,7 @@ export function planProbes(a, b, { back = 3 } = {}) {
       }
     }
   }
-  return { stableShape, late, reversed, writes };
+  return { stableShape, late, reversed, writes, lagged };
 }
 
 // 入れた値が書き換わったときの分け方。欄が作り直されたら input-recreated、返事を渡したあとに新しい知らせ（読み上げの通知）が

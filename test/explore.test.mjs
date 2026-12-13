@@ -109,6 +109,25 @@ document.getElementById("save").onclick = async () => {
 };
 </script></body></html>`;
 
+// 速いときだけ起きる壊れ 2 つ。Load の返事（0.4 秒遅れて返る）が届く前に Use を押すと例外（返事の遅れで、人の速さでも起きる）。
+// Start から 0.4 秒たつ前に Finish を押すと例外（通信がない。速いときだけ）
+const RACES = `<!DOCTYPE html><html><body>
+<h1>Races</h1>
+<button id="load">Load</button>
+<button id="use">Use</button>
+<button id="start">Start</button>
+<button id="finish">Finish</button>
+<button>Red</button>
+<div role="status" id="status"></div>
+<script>
+let data = { items: [] };
+let ready = true;
+document.getElementById("load").onclick = async () => { data = null; data = await (await fetch("/api/data")).json(); };
+document.getElementById("use").onclick = () => { document.getElementById("status").textContent = "Used " + data.items.length; };
+document.getElementById("start").onclick = () => { ready = false; setTimeout(() => { ready = true; }, 400); };
+document.getElementById("finish").onclick = () => { if (!ready) throw new Error("finished before ready"); document.getElementById("status").textContent = "Finished"; };
+</script></body></html>`;
+
 let server = null;
 let base = "";
 let browser = null;
@@ -123,9 +142,14 @@ before(async () => {
   server = createServer((req, res) => {
     req.resume();
     req.on("end", () => {
-      if (req.url === "/") {
+      if (req.url === "/" || req.url === "/races") {
         res.writeHead(200, { "content-type": "text/html" });
-        res.end(PAGE);
+        res.end(req.url === "/" ? PAGE : RACES);
+      } else if (req.url === "/api/data") {
+        setTimeout(() => {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end('{"items":[1,2]}');
+        }, 400);
       } else if (req.url === "/api/save") {
         res.writeHead(200, { "content-type": "application/json" });
         res.end("{}");
@@ -143,31 +167,39 @@ after(async () => {
   await new Promise((resolve) => (server ? server.close(resolve) : resolve()));
 });
 
-test("戻るで起きる例外を見つけて縮め、書き込みの手に印を付ける", { timeout: 300000 }, async (t) => {
-  if (skip) {
-    t.skip(skip);
-    return;
-  }
-  const app = {
+// 作り物のアプリの部品。path は開くページ
+function fixtureApp(path, text) {
+  return {
     name: "explore-fixture",
     description: "A test page.",
-    goals: { g1: { text: "Save a note.", values: ["hello"], reached: async () => false } },
+    goals: { g1: { text, values: ["hello"], reached: async () => false } },
     async fresh() {
       const context = await browser.newContext();
       const page = await context.newPage();
       const watcher = watchPage(page);
-      await page.goto(base);
+      await page.goto(base + path);
       return { context, page, watcher };
     },
     ready: async () => {},
     launch: async () => ({ newContext: (o) => browser.newContext(o), close: async () => {} }),
   };
-  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 120, segment: 40, quiet: 100, shrink: 15 });
+}
+
+test("戻るで起きる例外を見つけて縮め、書き込みの手に印を付ける", { timeout: 300000 }, async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const app = fixtureApp("", "Save a note.");
+  // 速い区切りを 1 つ挟む（速い 40、ふつう 40、速い 40、確かめる 40）
+  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 80, "normal-minutes": 5, "normal-steps": 80, segment: 40, "fast-segment": 40, quiet: 100, shrink: 15 });
   assert.ok(breaks.some((f) => f.kind === "exception" && /popped back/.test(f.detail)), "戻るの例外を見つける");
   const segments = runs.filter((r) => typeof r.run === "number");
   assert.ok(segments.some((r) => r.steps.some((s) => s.act?.op === "back")), "戻るを押す");
   assert.ok(segments.some((r) => r.novel?.length), "書き込みの手に印を付ける");
-  assert.equal(segments.filter((r) => r.checked).length, Math.floor(segments.length / 2), "1 つおきに確かめる区切り");
+  assert.deepEqual(segments.map((r) => (r.fast ? "fast" : r.checked ? "checked" : "plain")), ["fast", "fast", "plain", "checked"]);
+  // 速い区切りには、新しい書き込みの印を付けない（check-timing の道筋にしない）
+  assert.ok(segments.filter((r) => r.fast).every((r) => !r.novel));
   const small = runs.find((r) => r.shrunk && /popped back/.test(r.shrunk.finding));
   assert.ok(small, "縮めた回がある");
   // 要る手は「Next を押す」と「戻る」。速さに関わらず出る
@@ -175,4 +207,24 @@ test("戻るで起きる例外を見つけて縮め、書き込みの手に印�
   assert.ok(ops.includes("tap Next") && ops.at(-1) === "back", ops.join(" / "));
   assert.ok(small.steps.length <= 3, ops.join(" / "));
   assert.equal(small.shrunk.humanPace, true);
+});
+
+test("速い区切りの壊れを、人の速さ・返事の遅れ・速いときだけに分ける", { timeout: 600000 }, async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  // 速い区切りだけ（ふつうの区切りは 0 手）
+  const { runs } = await runExplore(fixtureApp("races", "Use the data."), { minutes: 5, steps: 600, "normal-minutes": 0, "fast-segment": 150, shrink: 12 });
+  const verdict = (pattern) => runs.find((r) => r.shrunk && pattern.test(r.shrunk.finding))?.shrunk;
+  const lagged = verdict(/items/);
+  assert.ok(lagged, "返事の前に Use を押す例外を縮めた");
+  assert.equal(lagged.pace, "fast");
+  assert.equal(lagged.humanPace, false);
+  assert.ok(lagged.timing.includes("lagged"), JSON.stringify(lagged));
+  const local = verdict(/finished before ready/);
+  assert.ok(local, "Start のすぐあとに Finish を押す例外を縮めた");
+  assert.equal(local.humanPace, false);
+  assert.deepEqual(local.timing, []);
+  assert.match(local.timingNote, /通信がなく|check-timing でも出ない/);
 });

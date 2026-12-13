@@ -54,7 +54,10 @@ async function checkKept(page, loc, element, value, shown, settled) {
 // 値が入らない（2026-12-13、patterns の date）。スライダーと色は、キーで値を打てない
 const FILLED = new Set(["date", "datetime-local", "month", "week", "time", "range", "color"]);
 
-export async function perform(page, screen, choice, { typed } = {}) {
+// fast は、速い区切り（src/run-explore.mjs）の行い方。押すときに Playwright の確かめ（見えるか、動いていないか、ほかの部品が
+// 上にないか）を待たずに押し（当たり判定は済んでいる）、打つときは 1 文字ずつの間を置かず、書き換わりも見ない
+export async function perform(page, screen, choice, { typed, fast = false } = {}) {
+  const limit = fast ? 1000 : 5000;
   // 前の手のあとの通知（ブラウザーの窓、新しいタブ）は、この手を選ぶ画面までで Jev に渡した
   clearNotes(page);
   if (choice.op === "escape" || choice.op === "enter") {
@@ -65,11 +68,18 @@ export async function perform(page, screen, choice, { typed } = {}) {
     // ブラウザーの戻る・進む（src/run-explore.mjs の広く探す手）。行き先がなければ何も起きない（同じページの中の移り
     // （# の付く URL）でも null を返すので、返り値では見分けない）
     try {
-      await (choice.op === "back" ? page.goBack({ timeout: 5000 }) : page.goForward({ timeout: 5000 }));
+      await (choice.op === "back" ? page.goBack({ timeout: limit }) : page.goForward({ timeout: limit }));
       return "ok";
     } catch (error) {
       return `failed: ${error.message.split("\n")[0]}`;
     }
+  }
+  // 速い区切りで、当たり判定が押せる点を返した部品（src/screen.mjs の hitAll）は、その点をマウスで押す。部品を探して
+  // 確かめるやりとり（4〜5 回）を省く。見えない入力のラベルは、点がラベルの真ん中にある
+  const point = fast && choice.op === "tap" ? choice.target.element.point : null;
+  if (point) {
+    await page.mouse.click(point[0], point[1]);
+    return "ok";
   }
   const loc = await locate(screen.root, choice.target.element);
   if (!loc) {
@@ -79,11 +89,11 @@ export async function perform(page, screen, choice, { typed } = {}) {
     const dropdownOption = choice.op === "tap" && (await loc.evaluate((el) => {
       const select = el.tagName === "OPTION" ? el.closest("select") : null;
       return select && !select.multiple && select.size <= 1 ? el.index : null;
-    }, null, { timeout: 5000 }));
+    }, null, { timeout: limit }));
     if (dropdownOption !== null && dropdownOption !== false) {
       // 閉じた選ぶ欄の項目を押す手は、欄でその項目を選ぶ（人は欄を開いて項目を押す。ブラウザーの開いた一覧はページの外に
       // 出るので、Playwright は項目を押せない。前はラベルを押していて、項目は選ばれなかった。2026-12-13、field_plan）
-      await loc.locator("xpath=ancestor::select[1]").selectOption({ index: dropdownOption }, { timeout: 5000 });
+      await loc.locator("xpath=ancestor::select[1]").selectOption({ index: dropdownOption }, { timeout: limit });
     } else if (choice.op === "tap") {
       // 見えない入力（1 ピクセル以下か透明）にラベルがあれば、ラベルを押す（人もラベルを押す。src/screen.mjs の hitAll と同じ見方）
       const label = await loc.evaluateHandle(
@@ -93,14 +103,14 @@ export async function perform(page, screen, choice, { typed } = {}) {
           return hidden ? (el.closest("label") ?? el.labels?.[0] ?? null) : null;
         },
         null,
-        { timeout: 5000 },
+        { timeout: limit },
       );
       try {
-        await (label.asElement() ?? loc).click({ timeout: 5000 });
+        await (label.asElement() ?? loc).click({ timeout: limit, ...(fast ? { force: true } : {}) });
       } finally {
         await label.dispose();
       }
-    } else if (await loc.evaluate((el) => el.tagName === "SELECT", null, { timeout: 5000 })) {
+    } else if (await loc.evaluate((el) => el.tagName === "SELECT", null, { timeout: limit })) {
       // 選ぶ欄（<select>。役割は combobox）は、値と同じ表示の項目を選ぶ。同じ表示の項目がなく、値で始まる項目が 1 つだけ
       // なら、それを選ぶ（Grocy の置き場所は「Fridge (Default location)」と出る。人も「Fridge」を選ぶ）。Enter は送らない
       const value = choice.target.value.trim();
@@ -113,7 +123,7 @@ export async function perform(page, screen, choice, { typed } = {}) {
       if (index < 0) {
         return `failed: 選べる項目にない値 "${choice.target.value}"（${labels.slice(0, 8).join("、")}${labels.length > 8 ? " など" : ""}）`;
       }
-      await loc.selectOption({ index }, { timeout: 5000 });
+      await loc.selectOption({ index }, { timeout: limit });
     } else {
       // 欄に入ると、前の欄から離れたことで裏の読み込みが始まることがある（Grocy は、品目の欄を離れると品目を読み込み、
       // 返ってくると数を既定の値に戻す）。入れる前から通信を数え、落ち着いたあとも入れた値のままかを見る。submit は、
@@ -121,20 +131,22 @@ export async function perform(page, screen, choice, { typed } = {}) {
       // 値は、欄を空にしてから 1 文字ずつ打つ。人と同じくキーを打たないと、打つと候補が出る欄（Grocy の品目の欄）は
       // 候補を出さず、品目が決まらない（2026-12-13。fill で流し込むと、保存で「品目が空」になった）
       const settled = track(page);
-      const kind = await loc.evaluate((el) => (el.tagName === "INPUT" ? el.type : ""), null, { timeout: 5000 });
+      const kind = await loc.evaluate((el) => (el.tagName === "INPUT" ? el.type : ""), null, { timeout: limit });
       if (FILLED.has(kind)) {
-        await loc.fill(choice.target.value, { timeout: 5000 });
+        await loc.fill(choice.target.value, { timeout: limit });
       } else {
-        await loc.fill("", { timeout: 5000 });
-        await loc.pressSequentially(choice.target.value, { delay: 10, timeout: 5000 });
+        await loc.fill("", { timeout: limit });
+        await loc.pressSequentially(choice.target.value, { delay: fast ? 0 : 10, timeout: limit });
       }
       const shown = await loc.inputValue({ timeout: 1000 }).catch(() => null);
       if (typed) {
         await typed(loc);
       }
-      await checkKept(page, loc, choice.target.element, choice.target.value, shown, settled);
+      if (!fast) {
+        await checkKept(page, loc, choice.target.element, choice.target.value, shown, settled);
+      }
       if (choice.op === "submit") {
-        await loc.press("Enter", { timeout: 5000 });
+        await loc.press("Enter", { timeout: limit });
       }
     }
     return "ok";

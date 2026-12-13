@@ -273,6 +273,7 @@ test("競り合いの壊れを持つ版では、4 つの形がそれぞれ指摘
     reversed: ["stale-response"],
     "double-action": ["double-action"],
     "navigate-away": ["write-mismatch"],
+    lagged: [],
   });
 });
 
@@ -284,9 +285,9 @@ test("正しく作った版では、どの形も指摘しない", { timeout: 180
   mode = "fixed";
   const results = await runTiming(app, {}, [RECORD], { quiet: QUIET });
   assert.equal(results[0].controlError, undefined);
-  assert.deepEqual(kindsOf(results), { "late-response": [], reversed: [], "double-action": [], "navigate-away": [] });
-  // 試す手は、bug の版と同じだけ見つかっている（何も試さずに指摘なし、ではない）
-  for (const f of Object.values(results[0].forms)) assert.equal(f.tried.length, 1);
+  assert.deepEqual(kindsOf(results), { "late-response": [], reversed: [], "double-action": [], "navigate-away": [], lagged: [] });
+  // 試す手は、bug の版と同じだけ見つかっている（何も試さずに指摘なし、ではない）。返事を 1 手遅らせる形は、問い合わせのある手の全部
+  for (const [form, f] of Object.entries(results[0].forms)) assert.equal(f.tried.length, form === "lagged" ? 2 : 1, form);
 });
 
 test("API が別の出どころでも、apiOrigins を出せば同じく指摘する", { timeout: 180000 }, async (t) => {
@@ -304,6 +305,7 @@ test("API が別の出どころでも、apiOrigins を出せば同じく指摘�
       reversed: ["stale-response"],
       "double-action": ["double-action"],
       "navigate-away": ["write-mismatch"],
+      lagged: [],
     });
   } finally {
     api = "";
