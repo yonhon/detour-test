@@ -43,8 +43,9 @@ async function checkKept(page, loc, element, value, shown, settled) {
   }
 }
 
-// 手を行う。返すのは "ok"、"tool-miss"（要素を指せなかった。道具の誤り）、"failed: 理由"
-export async function perform(page, screen, choice) {
+// 手を行う。返すのは "ok"、"tool-miss"（要素を指せなかった。道具の誤り）、"failed: 理由"。
+// typed(loc) は、打ち終えた直後、書き換わらないかを見る前に呼ぶ（src/run-timing.mjs が、止めていた返事をここで渡す）
+export async function perform(page, screen, choice, { typed } = {}) {
   if (choice.op === "escape" || choice.op === "enter") {
     await page.keyboard.press(choice.op === "escape" ? "Escape" : "Enter");
     return "ok";
@@ -94,6 +95,9 @@ export async function perform(page, screen, choice) {
       await loc.fill("", { timeout: 5000 });
       await loc.pressSequentially(choice.target.value, { delay: 10, timeout: 5000 });
       const shown = await loc.inputValue({ timeout: 1000 }).catch(() => null);
+      if (typed) {
+        await typed(loc);
+      }
       await checkKept(page, loc, choice.target.element, choice.target.value, shown, settled);
       if (choice.op === "submit") {
         await loc.press("Enter", { timeout: 5000 });

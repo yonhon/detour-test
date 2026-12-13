@@ -26,6 +26,7 @@ node detour.mjs trial        --app actual [--drivers jev,random,detour] [--goals
 node detour.mjs replay       --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
 node detour.mjs check-goals  --app actual [--goals g4,g5]
 node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
+node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--forms late-response] [--goals g2]
 ```
 
 - `survey`: Jev を使う前の下見（下の「下見」）。Jev は呼ばない。新しいアプリでは最初に流す。
@@ -33,6 +34,7 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 - `replay`: 記録を、Jev を呼ばずに同じ手でくり返す（下の「記録を再生する」）。
 - `check-goals`: 目的の判定を、決まった手順で確かめる（下の「目的の判定を確かめる」）。Jev を流す前に流す。
 - `check-faults`: 壊れの確かめの感度を見る（下の「確かめの感度」）。アプリが壊れを仕込む手順（`faults`）を持つときだけ。
+- `check-timing`: 返事が人の操作より遅れて届いたときに壊れないかを、記録の道筋で見る（下の「返事の時期を確かめる」）。Jev は呼ばない。
 - 前のコマンド（`node trials/actual/trial.mjs` など）は、`--app actual` を付けて `detour.mjs` を呼ぶだけのものとして残した。
 
 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
@@ -76,6 +78,7 @@ node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
 - `src/act.mjs`: 手（押す、入れる、Escape、Enter）を行う部品。
 - `src/replay.mjs`: 記録の再生の部品（手の形、対象の探し方、画面の形、記録との比べ）。下の「記録を再生する」。
 - `src/fault-check.mjs`: 壊れの確かめの感度を見た結果を、指摘と表にまとめる。
+- `src/run-timing.mjs`、`src/timing.mjs`: 返事の時期の確かめの本体と、返事を止める仕組み・どの手で試すかの決め事（下の「返事の時期を確かめる」）。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.mjs`・`replay.mjs`・`check-goals.mjs`・`check-faults.mjs` は、`detour.mjs` を呼ぶだけの前のコマンド。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
@@ -117,6 +120,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 25. ~~Grocy で Jev を流し、名前を補った版と比べる。~~（2026-12-13。どちらも g3・g5 だけ届き、g1・g2・g4 は同じ所で止まった。止まる訳は名前のなさではなく、行ごとに同じ名前のボタン、打った後に候補を押す欄、黙って失敗する Save。`trials/grocy/README.md` の「Jev で流す」）
 26. ~~名前の重なる部品に、行の文字を添える。~~（2026-12-13。`src/screen.mjs` の `rowContexts`。Grocy の名前を補った版で g1 が 3/3 届き、g2 は両方の版で届くようになった。Actual の画面は変わらない。`trials/grocy/README.md` の「行の文字を添えて流す」）
 27. ~~名前と placeholder のある入力の値を読む。~~（2026-12-13。木は値を子の `- text:` に出す。画面の文として読み、欄が空に見えていた）
+28. ~~返事の時期の確かめ。~~（2026-12-13。`node detour.mjs check-timing`。返事を入力のあとに渡す、順番を入れ替える、待つ間にもう一度押す、待つ間に画面を移るの 4 つ。Grocy の g2 の道筋で、数が 1 に戻るバグを毎回起こした。下の「返事の時期を確かめる」）
 
 ### これから
 
@@ -183,7 +187,7 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 - 並べ表の読み方: 寄り道つきが寄り道なしより届かない目的は、寄り道のあと目的へ戻る手がかりが乏しい。
 - 流したあとに、壊れの数と一覧、記録だけの数と、多いコンソールのエラーを出す。
 - 道具の誤り（待ち切れなど）で止まった回は、`tool-error` として、そこまでの手と止まった場所を残し、届いた割合には数えない。
-- `input-changed` は、次の手が裏の読み込みの返る前に行われたときだけ起きる。道具は手のあとに画面が落ち着くのを待つので、Jev の流れではまず起きない（Grocy の Consume で、品目を選んですぐ数を入れると数が 1 に戻るが、1 秒の遅れを入れても Jev と同じ流れでは起きなかった）。`--latency`（ミリ秒）で通信に遅れを入れられる（記録に残し、再生も同じ遅れで流す）。この形を狙って起こす方法は、まだない。
+- `input-changed` は、次の手が裏の読み込みの返る前に行われたときだけ起きる。道具は手のあとに画面が落ち着くのを待つので、Jev の流れではまず起きない（Grocy の Consume で、品目を選んですぐ数を入れると数が 1 に戻るが、1 秒の遅れを入れても Jev と同じ流れでは起きなかった）。`--latency`（ミリ秒）で通信に遅れを入れられる（記録に残し、再生も同じ遅れで流す）。この形を狙って起こすのは `check-timing`（下の「返事の時期を確かめる」）。
 
 ### 確かめの感度
 
@@ -234,6 +238,31 @@ node detour.mjs replay --app actual trials/actual/runs/<記録>.json [--goals g2
 - 回ごとに、再生できた手の数、手のあとの画面の形が記録と同じ手の数、手のできが違う手、届いたか、指摘の種類を記録と比べる。始めの画面・手の数・届いたか・指摘の種類が同じなら「記録どおりに起きた」。アプリとは別のサーバーのコンソールのエラー（Actual の更新の知らせが問い合わせる GitHub の API の 403）は、外の都合で出たり出なかったりするので比べない。
 - デモのデータは回ごとに違うので、口座の画面のように行の数がデータで決まる画面では、手のあとの画面の形がずれる（部品は見つかり、手は行える）。
 
+## 返事の時期を確かめる
+
+```
+node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--forms late-response,reversed] [--goals g2] [--runs 1] [--drivers jev] [--all]
+```
+
+人の速さや遅い回線で、アプリの返事が人の操作より遅れて届いたときに壊れないかを見る（本体は `src/run-timing.mjs`、部品は `src/timing.mjs`）。Jev の試しは手のあとに画面が落ち着くのを待ち、Jev が考えるのにも 1〜3 秒かかるので、返事はいつも次の手より先に届く。この形の壊れは、Jev の試しを流すだけでは見つからない。
+
+- 記録（`trial` の `runs/*.json`）の、届いた回の手を道筋として借りる（`--all` で届かなかった回も）。Jev もでたらめも呼ばない（キーは要らない）。記録の再生（`replay`）とは別のコマンド: 再生は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて新しい壊れを探す。寄り道つきの回は使わない。
+- 返事を止める: アプリと同じ出どころへの xhr・fetch の問い合わせを、道具がサーバーへ送って返事を預かり、決めた時にブラウザーへ渡す（Playwright の `route.fetch` と `route.fulfill`）。サーバーは届いた順に受け取るので、遅れるのは返事がブラウザーに届く時期だけ。画面やスクリプトの読み込みは止めない。
+- 回ごとに、まず返事を止めずに 2 回流し（対照）、手ごとの問い合わせの数、データの行の数の変わり方、手のあとの画面の形を控える。2 回で同じだったものだけを比べる（アプリのもともとの揺れを、時期のせいと取り違えないため）。始めの画面が記録と違っても流す（比べるのは対照。道筋が合わなければ、対照の回で対象が見つからないと出る）。
+- 対照に出なかった例外・5xx なども指摘に入れる。壊れがあれば、コマンドの終了コードを 1 にする。記録は `runs/timing-*.json`。
+
+| 形（`--forms`） | 試す手 | 道具がすること | 違ったとき |
+|---|---|---|---|
+| `late-response` | 打つ手と、その前の 3 手のうち問い合わせた最も近い手 | 前の手から返事を止め、打ち終えてから渡す | 壊れ（`input-changed`。入れた値が黙って書き換わった）。同時に読み上げの通知が出たら記録だけ（`input-changed-notified`）、欄が作り直されたら記録だけ（`input-recreated`） |
+| `reversed` | 問い合わせが 2 つ以上ある打つ手（打つたびに探す欄など） | 返事を止め、新しいものから渡す | 壊れ（`stale-response`。手のあとの画面が対照と違う。古い返事が新しい結果を上書きした、など） |
+| `double-action` | データを書いた押す手 | 返事を止め、待つ間にもう一度押す | 壊れ（`double-action`。データの変わり方が 1 回のときより多い） |
+| `navigate-away` | データを書いた押す手 | 返事を止め、待つ間に前の画面へ戻る（戻る先がなければ最初の画面を開き直す） | 壊れ（`write-mismatch`。データの変わり方が半端）。何も書かれなければ記録だけ（`write-lost`。取り消しと同じ）。戻った画面が、あとから届いた返事で変われば記録だけ（`late-screen`） |
+
+- 読み込み中（`aria-busy`）か書き換えられない欄は、人に待つよう示しているので、返事を渡してから打つ。返事を止めると次の手の対象が出ないときは、返事を渡して続ける（止めると打てない手。結果に書く）。
+- もう一度押せない（押せなくしてある、隠れた、消えた）なら、二重の守りがある。
+- ブラウザーの中で処理するアプリは、止める問い合わせがほとんどない。Actual は家計簿の中身を Web Worker で扱うので、どの形も当てはまる手がなかった。
+- 感度は `test/timing.test.mjs` で見る。作り物のアプリに、4 つの形それぞれの壊れを持つ版と正しく作った版があり、壊れを持つ版では 4 つとも指摘し、正しく作った版では何も指摘しない。
+
 ## テスト
 
 ```
@@ -241,5 +270,6 @@ node --test "test/*.test.mjs"
 ```
 
 `test/hit.test.mjs` と `test/act.test.mjs` は、作った画面を Chrome で開いて、押せるかの見分けと押し方を Playwright の試し押しと比べる。playwright-core か Chrome が見つからなければ飛ばす。
+`test/timing.test.mjs` は、手元に立てた作り物のアプリで返事の時期の確かめを 2 回流すので、2 分ほどかかる（全体の時間のほとんど）。
 
 Jev を呼ぶときは `TYPESAFE_API_KEY` が要る（キーはリポジトリに置かない）。
