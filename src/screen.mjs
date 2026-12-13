@@ -620,7 +620,8 @@ async function rest(page) {
 // 手を選ぶ前の画面。マウスを右上の隅へよけてから読み、押せるかを付ける。マウスが行に載っていると、その行にだけ出る部品
 // （Actual の取引の表の「Remove tag」）が木に出て、hitTest がマウスを動かすと消える。手を決めた画面と押すときの画面が
 // ずれ、部品を指せなくなっていた（2026-12-12、15 回で 7 手）。マウスの位置を決めてから読めば、hitTest の後も同じ画面になる
-export async function screenForChoice(page) {
+// options は settle に渡す（quiet など）
+export async function screenForChoice(page, options) {
   await rest(page);
-  return hitTest(await settle(page));
+  return hitTest(await settle(page, options));
 }

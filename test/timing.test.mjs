@@ -158,6 +158,9 @@ const RECORD = {
 };
 
 // 形ごとの壊れの種類（記録だけの指摘は、コンソールのエラーのように出たり出なかったりするので比べない）
+// 作り物のアプリはすぐに返事を返すので、画面が落ち着いたとみるまでの待ちを短くする（既定の 750 ミリ秒では 2 件で 2 分）
+const QUIET = 200;
+
 const kindsOf = (results) => Object.fromEntries(Object.entries(results[0].forms).map(([form, f]) => [form, f.findings.filter((x) => KINDS[x.kind] === "break").map((x) => x.kind)]));
 
 test("競り合いの壊れを持つ版では、4 つの形がそれぞれ指摘する", { timeout: 180000 }, async (t) => {
@@ -166,7 +169,7 @@ test("競り合いの壊れを持つ版では、4 つの形がそれぞれ指摘
     return;
   }
   mode = "bug";
-  const results = await runTiming(app, {}, [RECORD]);
+  const results = await runTiming(app, {}, [RECORD], { quiet: QUIET });
   assert.equal(results[0].controlError, undefined);
   assert.deepEqual(kindsOf(results), {
     "late-response": ["input-changed"],
@@ -182,7 +185,7 @@ test("正しく作った版では、どの形も指摘しない", { timeout: 180
     return;
   }
   mode = "fixed";
-  const results = await runTiming(app, {}, [RECORD]);
+  const results = await runTiming(app, {}, [RECORD], { quiet: QUIET });
   assert.equal(results[0].controlError, undefined);
   assert.deepEqual(kindsOf(results), { "late-response": [], reversed: [], "double-action": [], "navigate-away": [] });
   // 試す手は、bug の版と同じだけ見つかっている（何も試さずに指摘なし、ではない）

@@ -30,7 +30,8 @@ const statusesOf = async (page) => (await readScreen(page).catch(() => ({ status
 // 記録の手（act のある手）を、新しい文脈で順に行う。hooks は手の番号 → その手の行い方（なければ perform）。
 // 返事を止めている間に次の手の対象が見つからなければ、返事を渡して読み直す（止めると打てない手。blocked に残す）。
 // until があれば、その手で止める。返すのは { steps: [{ op, outcome, xhr, delta, shape, tree, ... }], findings, ... }
-async function walk(app, browser, run, { hooks = {}, until = Infinity } = {}) {
+async function walk(app, browser, run, { hooks = {}, until = Infinity, wait = {} } = {}) {
+  const calm = (p) => settle(p, wait);
   const { context, page, watcher } = await app.fresh(browser, {});
   const hold = await installHold(page);
   const counter = countRequests(page);
@@ -40,20 +41,20 @@ async function walk(app, browser, run, { hooks = {}, until = Infinity } = {}) {
   const collect = (i, found) => findings.push(...found.map((f) => ({ step: i, ...f })));
   const out = { steps, findings };
   try {
-    let screen = await settle(page);
+    let screen = await calm(page);
     out.startDiffers = Boolean(run.startShape) && shapeHash(screen.path, screen.tree) !== run.startShape;
     const start = page.url();
     let data = await snapshotOf(app, page);
     for (let i = 0; i < acts.length && i <= until; i += 1) {
       collect(i, watcher.drain());
-      screen = await screenForChoice(page);
+      screen = await screenForChoice(page, wait);
       let choice = choiceOf(acts[i].act, screen.elements);
       let blocked = false;
       if (!choice && hold.active) {
         await hold.release();
         blocked = true;
-        await settle(page);
-        screen = await screenForChoice(page);
+        await calm(page);
+        screen = await screenForChoice(page, wait);
         choice = choiceOf(acts[i].act, screen.elements);
       }
       if (!choice) {
@@ -63,8 +64,8 @@ async function walk(app, browser, run, { hooks = {}, until = Infinity } = {}) {
       }
       counter.reset();
       const hook = hooks[i];
-      const done = hook ? await hook({ page, screen, choice, hold, watcher, start }) : { outcome: await perform(page, screen, choice) };
-      screen = await settle(page);
+      const done = hook ? await hook({ page, screen, choice, hold, watcher, start, calm }) : { outcome: await perform(page, screen, choice) };
+      screen = await calm(page);
       const xhr = counter.get();
       collect(i, done.findings ?? []);
       collect(i, watcher.drain());
@@ -93,7 +94,7 @@ const holdFrom = () => async ({ page, screen, choice, hold }) => {
   return { outcome: await perform(page, screen, choice), held: "start" };
 };
 
-const lateAt = () => async ({ page, screen, choice, hold, watcher }) => {
+const lateAt = () => async ({ page, screen, choice, hold, watcher, calm }) => {
   if (hold.count() === 0) {
     await hold.release();
     return { outcome: await perform(page, screen, choice), late: "問い合わせがない" };
@@ -121,7 +122,7 @@ const lateAt = () => async ({ page, screen, choice, hold, watcher }) => {
   });
   const found = watcher.drain();
   if (found.some((f) => f.kind === "input-changed")) {
-    await settle(page);
+    await calm(page);
     const after = await statusesOf(page);
     const connected = handle ? await handle.evaluate((el) => el.isConnected).catch(() => false) : true;
     for (const f of found.filter((x) => x.kind === "input-changed")) {
@@ -181,7 +182,7 @@ const doubleAt = () => async ({ page, screen, choice, hold }) => {
   return { outcome, second, released: released.length, stop: true };
 };
 
-const navigateAt = () => async ({ page, screen, choice, hold, start }) => {
+const navigateAt = () => async ({ page, screen, choice, hold, start, calm }) => {
   hold.start();
   const outcome = await perform(page, screen, choice);
   await page.waitForTimeout(300);
@@ -196,9 +197,9 @@ const navigateAt = () => async ({ page, screen, choice, hold, start }) => {
   if (page.url() === from || new URL(page.url()).origin !== new URL(start).origin) {
     await page.goto(start, { waitUntil: "load", timeout: 30000 }).catch(() => null);
   }
-  const before = await settle(page);
+  const before = await calm(page);
   const released = await hold.release();
-  const after = await settle(page);
+  const after = await calm(page);
   const findings = [];
   if (before.hash !== after.hash) {
     findings.push({ kind: "late-screen", detail: `画面を移ったあとに前の画面の返事が届き、移った先の画面が変わった（${new URL(from).pathname} → ${after.path}）\n${treeDiff(before.tree, after.tree)}` });
@@ -229,9 +230,9 @@ export function pickRuns(records, args, info) {
 }
 
 // 1 回ぶんを確かめる。返すのは { run, forms: { 形: { tried, notes, findings } }, controlError }
-async function checkRun(app, args, browser, run, forms) {
-  const a = await walk(app, browser, run);
-  const b = a.startDiffers || a.error || a.missing ? a : await walk(app, browser, run);
+async function checkRun(app, args, browser, run, forms, wait) {
+  const a = await walk(app, browser, run, { wait });
+  const b = a.startDiffers || a.error || a.missing ? a : await walk(app, browser, run, { wait });
   for (const c of [a, b]) {
     if (c.error) return { controlError: `対照の回が止まった: ${c.error}` };
     if (c.missing) return { controlError: `対照の回で、${c.missing.step + 1} 手目の対象が見つからない（${c.missing.target}）` };
@@ -248,7 +249,7 @@ async function checkRun(app, args, browser, run, forms) {
       hooks[w.from] = holdFrom();
       hooks[w.to] = lateAt();
     }
-    const p = plan.late.length ? await walk(app, browser, run, { hooks }) : null;
+    const p = plan.late.length ? await walk(app, browser, run, { hooks, wait }) : null;
     result.forms["late-response"] = {
       tried: plan.late.map((w) => `${label(w.from)} から ${label(w.to)} まで: ${p?.steps[w.to]?.late ?? (p?.error ? `止まった（${p.error}）` : "そこまで進めなかった")}${p?.steps.slice(w.from + 1, w.to + 1).some((s) => s.blocked) ? "（止めると次の対象が出ず、途中で渡した）" : ""}`),
       findings: p ? fresh(p.findings) : [],
@@ -256,7 +257,7 @@ async function checkRun(app, args, browser, run, forms) {
   }
   if (forms.has("reversed")) {
     const hooks = Object.fromEntries(plan.reversed.map((i) => [i, reversedAt()]));
-    const p = plan.reversed.length ? await walk(app, browser, run, { hooks }) : null;
+    const p = plan.reversed.length ? await walk(app, browser, run, { hooks, wait }) : null;
     const findings = p ? fresh(p.findings) : [];
     const tried = [];
     for (const i of plan.reversed) {
@@ -277,7 +278,7 @@ async function checkRun(app, args, browser, run, forms) {
     const tried = [];
     const findings = [];
     for (const i of plan.writes) {
-      const p = await walk(app, browser, run, { hooks: { [i]: form === "double-action" ? doubleAt() : navigateAt() }, until: i });
+      const p = await walk(app, browser, run, { hooks: { [i]: form === "double-action" ? doubleAt() : navigateAt() }, until: i, wait });
       const s = p.steps[i];
       if (!s) {
         tried.push(`${label(i)}: そこまで進めなかった${p.error ? `（${p.error}）` : ""}`);
@@ -325,8 +326,10 @@ export function timingReport(results) {
   return lines.join("\n");
 }
 
-// records の回で確かめる。out があれば、結果を runs/timing-<時刻>.json に残す。返すのは回ごとの結果
-export async function runTiming(app, args, records, { out } = {}) {
+// records の回で確かめる。out があれば、結果を runs/timing-<時刻>.json に残す。quiet は、画面が落ち着いたとみるまでの
+// ミリ秒（src/screen.mjs の settle。既定 750）。すぐに返事を返す作り物のアプリのテストだけが短くする。返すのは回ごとの結果
+export async function runTiming(app, args, records, { out, quiet } = {}) {
+  const wait = quiet === undefined ? {} : { quiet };
   const forms = new Set(args.forms ? String(args.forms).split(",") : FORMS);
   const unknown = [...forms].filter((f) => !FORMS.includes(f));
   if (unknown.length) {
@@ -340,7 +343,7 @@ export async function runTiming(app, args, records, { out } = {}) {
   const begun = Date.now();
   try {
     for (const run of use) {
-      const r = await checkRun(app, args, browser, run, forms);
+      const r = await checkRun(app, args, browser, run, forms, wait);
       results.push({ run: { driver: run.driver, goal: run.goal, run: run.run }, ...r });
       console.log(timingReport([results.at(-1)]).split("\n\n")[0]);
     }

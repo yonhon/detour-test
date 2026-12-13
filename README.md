@@ -270,6 +270,6 @@ node --test "test/*.test.mjs"
 ```
 
 `test/hit.test.mjs` と `test/act.test.mjs` は、作った画面を Chrome で開いて、押せるかの見分けと押し方を Playwright の試し押しと比べる。playwright-core か Chrome が見つからなければ飛ばす。
-`test/timing.test.mjs` は、手元に立てた作り物のアプリで返事の時期の確かめを 2 回流すので、2 分ほどかかる（全体の時間のほとんど）。
+`test/timing.test.mjs` は、手元に立てた作り物のアプリで返事の時期の確かめを 2 回流すので、1 分ほどかかる（全体の時間のほとんど）。作り物のアプリはすぐに返事を返すので、画面が落ち着いたとみるまでの待ちを 0.2 秒にしている（`runTiming` の `quiet`。既定の 0.75 秒では 2 分）。残りは、打ったあと通信が静かになるのを待つなど、確かめそのものの待ち。
 
 Jev を呼ぶときは `TYPESAFE_API_KEY` が要る（キーはリポジトリに置かない）。
