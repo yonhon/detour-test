@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
 import { randomOf } from "./random.mjs";
-import { appInfo, capabilityNote, goalIdsOf, hasUndo, snapshotOf } from "./app.mjs";
+import { appInfo, capabilityNote, goalIdsOf, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, chooseWithJev, flatActions } from "./decide.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
@@ -79,7 +79,7 @@ export async function runTrial(app, args, { out }) {
 
   async function solve(browser, goalId, run, driver, jev) {
     const goal = app.goals[goalId];
-    const { context, page, watcher } = await app.fresh(browser, { fault: FAULT });
+    const { context, page, watcher } = await openFor(app, browser, goal, { fault: FAULT });
     const latency = Number(args.latency ?? 0);
     await slowNetwork(page, latency);
     const random = randomOf(SEED * 1000 + run * 100 + goalSeed(goalId));

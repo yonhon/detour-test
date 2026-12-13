@@ -3,7 +3,7 @@
 //   最初の画面で false、届く手順の後に true、惜しい手順の後にどれも false
 // になるかを見る（README.md の「目的の判定を確かめる」）。目的を足したとき、判定を直したときに流す。
 // コマンドは detour.mjs。指摘があれば、コマンドの終了コードを 1 にする。
-import { goalIdsOf } from "./app.mjs";
+import { goalIdsOf, openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { judgeFindings, judgeReport } from "./judge-check.mjs";
 import { settle } from "./screen.mjs";
@@ -12,7 +12,7 @@ const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split(
 
 // 新しい文脈で script を流し、[流す前の判定, 流した後の判定] を返す。動かなければ、その段を {error} にする
 async function observe(app, browser, goal, script) {
-  const { context, page } = await app.fresh(browser, {});
+  const { context, page } = await openFor(app, browser, goal);
   // 手順の誤りで 30 秒ずつ待たないように、1 つの操作の待ちを短くする
   page.setDefaultTimeout(10000);
   try {

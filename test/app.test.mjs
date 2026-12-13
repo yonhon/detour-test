@@ -1,7 +1,7 @@
 // アプリの部品の決まり（src/app.mjs）のテスト。部品は手で書いたもの（ブラウザーは使わない）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appInfo, capabilityNote, checkApp, goalIdsOf, hasData, hasUndo, snapshotOf } from "../src/app.mjs";
+import { appInfo, capabilityNote, checkApp, goalIdsOf, hasData, hasUndo, openFor, snapshotOf } from "../src/app.mjs";
 import { appMismatch } from "../src/replay.mjs";
 
 const goal = { text: "Do it", values: [], reached: async () => false };
@@ -22,6 +22,20 @@ test("checkApp は、足りない部品と形の違う部品をまとめて言�
   assert.throws(() => checkApp({ ...base, goals: { g1: { ...goal, values: {} } } }), /goals\.g1 の values は文字の並び/);
   assert.throws(() => checkApp({ ...base, goals: { g1: { ...goal, values: [50] } } }), /goals\.g1 の values は文字の並び/);
   assert.doesNotThrow(() => checkApp({ ...base, goals: { g1: { ...goal, values: ["50"] } } }));
+  assert.throws(() => checkApp({ ...base, goals: { g1: { ...goal, start: "today" } } }), /goals\.g1 の start は関数/);
+  assert.doesNotThrow(() => checkApp({ ...base, goals: { g1: { ...goal, start: async () => {} } } }));
+});
+
+test("openFor は、fresh のあとに目的の start を流す。start が失敗したら文脈を閉じて投げる", async () => {
+  const calls = [];
+  const opened = { page: "p", context: { close: async () => calls.push("close") } };
+  const app = { ...base, fresh: async () => (calls.push("fresh"), opened), ready: async (page, options) => calls.push(`ready ${page} ${options.soft}`) };
+  assert.equal(await openFor(app, null, goal), opened);
+  assert.deepEqual(calls.splice(0), ["fresh"]);
+  await openFor(app, null, { ...goal, start: async (page) => calls.push(`start ${page}`) });
+  assert.deepEqual(calls.splice(0), ["fresh", "start p", "ready p true"]);
+  await assert.rejects(openFor(app, null, { ...goal, start: async () => { throw new Error("no tab"); } }), /始めの場所へ移れません（start）: no tab/);
+  assert.deepEqual(calls, ["fresh", "close"]);
 });
 
 test("データの写しと元に戻すキーは、なくてもよい。元に戻すの確かめは両方そろったときだけ", async () => {

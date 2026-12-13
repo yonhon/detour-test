@@ -66,7 +66,15 @@ export async function perform(page, screen, choice, { typed } = {}) {
     return "tool-miss";
   }
   try {
-    if (choice.op === "tap") {
+    const dropdownOption = choice.op === "tap" && (await loc.evaluate((el) => {
+      const select = el.tagName === "OPTION" ? el.closest("select") : null;
+      return select && !select.multiple && select.size <= 1 ? el.index : null;
+    }, null, { timeout: 5000 }));
+    if (dropdownOption !== null && dropdownOption !== false) {
+      // 閉じた選ぶ欄の項目を押す手は、欄でその項目を選ぶ（人は欄を開いて項目を押す。ブラウザーの開いた一覧はページの外に
+      // 出るので、Playwright は項目を押せない。前はラベルを押していて、項目は選ばれなかった。2026-12-13、field_plan）
+      await loc.locator("xpath=ancestor::select[1]").selectOption({ index: dropdownOption }, { timeout: 5000 });
+    } else if (choice.op === "tap") {
       // 見えない入力（1 ピクセル以下か透明）にラベルがあれば、ラベルを押す（人もラベルを押す。src/screen.mjs の hitAll と同じ見方）
       const label = await loc.evaluateHandle(
         (el) => {

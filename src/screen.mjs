@@ -475,7 +475,11 @@ const hitAll = (els) => {
   const corner = fullAt(1, 1);
   const veil = corner && corner === fullAt(vw - 2, vh - 2) ? corner : null;
   return els.map((el) => {
-    let target = el;
+    // 閉じた選ぶ欄（<select>。複数行でも multiple でもない）の項目は、箱を持たない。欄そのもので調べる（押す手は、欄で
+    // その項目を選ぶ。src/act.mjs）。前は、欄が <label> の中ならラベルで、aria-label だけなら見えないとみていて、同じ作りの
+    // 欄で扱いが分かれた（2026-12-13、field_plan の「足す畝の品目」の項目が候補に出ず、Jev は欄を押し続けた）
+    const dropdown = el.tagName === "OPTION" ? el.closest("select") : null;
+    let target = dropdown && !dropdown.multiple && dropdown.size <= 1 ? dropdown : el;
     let r = target.getBoundingClientRect();
     // 見えない入力の上にラベルがある形（チェックボックスなど）は、ラベルで見る。透明な入力（Bootstrap のチェックボックスは
     // opacity: 0 で z-index: -1。2026-12-13、Grocy で横のメニューの後ろに入っていた）も同じ。押す手もラベルを押す（src/act.mjs）

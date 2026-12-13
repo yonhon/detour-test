@@ -4,7 +4,9 @@
 //   要るもの
 //     name         アプリの名前（記録に残す。再生で、別のアプリの記録を取り違えないため）
 //     description  Jev に渡すアプリの説明（1 文。英語）
-//     goals        目的（{ g1: { text, values, reached(page), checks } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）
+//     goals        目的（{ g1: { text, values, reached(page), checks, start } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）。
+//                  start(page) はなくてもよい。fresh で開いたあと、その目的の始めの場所（タブや画面）へ移る手順。trial・replay・
+//                  check-timing・check-goals は、どれも fresh のあとにこれを流してから始める（openFor）
 //     fresh(browser, { fault })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
 //                  watcher は、ページを作った直後に src/invariants.mjs の watchPage(page) で作る（開く途中のエラーも拾う）。
 //                  ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む）
@@ -65,6 +67,9 @@ export function checkApp(app) {
       if (typeof goal.text !== "string" || typeof goal.reached !== "function") {
         problems.push(`goals.${id} に text（文）か reached(page)（判定）がない`);
       }
+      if (goal.start !== undefined && typeof goal.start !== "function") {
+        problems.push(`goals.${id} の start は関数（start(page)。始めの場所へ移る手順）`);
+      }
       // 入力欄に入れる候補の値。文字の並びでないと、入れるときに Playwright が投げる（2026-12-13、{} と書いて押し損ねた）
       if (goal.values !== undefined && !(Array.isArray(goal.values) && goal.values.every((v) => typeof v === "string"))) {
         problems.push(`goals.${id} の values は文字の並び（["Milk", "2"] など）`);
@@ -75,6 +80,21 @@ export function checkApp(app) {
     throw new Error(`アプリ ${app.name ?? "（名前なし）"} の部品が足りません: ${problems.join("、")}`);
   }
   return app;
+}
+
+// 目的の始めの画面を開く。fresh で開き、目的に start があれば流して、画面が出そろうまで待つ。start が失敗したら文脈を閉じて投げる
+export async function openFor(app, browser, goal, options = {}) {
+  const opened = await app.fresh(browser, options);
+  if (goal?.start) {
+    try {
+      await goal.start(opened.page);
+      await app.ready(opened.page, { soft: true });
+    } catch (error) {
+      await opened.context.close().catch(() => {});
+      throw new Error(`目的の始めの場所へ移れません（start）: ${error.message.split("\n")[0]}`);
+    }
+  }
+  return opened;
 }
 
 // アプリの API の出どころ（画面の出どころのほかに）。URL を出どころに揃える

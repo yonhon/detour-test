@@ -9,7 +9,7 @@
 // 別のアプリの記録は再生しない。アプリの版が記録と違えば知らせる。
 import { readFileSync } from "node:fs";
 import { perform } from "./act.mjs";
-import { appInfo, hasUndo, snapshotOf } from "./app.mjs";
+import { appInfo, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
@@ -18,7 +18,7 @@ import { screenForChoice, settle } from "./screen.mjs";
 
 async function replay(app, args, browser, run) {
   const goal = app.goals[run.goal];
-  const { context, page, watcher } = await app.fresh(browser, { fault: args.fault });
+  const { context, page, watcher } = await openFor(app, browser, goal, { fault: args.fault });
   // 記録した回と同じ通信の遅れで流す（--latency で変えられる）
   await slowNetwork(page, Number(args.latency ?? run.latency ?? 0));
   const checking = run.driver === "detour";

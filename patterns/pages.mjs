@@ -178,6 +178,16 @@ document.getElementById("save").onclick = () => { ${say("chosen ? 'Saved ' + cho
     steps: [{ op: "tap", role: "option", name: "Blue" }, { op: "tap", role: "button", name: "Save" }, { status: "Saved Blue" }],
   },
   {
+    id: "select-option-tap",
+    name: "閉じた <select> の項目を押す（<label> の中のものと、aria-label だけのもの。2026-12-13、field_plan）",
+    pages: {
+      "/": `<!DOCTYPE html><label>Size <select id="s"><option>Small</option><option>Large</option></select></label>
+<select id="c" aria-label="Crop"><option>Bean</option><option>Tomato</option></select>
+<button onclick="${say("'Saved ' + document.getElementById('s').value + ' ' + document.getElementById('c').value")}">Save</button>${STATUS}`,
+    },
+    steps: [{ op: "tap", role: "option", name: "Large" }, { op: "tap", role: "option", name: "Tomato" }, { op: "tap", role: "button", name: "Save" }, { status: "Saved Large Tomato" }],
+  },
+  {
     id: "select-under-modal",
     name: "showModal の窓の後ろの <select>（[inert] の印がなく、ページがスクロールする。2026-12-13、field_plan の日程の画面）",
     pages: {
