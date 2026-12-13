@@ -121,7 +121,9 @@ export const GOALS = {
   },
   g3: {
     text: "畝1 の試験菜の収穫を、2026年11月20日にすべて終えた。収穫の計画の実績として、収穫が終わったことがわかるように記録してください。",
-    values: ["2026-11-20"],
+    // 作業の種類の「収穫」は、よく使う種類のボタンにはなく、「ほか…」の選び（<select>）で選ぶ。detour は選びに値を入れる手で
+    // 選ぶので、その値も要る（2026-12-13、入れ忘れて Jev が選びを押し続けた）
+    values: ["2026-11-20", "収穫"],
     reached: async (page) => (await records(page)).some((r) => r.type === "harvest" && r.date === "2026-11-20" && sameOn(r.on, [0]) && sameOn(r.linked, [0]) && r.finishes),
     checks: {
       reach: (page) => addRecord(page, { kind: "harvest", date: "2026-11-20", on: [0], link: true }),
@@ -134,7 +136,8 @@ export const GOALS = {
   },
   g4: {
     text: "区画 A の右端に、試験菜を植える畝を 1 本足してください。",
-    values: ["1"],
+    // 品目は「足す畝の品目」の選び（<select>）で選ぶので、その値も要る（2026-12-13、入れ忘れて品目なしで足した）
+    values: ["1", "試験菜"],
     // 畝が 3 本になり、足した畝に試験菜の作付がある
     reached: async (page) => {
       const data = await read(page);
@@ -152,3 +155,15 @@ export const GOALS = {
     },
   },
 };
+
+// 始めの場所を、目的の操作のある画面にした版（g1s〜g4s）。文・値・判定・確かめの手順は元の目的と同じ。
+// 元の目的は圃場図から始まり、Jev は場所を探す所で止まった（段 2）。field_plan の中の比べ（tests/random/*-compare.mjs）は、
+// 候補の文が場所を教え（「今日のタブの『＋ 入力する』で」）、畝の図の比べは畝の図から始める。それに近づけ、「場所を探す」と
+// 「窓の中を操作する」のどちらで止まるかを分ける（trials/field_plan/README.md の「段 2b」）
+async function openSchedule(page) {
+  await page.locator('.tab-btn[data-view="schedule"]').click();
+  await page.locator("#strip").waitFor();
+}
+for (const [id, start] of [["g1", openRecords], ["g2", openRecords], ["g3", openRecords], ["g4", openSchedule]]) {
+  GOALS[`${id}s`] = { ...GOALS[id], start };
+}
