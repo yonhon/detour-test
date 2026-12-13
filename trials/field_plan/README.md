@@ -73,10 +73,47 @@ Jev は 1 回 $0.012〜0.014）。記録の目的は手数が多いので、手�
   画面の行き方（どのタブに何があるか）と、窓の中の部品の読み取りまで含む。止まった 3 つは、どれもあちらでは測れない所。
 - 止まった所はアプリの分かりにくさの手がかりで、field_plan は変えていない。1 回ずつなので、回数を増やして揃うかは見ていない。
 
+## 段 3: 返事の時期の確かめ（2026-12-13、field_plan c8008b1、手元の Supabase）
+
+```
+cd <field_plan> && bun x supabase start
+DETOUR_FIELD_PLAN_DB=local-supabase node detour.mjs check-goals --app trials/field_plan/app.mjs
+DETOUR_FIELD_PLAN_DB=local-supabase node detour.mjs check-timing --app trials/field_plan/app.mjs <記録.json> --all --drivers jev
+cd <field_plan> && bun x supabase stop
+```
+
+- `DETOUR_FIELD_PLAN_DB=local-supabase` のとき、`store.mjs` が field_plan の手元の Supabase（本番の DB ではない）を使う。
+  回ごとに field_plan の通しテストの部品（`tests/e2e/db.mjs` の `prepare`・`seed`）で field と diary の表を入れ替え、試しの
+  ユーザーでログインして開く。データの写しと判定は DB を読む（`saved`）。判定の確かめは、このモードでも 4 目的とも指摘なし。
+- **道具の穴（直した）**: 返事を止める仕組みは、画面と同じ出どころの問い合わせしか止めなかった。field_plan の Supabase は
+  別のポート（55321）なので、何も止まらない。アプリの部品に `apiOrigins()`（API の出どころの並び）を足し、`check-timing` は
+  それへの問い合わせも止めて数えるようにした。作り物のアプリで、API を別の出どころに置いても同じ 4 つを指摘するテストを足した。
+- Jev はほとんど届かなかったので、`--all` で届かなかった回の道筋も使った（段 2 の 2 回目の 4 回と、1 回目の g1 の届いた回。
+  `runs/jev-for-timing-2026-12-13.json`）。5 つの道筋で 6 分。
+
+| 道筋 | 試した形 | 結果 |
+|---|---|---|
+| g1（届いた回、5 手） | 待つ間にもう一度押す、待つ間に戻る | 指摘なし。保存を待つ間、保存のボタンは押せない |
+| g1（届かなかった回、12 手） | 返事を入力のあとに渡す、もう一度押す 2、戻る 2 | 指摘なし |
+| g2（7 手） | 返事を入力のあとに渡す | 指摘なし（保存は断られる道筋で、書く手がない） |
+| g3（10 手） | もう一度押す、戻る | **戻るで例外**（下） |
+| g4（7 手） | 当てはまる手なし | 書く手がない |
+
+### 見つけた field_plan の不具合
+
+g3 の道筋で、Jev は日程の画面の「＋ 作業を入力」から区画の作業を足し、種類を選ばず（既定の心土破砕）、終了日だけ入れて保存した。
+保存を待つ間に戻ると、圃場図を描くところで `TypeError: Cannot read properties of null (reading 'split')`（`schedule-view.js` の
+`formatDay`。`formatRange` ← `weekItem` ← `renderWeek` ← `renderOverview`）。
+
+返事の時期の壊れではない。返事を止めずに保存して読み直しても、同じ例外が出る。開始日が空で終了日だけの区画の作業を保存でき
+（工程の計画の窓は「⚠ 日付の入っていない作業が 1 件あります。」と出すが保存は通す。DB の行は `plan_start` が null）、終了日が
+今日より前で実績がないので「遅れている作業」に入り、日付を書くところで落ちる。その行がある間は、日程と圃場図を開くたびに落ちる。
+止めずに保存して圃場図へ移っただけでは出なかった（描き直す時期の違いと見ている）。check-timing は、戻ったあとの描き直しで拾った。
+
+field_plan は変えていない。直し方（開始日のない作業を保存させないか、一覧が開始日のない作業に耐えるか）は field_plan の側で決める。
+
 ## これから
 
-- 段 3: 返事の時期の確かめ（`check-timing`）。ローカルの保存の `strict` でも保存の遅れはまねるが、field_plan の保存の順番の
-  決まり（親の行より先に子の行を書かない）を見るには、手元の Supabase のほうがよい。
 - 段 4: Bombadil。
 - 畝の幅を直すところは `window.prompt` で値を聞く。道具はブラウザーの窓を受け入れるだけで値を入れられないので、
   そこを通る目的は、今の道具では果たせない見込み。

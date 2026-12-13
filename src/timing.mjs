@@ -17,9 +17,11 @@ export const FORM_NAMES = {
 
 const HELD_TYPES = new Set(["xhr", "fetch"]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const sameOrigin = (url, origin) => {
+// 画面の出どころか、アプリの API の出どころ（app.mjs の apiOrigins）か
+const sameOrigin = (url, origin, extra = []) => {
   try {
-    return origin !== null && new URL(url).origin === origin;
+    const at = new URL(url).origin;
+    return origin !== null && (at === origin || extra.includes(at));
   } catch {
     return false;
   }
@@ -27,14 +29,14 @@ const sameOrigin = (url, origin) => {
 
 // ページに返事を止める仕組みを付ける。付けただけでは何も止めない（start で止め始める）。
 // 返事を止めない回（対照）にも付ける（Playwright は route を付けるとブラウザーのキャッシュを使わなくなるので、条件をそろえる）
-export async function installHold(page) {
+export async function installHold(page, extra = []) {
   let active = false;
   let origin = null;
   let held = [];
   let lastAt = 0;
   await page.route("**/*", async (route) => {
     const request = route.request();
-    if (!active || !HELD_TYPES.has(request.resourceType()) || !sameOrigin(request.url(), origin)) {
+    if (!active || !HELD_TYPES.has(request.resourceType()) || !sameOrigin(request.url(), origin, extra)) {
       await route.fallback();
       return;
     }
@@ -102,11 +104,11 @@ export async function installHold(page) {
 }
 
 // アプリと同じ出どころへの xhr・fetch の問い合わせを数える（対照の回で、手ごとにどれだけ問い合わせたかを知るため）
-export function countRequests(page) {
+export function countRequests(page, extra = []) {
   let n = 0;
   let origin = null;
   page.on("request", (request) => {
-    if (HELD_TYPES.has(request.resourceType()) && sameOrigin(request.url(), origin)) {
+    if (HELD_TYPES.has(request.resourceType()) && sameOrigin(request.url(), origin, extra)) {
       n += 1;
     }
   });

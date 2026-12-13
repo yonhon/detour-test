@@ -2,17 +2,17 @@
 // checks は、判定を確かめる決まった手順（node detour.mjs check-goals --app trials/field_plan/app.mjs。Jev は呼ばない）。
 //   reach: 目的を果たす手順。判定は、手順の前に false、後に true でなければならない
 //   misses: 惜しい手順（条件を 1 つ外す、確定しない）。どれも、判定は false でなければならない
-// 判定は、画面ではなく、ローカルの保存（localStorage）のデータを見る。作業の記録の読み方は、field_plan のテストの
+// 判定は、画面ではなく、保存したデータ（ローカルの保存か手元の Supabase。store.mjs）を見る。作業の記録の読み方は、field_plan のテストの
 // recordLayout（tests/random/record-model.mjs）を使う。始めのデータは app.mjs の fresh（記録は 0 件、畝 2 本）。
 // 手順の部品の選び方（data-act など）は、field_plan のテスト（tests/random/tools.mjs の recordAction）に合わせた。
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { FIELD_PLAN, read } from "./store.mjs";
 
-const FIELD_PLAN = process.env.FIELD_PLAN ?? "C:/Users/kyonh/Project/field_plan";
 const { recordLayout } = await import(pathToFileURL(join(FIELD_PLAN, "tests/random/record-model.mjs")).href);
 const { ID } = await import(pathToFileURL(join(FIELD_PLAN, "tests/e2e/browser.mjs")).href);
 
-const read = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("field_plan_local")) ?? {});
 const records = async (page) => recordLayout(await read(page));
 const sameOn = (on, want) => Array.isArray(on) && on.length === want.length && on.every((i, k) => i === want[k]);
 
@@ -82,7 +82,10 @@ async function addBeds(page, { crop = true, count = 1, commit = true } = {}) {
   if (commit) {
     const before = await activeBeds(page);
     await page.locator("#stripAddBtn").click();
-    await page.waitForFunction((n) => JSON.parse(localStorage.getItem("field_plan_local")).beds.filter((b) => !b.removed_on).length > n, before.length);
+    for (let i = 0; (await activeBeds(page)).length <= before.length; i += 1) {
+      if (i >= 50) throw new Error("畝が保存されない");
+      await sleep(200);
+    }
   }
 }
 

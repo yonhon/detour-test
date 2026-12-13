@@ -54,6 +54,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 | `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |
 | `version()` | なくてよい | アプリの版。記録に残し、再生で版が違えば知らせる |
 | `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（Node のグローバルの playwright-core と、インストール済みの Chrome を自動で探す。環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME` で上書き） |
+| `apiOrigins()` | なくてよい | 画面と別の出どころにある、アプリの API の出どころの並び。`check-timing` は、これらへの問い合わせも止めて数える（field_plan の Supabase は別のポート） |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順と、壊れを仕込む差分が当たっているか（`trials/actual/faults.mjs`） |
 
 部品を書いたら、まず `survey` で下見をし、見立てに △ がないか（あれば、そのわけ）を見てから、`check-goals`、Jev の順に進む。始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
@@ -128,6 +129,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 32. ~~Grocy で Bombadil と比べる。~~（2026-12-13。10 分を 3 回。detour が見つけた例外 2 つと数が 1 に戻るバグは、どれも見つからなかった。Bombadil はログアウトの 500 を見つけた（detour のでたらめは押さなかった）。広く速く押すのは Bombadil、決まった値を打つ壊れと返事の時期の壊れは detour。`trials/grocy/README.md` の「Bombadil と比べる」）
 33. ~~field_plan で下見と目的の判定。~~（2026-12-13。道具を直さずに通った。判定の確かめは 4 目的とも指摘なし、下見は 75 手で押し損ね 0。`trials/field_plan/README.md`）
 34. ~~field_plan で Jev とでたらめ。~~（2026-12-13。`showModal()` の窓を読み違える道具の穴を 1 つ直した。Jev は g1 を 2 回中 1 回だけ届き、g2〜g4 は 2 回とも同じ所で止まった。`trials/field_plan/README.md` の「段 2」）
+35. ~~field_plan で返事の時期の確かめ（手元の Supabase）。~~（2026-12-13。API が別の出どころのアプリのために `apiOrigins` を足した。Jev の 5 つの道筋で、開始日のない区画の作業を保存すると日程と圃場図の一覧が例外で落ちる field_plan の不具合が見つかった（返事の時期ではなく、データで起きる）。`trials/field_plan/README.md` の「段 3」）
 
 ### これから
 
@@ -290,6 +292,7 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 | 同じ | 自分の祖先に覆われる部品（負の z-index） | Actual | 8247e1d |
 | 同じ | 張り付いた見出しの下の部品、透明なチェックボックス | Grocy | 2e19226 |
 | 同じ | `showModal()` の窓（`[inert]` の印がない）も、窓の中だけを読む | field_plan | 3adb621 |
+| 返事の時期 | 画面と別の出どころの API（`apiOrigins`）への問い合わせも止める | field_plan | （段 3 のコミット） |
 | 同じ | 折り返した 2 行のリンク（最初の行の真ん中で調べる） | Grocy | 3ed51c6 |
 | 同じ | マウスを右上へよけてから読む（行に載せたときだけ出る部品で、読む画面と押す画面がずれた） | Actual | 8c116a0 |
 | 操作 | `<select>` は、同じ表示か、値で始まるただ 1 つの項目を選ぶ | Grocy | ca232d9 |

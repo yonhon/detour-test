@@ -216,6 +216,7 @@ export default {
 | `undo` | なくてよい | 元に戻す・やり直すのキー（`{ undo: "Control+z", redo: "Control+Shift+z" }`）。`snapshot` もあるときだけ使う |
 | `version()` | なくてよい | アプリの版（git のコミットなど）。記録に残り、再生で版が違えば知らされる |
 | `launch()` | なくてよい | ブラウザーの起動を変えたいとき |
+| `apiOrigins()` | なくてよい | API が画面と別の出どころにあるとき（Supabase、別のポートの API サーバーなど）。出どころの並びを返す。`check-timing` は、画面の出どころとこれらへの問い合わせを止めて数える。ないと、別の出どころの問い合わせは止まらず、何も試さない |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順（`check-faults`）。`trials/actual/faults.mjs` が例 |
 
 Actual の部品（[trials/actual/app.mjs](../trials/actual/app.mjs)）が、全部の部品を書いた例です。

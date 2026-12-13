@@ -126,7 +126,8 @@ test("書き換わりの分け方と、対照に出た指摘を除くこと", ()
 // 作り物のアプリ。品目を選ぶと品目の情報を問い合わせ、数を既定の値にする。探す欄は打つたびに問い合わせる。保存は品目の行を
 // 足す。bug では、そのあとに 2 つめの問い合わせで行の status を書き換える（待つ間に移ると、行の数は同じで中身だけが違う）。
 // 行には、回ごとに変わる日時の欄もある（比べる欄から外れることを見る）
-const page = (mode) => `<!DOCTYPE html><html><body>
+// api は問い合わせの先（既定は同じ出どころ）。別の出どころにすると、アプリの apiOrigins で止める先に足す
+const page = (mode, api = "") => `<!DOCTYPE html><html><body>
 <button id="pick">Pick Cheese</button>
 <label>Amount <input id="amount" type="number" value=""></label>
 <label>Search <input id="search" type="search"></label>
@@ -139,20 +140,20 @@ const amount = document.getElementById("amount");
 let dirty = false;
 amount.addEventListener("input", () => { dirty = true; });
 document.getElementById("pick").onclick = async () => {
-  const p = await (await fetch("/api/product")).json();
+  const p = await (await fetch("${api}/api/product")).json();
   if (!fixed || !dirty) amount.value = p.default;
 };
 let seq = 0;
 document.getElementById("search").addEventListener("input", async (e) => {
   const q = e.target.value; const mine = ++seq;
-  const r = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
+  const r = await (await fetch("${api}/api/search?q=" + encodeURIComponent(q))).json();
   if (fixed && mine !== seq) return;
   document.getElementById("results").innerHTML = "<li>Results for " + r.q + "</li>";
 });
 document.getElementById("save").onclick = async (e) => {
   if (fixed) e.target.disabled = true;
-  const r = await (await fetch("/api/save", { method: "POST", body: fixed ? "both" : "item" })).json();
-  if (!fixed) await fetch("/api/detail", { method: "POST" });
+  const r = await (await fetch("${api}/api/save", { method: "POST", body: fixed ? "both" : "item" })).json();
+  if (!fixed) await fetch("${api}/api/detail", { method: "POST" });
   document.getElementById("status").textContent = "Saved " + r.id;
   if (fixed) e.target.disabled = false;
 };
@@ -161,6 +162,8 @@ document.getElementById("save").onclick = async (e) => {
 let server = null;
 let base = "";
 let mode = "bug";
+// 問い合わせの先。"" は同じ出どころ。別の出どころの版は、同じサーバーを localhost の名前で指す（127.0.0.1 と出どころが違う）
+let api = "";
 let data = { items: [] };
 
 let browser = null;
@@ -175,7 +178,7 @@ before(async () => {
   server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
     const json = (body) => {
-      res.writeHead(200, { "content-type": "application/json" });
+      res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
       res.end(JSON.stringify(body));
     };
     let body = "";
@@ -183,7 +186,7 @@ before(async () => {
     req.on("end", () => {
       if (url.pathname === "/") {
         res.writeHead(200, { "content-type": "text/html" });
-        res.end(page(mode));
+        res.end(page(mode, api));
       } else if (url.pathname === "/api/product") json({ default: 1 });
       else if (url.pathname === "/api/search") json({ q: url.searchParams.get("q") });
       else if (url.pathname === "/api/save") {
@@ -270,4 +273,25 @@ test("正しく作った版では、どの形も指摘しない", { timeout: 180
   assert.deepEqual(kindsOf(results), { "late-response": [], reversed: [], "double-action": [], "navigate-away": [] });
   // 試す手は、bug の版と同じだけ見つかっている（何も試さずに指摘なし、ではない）
   for (const f of Object.values(results[0].forms)) assert.equal(f.tried.length, 1);
+});
+
+test("API が別の出どころでも、apiOrigins を出せば同じく指摘する", { timeout: 180000 }, async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  mode = "bug";
+  api = base.replace("127.0.0.1", "localhost").replace(/\/$/, "");
+  try {
+    const results = await runTiming({ ...app, apiOrigins: () => [api] }, {}, [RECORD], { quiet: QUIET });
+    assert.equal(results[0].controlError, undefined);
+    assert.deepEqual(kindsOf(results), {
+      "late-response": ["input-changed"],
+      reversed: ["stale-response"],
+      "double-action": ["double-action"],
+      "navigate-away": ["write-mismatch"],
+    });
+  } finally {
+    api = "";
+  }
 });

@@ -18,7 +18,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
-import { appInfo, snapshotOf } from "./app.mjs";
+import { apiOriginsOf, appInfo, snapshotOf } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { KINDS, treeDiff } from "./invariants.mjs";
 import { appMismatch, choiceOf, hasActs, masked, shapeHash } from "./replay.mjs";
@@ -34,8 +34,9 @@ const statusesOf = async (page) => (await readScreen(page).catch(() => ({ status
 async function walk(app, browser, run, { hooks = {}, until = Infinity, wait = {} } = {}) {
   const calm = (p) => settle(p, wait);
   const { context, page, watcher } = await app.fresh(browser, {});
-  const hold = await installHold(page);
-  const counter = countRequests(page);
+  const api = apiOriginsOf(app);
+  const hold = await installHold(page, api);
+  const counter = countRequests(page, api);
   const acts = run.steps.filter((step) => step.act);
   const steps = [];
   const findings = [];

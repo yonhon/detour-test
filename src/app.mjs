@@ -15,6 +15,9 @@
 //     undo            元に戻す・やり直すのキー（{ undo: "Control+z", redo: "Control+Shift+z" }）。snapshot もないと使わない
 //     version()       アプリの版（git のコミットなど）。記録に残し、再生で版が違えば知らせる
 //     launch()        ブラウザーの起動。なければ src/browser.mjs の launch
+//     apiOrigins()    画面と別の出どころにある、アプリの API の出どころの並び（["http://127.0.0.1:55321"] など）。
+//                     返事の時期の確かめ（src/run-timing.mjs）は、画面の出どころとこれらへの問い合わせを止めて数える。
+//                     なければ画面の出どころだけ（Supabase のように API が別のポートにあるアプリでは、何も止まらない）
 //     faults          壊れの確かめの感度を見る手順（src/run-fault-check.mjs）。なければ、そのコマンドは使えない
 //     faultsReady(page)  壊れを仕込む差分が当たっているか。当たっていなければ、壊れの確かめを止める
 
@@ -30,6 +33,7 @@ const OPTIONAL = {
   undo: "object",
   version: "function",
   launch: "function",
+  apiOrigins: "function",
   faults: "object",
   faultsReady: "function",
 };
@@ -72,6 +76,9 @@ export function checkApp(app) {
   }
   return app;
 }
+
+// アプリの API の出どころ（画面の出どころのほかに）。URL を出どころに揃える
+export const apiOriginsOf = (app) => (typeof app.apiOrigins === "function" ? app.apiOrigins().map((url) => new URL(url).origin) : []);
 
 // データの写しがあるか、元に戻すの確かめができるか
 export const hasData = (app) => typeof app.snapshot === "function";
