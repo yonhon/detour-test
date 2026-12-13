@@ -38,7 +38,12 @@ function track(page) {
 async function checkKept(page, loc, element, value, shown, settled) {
   await settled();
   const now = await loc.inputValue({ timeout: 1000 }).catch(() => null);
-  if (shown !== null && now !== null && !sameInput(shown, now)) {
+  // 欄が打った値をはじめから受け付けなかった（数の欄に文字を打つと、欄は空になる）なら比べない。2026-12-13、Grocy の
+  // 「Desired servings」に Freezer と打つと欄は空になり、そのあとアプリが 1 に戻したのを、書き換わりと取り違えた
+  if (shown === null || !sameInput(value, shown)) {
+    return;
+  }
+  if (now !== null && !sameInput(shown, now)) {
     report(page, { kind: "input-changed", detail: `入れた値が書き換わった: ${element.role} "${element.name}" に "${value}" を入れたが、通信のあと "${now}"` });
   }
 }

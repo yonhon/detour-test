@@ -95,8 +95,14 @@ test("透明な入力にラベルがあれば、押せるかをラベルで見�
 
 // 品目の欄を離れると、品目の読み込み（遅れて返る）が始まり、返ってくると数を 1 に戻す画面（Grocy の Consume の形）
 const RACE = `<!DOCTYPE html><label>Product <input id="product"></label><label>Amount <input id="amount" value="1"></label>
-<label>Note <input id="note"></label>
+<label>Note <input id="note"></label><label>Servings <input id="servings" type="number" value="1"></label>
 <script>
+  // 数の欄が空になると、読み込みのあとで 1 に戻す（Grocy の Desired servings の形）
+  document.getElementById("servings").addEventListener("input", async (e) => {
+    if (e.target.value !== "") return;
+    await fetch("/api/product");
+    e.target.value = "1";
+  });
   document.getElementById("product").addEventListener("blur", async () => {
     await fetch("/api/product");
     document.getElementById("amount").value = "1";
@@ -134,6 +140,10 @@ test("入れた値が、通信のあとで書き換わったら input-changed �
 
     // 読み込みの始まらない欄では、指摘しない
     assert.equal(await act("Note", "fresh"), "ok");
+    assert.deepEqual(watcher.drain(), []);
+
+    // 数の欄に文字を打つと、欄ははじめから受け付けない（空になる）。あとでアプリが 1 に戻しても、書き換わりではない
+    assert.equal(await act("Servings", "Freezer"), "ok");
     assert.deepEqual(watcher.drain(), []);
   } finally {
     await context.close();
