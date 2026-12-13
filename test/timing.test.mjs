@@ -7,9 +7,11 @@ import { after, before, test } from "node:test";
 import { launch } from "../src/browser.mjs";
 import { KINDS, watchPage } from "../src/invariants.mjs";
 import { pickRuns, runTiming } from "../src/run-timing.mjs";
-import { deltaOf, inputChangeKind, newFindings, planProbes, writeFinding } from "../src/timing.mjs";
+import { changeOf, confirmWriteFinding, contentDiff, deltaOf, inputChangeKind, newFindings, planProbes, stableKeys, writeFinding } from "../src/timing.mjs";
 
-const step = (op, xhr, delta = {}, shape = "s") => ({ op, xhr, delta, shape });
+// 行の数の違いだけを持つ手（足された行は中身なし）
+const changeFrom = (delta) => Object.fromEntries(Object.entries(delta).map(([t, d]) => [t, { added: Array.from({ length: d }, () => ({})), removed: [] }]));
+const step = (op, xhr, delta = {}, shape = "s") => ({ op, xhr, delta, change: changeFrom(delta), shape });
 
 test("どの手で試すかを、対照の 2 回から決める", () => {
   const a = [step("tap", 1), step("tap", 0), step("type", 0), step("type", 6), step("tap", 2, { items: 1 }), step("tap", 1, { items: 1 }, "x")];
@@ -50,13 +52,67 @@ test("同じ道筋の回は、最初の 1 回だけ使う", () => {
 test("行の数の違いと、書いた手の比べ", () => {
   assert.deepEqual(deltaOf({ items: [1], logs: [1, 2] }, { items: [1, 2], logs: [1, 2] }), { items: 1 });
   assert.equal(deltaOf(null, { items: [] }), null);
-  assert.equal(writeFinding("double-action", { items: 1 }, { items: 1 }, "x"), null);
-  assert.equal(writeFinding("double-action", { items: 1 }, { items: 2 }, "x").kind, "double-action");
+  const w = (delta) => ({ delta, change: changeFrom(delta) });
+  assert.equal(writeFinding("double-action", w({ items: 1 }), w({ items: 1 }), "x"), null);
+  assert.equal(writeFinding("double-action", w({ items: 1 }), w({ items: 2 }), "x").kind, "double-action");
   // 2 回押して少なくなったのは、二重ではない
-  assert.equal(writeFinding("double-action", { items: 1, logs: 1 }, { items: 1 }, "x"), null);
-  assert.equal(writeFinding("navigate-away", { items: 1, logs: 1 }, { items: 1 }, "x").kind, "write-mismatch");
+  assert.equal(writeFinding("double-action", w({ items: 1, logs: 1 }), w({ items: 1 }), "x"), null);
+  assert.equal(writeFinding("navigate-away", w({ items: 1, logs: 1 }), w({ items: 1 }), "x").kind, "write-mismatch");
   // 何も書かれなかったのは、取り消しと同じ（記録だけ）
-  assert.equal(writeFinding("navigate-away", { items: 1, logs: 1 }, {}, "x").kind, "write-lost");
+  assert.equal(writeFinding("navigate-away", w({ items: 1, logs: 1 }), w({}), "x").kind, "write-lost");
+  // 写しがなければ比べない
+  assert.equal(writeFinding("navigate-away", w({ items: 1 }), { delta: null, change: null }, "x"), null);
+});
+
+test("足された行と消えた行。中身の書き換えは両方に出る", () => {
+  const before = { stock: [{ id: 1, amount: 5 }], logs: [{ id: 1 }] };
+  const after = { stock: [{ amount: 4, id: 1 }, { id: 2, amount: 1 }], logs: [{ id: 1 }] };
+  assert.deepEqual(changeOf(before, after), { stock: { added: [{ amount: 4, id: 1 }, { id: 2, amount: 1 }], removed: [{ id: 1, amount: 5 }] } });
+  // 欄の順が違うだけの行は、同じ行
+  assert.deepEqual(changeOf({ t: [{ a: 1, b: 2 }] }, { t: [{ b: 2, a: 1 }] }), {});
+  assert.equal(changeOf(null, after), null);
+});
+
+test("対照の 2 回で同じだった欄だけ、中身を比べる", () => {
+  const row = (id, amount, at = "2026-12-13 10:00:01") => ({ id, amount, at, note: "x" });
+  const change = (...rows) => ({ stock: { added: rows, removed: [row("u0", 5)] } });
+  // ID は 2 回で違うので外れる。日時は同じ値でも外れる
+  const stable = stableKeys(change(row("u1", 4)), change(row("u2", 4)));
+  assert.deepEqual(stable, { stock: { added: ["amount", "note"], removed: ["amount", "id", "note"] } });
+  assert.equal(contentDiff(change(row("u1", 4)), change(row("u3", 4, "2026-12-13 10:05:00")), stable), null);
+  assert.match(contentDiff(change(row("u1", 4)), change(row("u3", 3)), stable), /stock の足された行.*amount: 対照 4、試した回 3/);
+  // 変わった行の数が違えば、中身は比べない（数の違いとして別に見る）
+  assert.equal(contentDiff(change(row("u1", 4)), change(row("u3", 3), row("u4", 1)), stable), null);
+});
+
+test("行の数が同じで中身が違えば、二重や移ったときの違いとして指摘する", () => {
+  const w = (amount) => ({ delta: {}, change: { stock: { added: [{ id: 1, amount }], removed: [{ id: 1, amount: 5 }] } } });
+  const stable = stableKeys(w(4).change, w(4).change);
+  assert.equal(writeFinding("double-action", w(4), w(4), "x", stable), null);
+  // 数を 2 回引いた
+  assert.match(writeFinding("double-action", w(4), w(3), "x", stable).detail, /書いた中身が 1 回のときと違う.*amount/);
+  assert.match(writeFinding("navigate-away", w(4), w(3), "x", stable).detail, /書いた中身が移らないときと違う/);
+  assert.equal(writeFinding("navigate-away", w(4), w(3), "x", stable).kind, "write-mismatch");
+  // 書き換えが届かなかった
+  assert.equal(writeFinding("navigate-away", w(4), { delta: {}, change: {} }, "x", stable).kind, "write-lost");
+  // 行の数が違う指摘は確かめ直さない。行の数が同じで中身だけ違う指摘は、確かめ直す印が付く
+  assert.equal(writeFinding("navigate-away", w(4), w(3), "x", stable).soft, true);
+  const more = { delta: { stock: 1 }, change: { stock: { added: [{ id: 1, amount: 4 }, { id: 2, amount: 1 }], removed: [{ id: 1, amount: 5 }] } } };
+  assert.equal(writeFinding("double-action", w(4), more, "x", stable).soft, undefined);
+});
+
+test("中身だけの違いは、確かめ直してから壊れとする", () => {
+  const w = (amount) => ({ delta: {}, change: { stock: { added: [{ id: 1, amount }], removed: [{ id: 1, amount: 5 }] } } });
+  const stable = stableKeys(w(4).change, w(4).change);
+  const f = writeFinding("navigate-away", w(4), w(3), "x", stable);
+  // くり返し、対照も揺れない
+  assert.equal(confirmWriteFinding(f, w(4), w(3), w(4), "x", stable).kind, "write-mismatch");
+  // 確かめ直すと違いが出ない（乱数で書く欄が、たまたま違った）
+  assert.equal(confirmWriteFinding(f, w(4), w(4), w(4), "x", stable).kind, "data-unsteady");
+  // 対照の 3 回目も違う
+  assert.match(confirmWriteFinding(f, w(4), w(3), w(2), "x", stable).detail, /対照の 3 回目も 1 回目と違った/);
+  // 確かめ直しの回が進めなかった
+  assert.equal(confirmWriteFinding(f, w(4), undefined, w(4), "x", stable).kind, "data-unsteady");
 });
 
 test("書き換わりの分け方と、対照に出た指摘を除くこと", () => {
@@ -67,8 +123,9 @@ test("書き換わりの分け方と、対照に出た指摘を除くこと", ()
   assert.deepEqual(newFindings([{ kind: "console", detail: "x" }, { kind: "exception", detail: "y" }], [control]), [{ kind: "exception", detail: "y" }]);
 });
 
-// 作り物のアプリ。品目を選ぶと品目の情報を問い合わせ、数を既定の値にする。探す欄は打つたびに問い合わせる。保存は品目の行と、
-// bug ではそのあとに 2 つめの問い合わせで明細の行を書く
+// 作り物のアプリ。品目を選ぶと品目の情報を問い合わせ、数を既定の値にする。探す欄は打つたびに問い合わせる。保存は品目の行を
+// 足す。bug では、そのあとに 2 つめの問い合わせで行の status を書き換える（待つ間に移ると、行の数は同じで中身だけが違う）。
+// 行には、回ごとに変わる日時の欄もある（比べる欄から外れることを見る）
 const page = (mode) => `<!DOCTYPE html><html><body>
 <button id="pick">Pick Cheese</button>
 <label>Amount <input id="amount" type="number" value=""></label>
@@ -104,7 +161,7 @@ document.getElementById("save").onclick = async (e) => {
 let server = null;
 let base = "";
 let mode = "bug";
-let data = { items: [], details: [] };
+let data = { items: [] };
 
 let browser = null;
 let skip = false;
@@ -130,11 +187,10 @@ before(async () => {
       } else if (url.pathname === "/api/product") json({ default: 1 });
       else if (url.pathname === "/api/search") json({ q: url.searchParams.get("q") });
       else if (url.pathname === "/api/save") {
-        data.items.push({ id: data.items.length + 1 });
-        if (body === "both") data.details.push({ id: data.details.length + 1 });
+        data.items.push({ id: data.items.length + 1, status: body === "both" ? "done" : "new", created: new Date().toISOString() });
         json({ id: data.items.length });
       } else if (url.pathname === "/api/detail") {
-        data.details.push({ id: data.details.length + 1 });
+        data.items[data.items.length - 1].status = "done";
         json({});
       } else if (url.pathname === "/api/data") json(data);
       else if (url.pathname === "/favicon.ico") {
@@ -160,7 +216,7 @@ const app = {
   description: "A test page.",
   goals: { g1: { text: "Save Cheese.", values: [], reached: async () => true } },
   async fresh(b) {
-    data = { items: [], details: [] };
+    data = { items: [] };
     const context = await b.newContext();
     const p = await context.newPage();
     const watcher = watchPage(p);

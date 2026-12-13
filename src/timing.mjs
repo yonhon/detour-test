@@ -147,8 +147,128 @@ export function deltaOf(before, after) {
 
 export const sameDelta = (a, b) => a !== null && b !== null && JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
-// データを書いた手か（行の数が変わった）
-const wrote = (delta) => delta !== null && Object.keys(delta).length > 0;
+// 行を、欄の順によらない文にする（同じ中身の行は同じ文）
+const canon = (value) =>
+  JSON.stringify(value ?? null, (key, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0))) : x));
+const rowsOf = (rows) => (Array.isArray(rows) ? rows : []);
+const fieldsOf = (row) => (row && typeof row === "object" && !Array.isArray(row) ? row : { "": row });
+
+// 手の前後で、表ごとに足された行と消えた行（{ 表: { added, removed } }。変わらない表は入れない）。中身が書き換わった行は、
+// 前の中身が removed に、あとの中身が added に出る。行を ID で突き合わせないので、ID の付け方によらない。写しがなければ null
+export function changeOf(before, after) {
+  if (!before || !after) {
+    return null;
+  }
+  const out = {};
+  for (const table of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const left = new Map();
+    for (const row of rowsOf(before[table])) {
+      const key = canon(row);
+      left.set(key, [...(left.get(key) ?? []), row]);
+    }
+    const added = [];
+    for (const row of rowsOf(after[table])) {
+      const same = left.get(canon(row));
+      if (same?.length) {
+        same.pop();
+      } else {
+        added.push(row);
+      }
+    }
+    const removed = [...left.values()].flat();
+    if (added.length || removed.length) {
+      out[table] = { added, removed };
+    }
+  }
+  return out;
+}
+
+const SIDES = ["added", "removed"];
+const touched = (change) => change !== null && change !== undefined && Object.keys(change).length > 0;
+
+// 変わった行の数が、表ごと・足された／消えたごとに同じか
+const sameShape = (a, b) => {
+  if (!a || !b) {
+    return false;
+  }
+  const tables = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...tables].every((t) => SIDES.every((side) => (a[t]?.[side]?.length ?? 0) === (b[t]?.[side]?.length ?? 0)));
+};
+
+// 日時（時と分のあるもの）の値。2 回の対照がたまたま同じ分に流れて同じ値になっても、比べる欄にしない
+const TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;
+
+// ある欄の値を、行の並びによらずに並べた文
+const valuesOf = (rows, key) => canon(rows.map((row) => canon(fieldsOf(row)[key])).sort());
+
+// 対照の 2 回で同じだった欄（{ 表: { added: [欄], removed: [欄] } }）。中身を比べるのは、この欄だけ。
+// ID や日時のように回ごとに変わる欄は、2 回で値が違うので外れる。変わった行の数が 2 回で違う表は、欄なし（比べない）
+export function stableKeys(a, b) {
+  if (!a || !b) {
+    return null;
+  }
+  const out = {};
+  for (const table of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    out[table] = {};
+    for (const side of SIDES) {
+      const x = a[table]?.[side] ?? [];
+      const y = b[table]?.[side] ?? [];
+      if (x.length !== y.length) {
+        out[table][side] = [];
+        continue;
+      }
+      const keys = new Set([...x, ...y].flatMap((row) => Object.keys(fieldsOf(row))));
+      out[table][side] = [...keys]
+        .filter((key) => valuesOf(x, key) === valuesOf(y, key) && ![...x, ...y].some((row) => TIME.test(String(fieldsOf(row)[key] ?? ""))))
+        .sort();
+    }
+  }
+  return out;
+}
+
+const shortValue = (value) => {
+  const text = canon(value);
+  return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+};
+
+// 比べる欄で、対照と試した回の中身が違えば、その言葉（最初の 1 か所）。同じなら null。変わった行の数が違うときは比べない
+export function contentDiff(control, probe, stable) {
+  if (!control || !probe || !stable) {
+    return null;
+  }
+  for (const [table, sides] of Object.entries(stable)) {
+    for (const side of SIDES) {
+      const keys = sides[side] ?? [];
+      const x = control[table]?.[side] ?? [];
+      const y = probe[table]?.[side] ?? [];
+      if (!keys.length || x.length !== y.length) {
+        continue;
+      }
+      const where = `${table} の${side === "added" ? "足された行（書き換えのあと）" : "消えた行（書き換えの前）"}`;
+      for (const key of keys) {
+        if (valuesOf(x, key) !== valuesOf(y, key)) {
+          const pick = (rows) => rows.map((row) => shortValue(fieldsOf(row)[key])).join("、");
+          return `${where}の ${key || "値"}: 対照 ${pick(x)}、試した回 ${pick(y)}`;
+        }
+      }
+      const project = (rows) => canon(rows.map((row) => canon(Object.fromEntries(keys.map((key) => [key, fieldsOf(row)[key] ?? null])))).sort());
+      if (project(x) !== project(y)) {
+        return `${where}の、欄の値の組み合わせが違う`;
+      }
+    }
+  }
+  return null;
+}
+
+// 変わり方の言葉（表ごとに、足された行と消えた行の数。書き換えは両方に 1 つずつ）
+export const changeText = (change) =>
+  change === null || change === undefined
+    ? "写しなし"
+    : touched(change)
+      ? Object.entries(change)
+          .map(([t, c]) => `${t} ${[c.added.length ? `足す ${c.added.length}` : "", c.removed.length ? `消す ${c.removed.length}` : ""].filter(Boolean).join("・")}`)
+          .join("、")
+      : "変わらない";
 
 const TYPING = new Set(["type", "submit"]);
 const PRESSING = new Set(["tap", "submit", "enter"]);
@@ -158,7 +278,7 @@ const PRESSING = new Set(["tap", "submit", "enter"]);
 //   late:        [{ from, to }]。to は打つ手、from はその前の 3 手のうち、問い合わせた最も近い手。from から to まで返事を止める。
 //                前の窓と重ならないように前から順に取る（窓の中には、打つ手はない）
 //   reversed:    打つ手で、2 回とも問い合わせが 2 つ以上あった手
-//   writes:      押す手（tap、submit、enter）で、2 回とも同じだけ行の数を変えた手
+//   writes:      押す手（tap、submit、enter）で、データを変え、2 回とも同じ数の行を変えた手（行の中身の書き換えも入る）
 export function planProbes(a, b, { back = 3 } = {}) {
   const n = Math.min(a.length, b.length);
   const stableShape = [];
@@ -173,7 +293,7 @@ export function planProbes(a, b, { back = 3 } = {}) {
     if (TYPING.has(a[i].op) && a[i].xhr >= 2 && b[i].xhr >= 2) {
       reversed.push(i);
     }
-    if (PRESSING.has(a[i].op) && wrote(a[i].delta) && sameDelta(a[i].delta, b[i].delta)) {
+    if (PRESSING.has(a[i].op) && touched(a[i].change) && sameShape(a[i].change, b[i].change)) {
       writes.push(i);
     }
     if (!TYPING.has(a[i].op)) {
@@ -210,21 +330,65 @@ export function newFindings(found, controls) {
 
 const deltaText = (delta) => (delta === null ? "写しなし" : Object.keys(delta).length ? Object.entries(delta).map(([t, d]) => `${t} ${d > 0 ? "+" : ""}${d}`).join("、") : "変わらない");
 
-// 待つ間にもう一度押した手、画面を移った手のデータの比べ。control は対照の行の数の違い、probe は試した回のもの
-export function writeFinding(form, control, probe, label) {
-  if (control === null || probe === null || sameDelta(control, probe)) {
+// 行が増えた・減った・書き換わった数の、表ごと・足された／消えたごとの多さ
+const sizes = (change) => Object.fromEntries(Object.entries(change ?? {}).flatMap(([t, c]) => SIDES.map((side) => [`${t}.${side}`, c[side].length])));
+
+// 待つ間にもう一度押した手、画面を移った手のデータの比べ。control は対照の { delta, change }、probe は試した回のもの、
+// stable は対照の 2 回で同じだった欄（stableKeys）。行の数と、変わった行の数と、比べる欄の中身を見る。
+// 行の数は同じで、変わった行の数か中身だけが違う指摘には soft: true を付ける（アプリが乱数で書く欄もある。
+// Grocy の家事は、次の担当者をくじで選び直し、同じ人が当たれば行を書き換えない。確かめ直してから壊れとする）
+export function writeFinding(form, control, probe, label, stable) {
+  if (!control?.change || !probe?.change) {
     return null;
   }
+  const counts = !sameDelta(control.delta, probe.delta);
+  const shape = !sameShape(control.change, probe.change);
+  const content = counts || shape ? null : contentDiff(control.change, probe.change, stable);
+  if (!counts && !shape && !content) {
+    return null;
+  }
+  const soft = counts ? {} : { soft: true };
+  const texts = `${changeText(control.change)}、${form === "double-action" ? "2 回" : "移る"} ${changeText(probe.change)}`;
   if (form === "double-action") {
-    const more = Object.entries(probe).some(([table, d]) => Math.abs(d) > Math.abs(control[table] ?? 0));
-    return more ? { kind: "double-action", detail: `待つ間にもう一度押すと、データの変わり方が 1 回のときより多い（${label}）: 1 回 ${deltaText(control)}、2 回 ${deltaText(probe)}` } : null;
+    const was = sizes(control.change);
+    const more =
+      Object.entries(probe.delta).some(([table, d]) => Math.abs(d) > Math.abs(control.delta[table] ?? 0)) ||
+      Object.entries(sizes(probe.change)).some(([key, n]) => n > (was[key] ?? 0));
+    if (more) {
+      return { kind: "double-action", detail: `待つ間にもう一度押すと、データの変わり方が 1 回のときより多い（${label}）: 1 回 ${texts}`, ...soft };
+    }
+    // 変わった行の数は同じで、中身が違う（数を 2 回引いた、など）
+    return content ? { kind: "double-action", detail: `待つ間にもう一度押すと、書いた中身が 1 回のときと違う（${label}）: ${content}`, ...soft } : null;
   }
   // 何も書かれなかったのは、移ったことで保存が取り消された形（Grocy の Consume の OK は、品目を読み直してから保存を送る。
   // 読み直しの返事の前に移ると、保存は送られない）。データは半端にならないので、記録だけにする
-  if (Object.keys(probe).length === 0) {
-    return { kind: "write-lost", detail: `待つ間に画面を移ると、何も保存されなかった（${label}）: 移らない ${deltaText(control)}、移る 変わらない。保存を送る前に、ほかの返事を待つ作りかもしれない` };
+  if (!touched(probe.change)) {
+    return { kind: "write-lost", detail: `待つ間に画面を移ると、何も保存されなかった（${label}）: 移らない ${changeText(control.change)}、移る 変わらない。保存を送る前に、ほかの返事を待つ作りかもしれない` };
   }
-  return { kind: "write-mismatch", detail: `待つ間に画面を移ると、データの変わり方が移らないときと違う（${label}）: 移らない ${deltaText(control)}、移る ${deltaText(probe)}` };
+  return {
+    kind: "write-mismatch",
+    detail: content
+      ? `待つ間に画面を移ると、書いた中身が移らないときと違う（${label}）: ${content}`
+      : `待つ間に画面を移ると、データの変わり方が移らないときと違う（${label}）: 移らない ${texts}`,
+    ...soft,
+  };
 }
 
-export { deltaText };
+// soft の指摘を確かめ直した結果。again は同じ形をもう 1 回試した手、third は対照の 3 回目の手（進めなければ undefined）。
+// 試した回の違いがくり返し、対照が揺れなければ、もとの指摘。そうでなければ data-unsteady（記録だけ）
+export function confirmWriteFinding(f, control, again, third, label, stable) {
+  const form = f.kind === "double-action" ? "double-action" : "navigate-away";
+  const repeat = again ? writeFinding(form, control, again, label, stable) : null;
+  const drift = third ? writeFinding("navigate-away", control, third, label, stable) : null;
+  if (repeat?.kind === f.kind && third && !drift) {
+    return { kind: f.kind, detail: `${f.detail}（確かめ直しても同じで、対照は 3 回とも同じ）` };
+  }
+  const why = !again || !third
+    ? "確かめ直しの回がそこまで進めなかった"
+    : drift
+      ? `対照の 3 回目も 1 回目と違った（${changeText(third.change)}）`
+      : `確かめ直すと違いが出なかった（${changeText(again.change)}）`;
+  return { kind: "data-unsteady", detail: `${f.detail}。ただし、${why}。アプリが回ごとに違う中身を書くので、比べられない` };
+}
+
+export { deltaText, sameShape };

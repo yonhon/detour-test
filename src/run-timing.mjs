@@ -23,14 +23,14 @@ import { launchFor } from "./browser.mjs";
 import { KINDS, treeDiff } from "./invariants.mjs";
 import { appMismatch, choiceOf, hasActs, masked, shapeHash } from "./replay.mjs";
 import { locate, readScreen, screenForChoice, settle } from "./screen.mjs";
-import { FORMS, FORM_NAMES, countRequests, deltaOf, deltaText, inputChangeKind, installHold, newFindings, planProbes, writeFinding } from "./timing.mjs";
+import { FORMS, FORM_NAMES, changeOf, changeText, confirmWriteFinding, countRequests, deltaOf, inputChangeKind, installHold, newFindings, planProbes, stableKeys, writeFinding } from "./timing.mjs";
 
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
 const statusesOf = async (page) => (await readScreen(page).catch(() => ({ statuses: [] }))).statuses;
 
 // 記録の手（act のある手）を、新しい文脈で順に行う。hooks は手の番号 → その手の行い方（なければ perform）。
 // 返事を止めている間に次の手の対象が見つからなければ、返事を渡して読み直す（止めると打てない手。blocked に残す）。
-// until があれば、その手で止める。返すのは { steps: [{ op, outcome, xhr, delta, shape, tree, ... }], findings, ... }
+// until があれば、その手で止める。返すのは { steps: [{ op, outcome, xhr, delta, change, shape, tree, ... }], findings, ... }
 async function walk(app, browser, run, { hooks = {}, until = Infinity, wait = {} } = {}) {
   const calm = (p) => settle(p, wait);
   const { context, page, watcher } = await app.fresh(browser, {});
@@ -73,7 +73,7 @@ async function walk(app, browser, run, { hooks = {}, until = Infinity, wait = {}
       // データは返事を止めていないときに読む（Grocy の写しはページから API を呼ぶ）
       const next = hold.active ? data : await snapshotOf(app, page);
       const { findings: _, ...rest } = done;
-      steps.push({ op: choice.op, label: acts[i].chosen ?? acts[i].act.op, xhr, delta: hold.active ? null : deltaOf(data, next), shape: shapeHash(screen.path, screen.tree), tree: masked(screen.tree), ...(blocked ? { blocked } : {}), ...rest });
+      steps.push({ op: choice.op, label: acts[i].chosen ?? acts[i].act.op, xhr, delta: hold.active ? null : deltaOf(data, next), change: hold.active ? null : changeOf(data, next), shape: shapeHash(screen.path, screen.tree), tree: masked(screen.tree), ...(blocked ? { blocked } : {}), ...rest });
       data = next;
       if (done.stop) {
         break;
@@ -246,7 +246,8 @@ export function pickRuns(records, args, info) {
 // 1 回ぶんを確かめる。返すのは { run, forms: { 形: { tried, notes, findings } }, controlError }
 async function checkRun(app, args, browser, run, forms, wait) {
   const a = await walk(app, browser, run, { wait });
-  const b = a.startDiffers || a.error || a.missing ? a : await walk(app, browser, run, { wait });
+  // 始めの画面が記録と違っても、対照は 2 回流す（1 回だけだと、回ごとに変わる画面の部分やデータの欄を見分けられない）
+  const b = a.error || a.missing ? a : await walk(app, browser, run, { wait });
   for (const c of [a, b]) {
     if (c.error) return { controlError: `対照の回が止まった: ${c.error}` };
     if (c.missing) return { controlError: `対照の回で、${c.missing.step + 1} 手目の対象が見つからない（${c.missing.target}）` };
@@ -256,6 +257,14 @@ async function checkRun(app, args, browser, run, forms, wait) {
   const result = { ...(a.startDiffers ? { startDiffers: true } : {}), plan: { late: plan.late, reversed: plan.reversed, writes: plan.writes, stableShape: plan.stableShape.length, steps: a.steps.length }, forms: {} };
   const label = (i) => `${i + 1} 手目 ${a.steps[i].label}`;
   const fresh = (found) => newFindings(found, controls);
+  // 行の数は同じで、変わった行の数か中身だけが違う指摘を確かめ直す。同じ形をもう 1 回と、対照をもう 1 回流す。
+  // 試した回の違いがくり返し、対照が揺れなければ壊れ。どちらかが外れれば、アプリが回ごとに違う中身を書く（乱数など）として記録だけ
+  const confirmWrite = async (f, i) => {
+    const hook = f.kind === "double-action" ? doubleAt() : navigateAt();
+    const again = (await walk(app, browser, run, { hooks: { [i]: hook }, until: i, wait })).steps[i];
+    const third = (await walk(app, browser, run, { until: i, wait })).steps[i];
+    return confirmWriteFinding(f, a.steps[i], again, third, label(i), stableKeys(a.steps[i].change, b.steps[i].change));
+  };
 
   if (forms.has("late-response")) {
     const hooks = {};
@@ -299,11 +308,16 @@ async function checkRun(app, args, browser, run, forms, wait) {
         continue;
       }
       const what = form === "double-action" ? s.second : s.moved;
-      tried.push(`${label(i)}: ${what}。データ ${deltaText(s.delta)}（対照 ${deltaText(a.steps[i].delta)}）`);
+      tried.push(`${label(i)}: ${what}。データ ${changeText(s.change)}（対照 ${changeText(a.steps[i].change)}）`);
       findings.push(...fresh(p.findings));
       if (!/問い合わせがない/.test(what)) {
-        const f = writeFinding(form, a.steps[i].delta, s.delta, label(i));
-        if (f) findings.push({ step: i, ...f });
+        const stable = stableKeys(a.steps[i].change, b.steps[i].change);
+        const f = writeFinding(form, a.steps[i], s, label(i), stable);
+        if (f?.soft && KINDS[f.kind] === "break") {
+          findings.push({ step: i, ...(await confirmWrite(f, i)) });
+        } else if (f) {
+          findings.push({ step: i, kind: f.kind, detail: f.detail });
+        }
       }
     }
     result.forms[form] = { tried, findings };
