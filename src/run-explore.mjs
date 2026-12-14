@@ -37,7 +37,7 @@ import { apiOriginsOf, appInfo, canCarry, openFor, snapshotOf } from "./app.mjs"
 import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText } from "./decide.mjs";
 import { pickDetour, runDetour } from "./detour.mjs";
-import { isWrite, markNovel, pickAction, shrink, signatureOf, valuePool } from "./explore.mjs";
+import { isWrite, markNovel, newMemo, pickAction, shrink, signatureOf, valuePool } from "./explore.mjs";
 import { KINDS, breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { randomOf } from "./random.mjs";
 import { actOf, choiceOf, masked, shapeHash } from "./replay.mjs";
@@ -174,6 +174,8 @@ async function segment(app, browser, n, o) {
   const steps = [];
   const findings = [];
   const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
+  // 部品を選んだ回数は区切りをまたいで持つ。前の手で打った欄は、開き直したので忘れる
+  o.memo.last = null;
   // 始めの画面は、速い区切りでも落ち着くのを待って読む（再生で、始めの画面を比べる）
   let screen = await screenForChoice(page, o.wait);
   const origin = originOf(page.url());
@@ -203,8 +205,9 @@ async function segment(app, browser, n, o) {
         lastChange = d.lastChange;
         collect(step, d.findings);
         await after({ step, before, chosen: d.label, ...(act ? { act } : {}), detour: pick.kind, outcome: d.outcome });
+        o.memo.last = null;
       } else {
-        const choice = pickAction(o.random, screen, await pace.nav(page), o.pool);
+        const choice = pickAction(o.random, screen, await pace.nav(page), o.pool, o.memo);
         if (!choice) {
           break;
         }
@@ -401,6 +404,7 @@ export async function runExplore(app, args, { out } = {}) {
   let used = 0;
   let n = 0;
   let data = null;
+  const memo = newMemo();
   let result;
   try {
     for (const phase of phases) {
@@ -410,7 +414,7 @@ export async function runExplore(app, args, { out } = {}) {
         n += 1;
         const kind = phase.kinds[k % phase.kinds.length];
         const keep = carry && kind === "fast";
-        const out = await segment(app, browser, n, { info, api, pool, wait, fastWait, kind, detourRate, deadline, limit: Math.min(sizes[kind], phase.total - inPhase), random: randomOf(seed * 100000 + n), carry: keep, data: keep ? data : null });
+        const out = await segment(app, browser, n, { info, api, pool, wait, fastWait, kind, detourRate, deadline, limit: Math.min(sizes[kind], phase.total - inPhase), random: randomOf(seed * 100000 + n), memo, carry: keep, data: keep ? data : null });
         const run = out.run;
         // 壊れが出たか、道具の誤りで止まった区切りのあとは、データを初めに戻す（壊れたデータのまま、同じ例外がくり返し出るのを
         // 避ける。2026-12-13、開き直さずに 10 分流した回で、同じ例外が 553 回出た）

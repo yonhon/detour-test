@@ -1,5 +1,5 @@
 // 広く探す（src/run-explore.mjs）の、ブラウザーを使わない部品。手の選び方、打つ値、新しい書き込みの見分け、手の縮め方。
-import { masked } from "./replay.mjs";
+import { actOf, findTarget, masked } from "./replay.mjs";
 
 // 打つ値のうち、目的の値（values）でもでたらめな文字でもない、境目の値。空、数の端、ない日付、全角、HTML と引用符、長い文字
 export const EDGE_VALUES = ["", "0", "-1", "1.5", "99999999", "2026-02-30", "テスト", "<b>x</b>", "'\"", "x".repeat(40)];
@@ -71,10 +71,50 @@ export function pickValueFor(random, element, pool) {
 export const WEIGHTS = { back: 0.05, forward: 0.02, escape: 0.03, enter: 0.03 };
 
 // 次の手を選ぶ。screen は src/screen.mjs の screenForChoice の画面（押せない部品は operations が空）。nav は
-// { back, forward }（戻る・進むの行き先があるか）。返すのは src/act.mjs の perform に渡す形。選べる手がなければ null
+// { back, forward }（戻る・進むの行き先があるか）。返すのは src/act.mjs の perform に渡す形。選べる手がなければ null。
+// memo は探索のあいだ（区切りをまたいで）持つ覚え（newMemo）。used は部品ごとに選んだ回数、last は前の手で打った欄。
+// 渡さなければ、毎回新しい覚えで選ぶ（どの部品も同じ重みで、続けて打たない）
 export const APPEND = 0.2;
+// 前の手で打った欄がまだあれば、この割合で同じ欄に足して打つ（Bombadil は数の欄に 1〜5 桁を続けて足して打ち、桁がつながって
+// field_plan の作業の日数が 1 億日を超えた。detour は同じ欄に続けて打たず、10 分 × 5 回で作業の日数の欄に打った 16 回の
+// 値は 3253 が最大だった。2026-12-14）
+export const STREAK = 0.3;
 
-export function pickAction(random, screen, nav, pool) {
+export const newMemo = () => ({ used: new Map(), last: null });
+
+// 部品を選んだ回数の鍵。画面の場所と、役割と、数字と ID を伏せた名前
+const useKey = (screen, element) => JSON.stringify([masked(screen.path ?? ""), element.role, masked(element.name ?? "")]);
+
+// 部品の重み。選んだ回数が少ない部品ほど重い（field_plan の台帳では、工程作業日数の切り替えが品目の画面の 100 ほどの部品に
+// 埋もれ、10 分 × 5 回で 3 回しか押されなかった。2026-12-14）
+// 毎回かけると、同じ部品をくり返し押して起きる壊れが出にくくなり（10 分 × 5 回で、入力の窓のタブを切り替えて起きる A が 5 回から
+// 2 回に、null の split が 2 回から 0 回に）、重い画面を開く手が増えて 1 秒の手が 15〜22 から約 11 に減った。そのため半分の手だけ
+export const NOVEL = 0.5;
+const weightOf = (memo, screen, element) => 1 / Math.sqrt(1 + (memo.used.get(useKey(screen, element)) ?? 0));
+
+function typeAt(random, element, pool, append) {
+  const op = element.operations.includes("submit") && random() < 0.15 ? "submit" : "type";
+  return { op, target: { element, value: pickValueFor(random, element, pool), ...(append ? { append: true } : {}) } };
+}
+
+export function pickAction(random, screen, nav, pool, memo = newMemo()) {
+  const choice = choose(random, screen, nav, pool, memo);
+  const element = choice?.target?.element;
+  if (element) {
+    const key = useKey(screen, element);
+    memo.used.set(key, (memo.used.get(key) ?? 0) + 1);
+  }
+  memo.last = element && choice.op !== "tap" ? actOf(choice, screen.elements) : null;
+  return choice;
+}
+
+function choose(random, screen, nav, pool, memo) {
+  if (memo.last) {
+    const again = findTarget(screen.elements, memo.last);
+    if (again?.operations.includes("type") && random() < STREAK) {
+      return typeAt(random, again, pool, true);
+    }
+  }
   const r = random();
   let edge = 0;
   for (const op of Object.keys(WEIGHTS)) {
@@ -90,14 +130,23 @@ export function pickAction(random, screen, nav, pool) {
   if (targets.length === 0) {
     return nav.back ? { op: "back" } : null;
   }
-  const element = targets[Math.floor(random() * targets.length)];
+  // 回数の重みは NOVEL の割合の手だけにかけ、残りは同じ重みで選ぶ
+  const novel = random() < NOVEL;
+  const weights = targets.map((element) => (novel ? weightOf(memo, screen, element) : 1));
+  let left = random() * weights.reduce((sum, weight) => sum + weight, 0);
+  let element = targets.at(-1);
+  for (let i = 0; i < targets.length; i += 1) {
+    left -= weights[i];
+    if (left < 0) {
+      element = targets[i];
+      break;
+    }
+  }
   // 打てる欄は、たいてい打つ（押すだけでは何も起きない欄が多い）
   if (element.operations.includes("type") && (!element.operations.includes("tap") || random() < 0.8)) {
-    const op = element.operations.includes("submit") && random() < 0.15 ? "submit" : "type";
     // 2 割は、欄を空にせず、今の値のうしろに足して打つ（人が中身を消さずに続けて打つ形。数の欄では桁がつながって大きな数に
     // なる。Bombadil は欄を空にせずに打ち、field_plan の作業の日数が 1 億日を超えて例外になった。2026-12-14）
-    const append = random() < APPEND;
-    return { op, target: { element, value: pickValueFor(random, element, pool), ...(append ? { append: true } : {}) } };
+    return typeAt(random, element, pool, random() < APPEND);
   }
   return { op: "tap", target: { element } };
 }

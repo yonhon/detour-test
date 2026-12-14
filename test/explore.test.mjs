@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
 import { launch } from "../src/browser.mjs";
-import { EDGE_VALUES, isWrite, markNovel, pickAction, pickValueFor, shrink, signatureOf, trimToNovel, valuePool, writeKey } from "../src/explore.mjs";
+import { EDGE_VALUES, isWrite, markNovel, newMemo, pickAction, pickValueFor, shrink, signatureOf, STREAK, trimToNovel, valuePool, writeKey } from "../src/explore.mjs";
 import { watchPage } from "../src/invariants.mjs";
 import { randomOf } from "../src/random.mjs";
 import { actOf, choiceOf } from "../src/replay.mjs";
@@ -36,6 +36,45 @@ test("手は、戻る・進むを行き先があるときだけ選び、打つ�
   // 押せる部品がなければ、戻るか、何もしない
   assert.deepEqual(pickAction(() => 0.9, { elements: [] }, { back: true }, []), { op: "back" });
   assert.equal(pickAction(() => 0.9, { elements: [] }, { back: false }, []), null);
+});
+
+// 選んだ回数だけを写した覚え（前に打った欄は持たない）
+const newMemoWith = (memo) => ({ used: new Map(memo.used), last: null });
+
+test("覚えを渡すと、選んだ回数の少ない部品を選びやすく、前に打った欄には続けて足して打つ", () => {
+  // 押してばかりの 9 個の部品と、まだ押していない 1 個の切り替え（名前の数字は伏せて数えるので、名前は文字で分ける）
+  const buttons = Array.from({ length: 9 }, (_, i) => element(`e${i + 1}`, "button", `Row ${"ABCDEFGHI"[i]}`, ["tap"]));
+  const screen = { path: "/#master/crops", elements: [...buttons, element("e10", "tab", "Days", ["tap"])] };
+  const memo = newMemo();
+  const random = randomOf(3);
+  for (let i = 0; i < 900; i += 1) {
+    pickAction(random, { ...screen, elements: buttons }, { back: false }, [], memo);
+  }
+  let tabs = 0;
+  for (let i = 0; i < 100; i += 1) {
+    const choice = pickAction(random, screen, { back: false }, [], newMemoWith(memo));
+    if (choice.target?.element.name === "Days") tabs += 1;
+  }
+  // 同じ重みなら 1/10。回数の重みをかける半分の手では、選んだ回数が 100 回ほどの部品より 10 倍ほど重く、半分ほどが切り替え
+  assert.ok(tabs > 15 && tabs < 45, `tabs=${tabs}`);
+
+  // 前の手で打った欄が画面にあれば、STREAK の割合で同じ欄に足して打つ
+  const field = element("e1", "spinbutton", "", ["tap", "type"]);
+  const form = { path: "/#master/work-days", elements: [field, ...buttons] };
+  let streaks = 0;
+  let typed = 0;
+  const memo2 = newMemo();
+  for (let i = 0; i < 2000; i += 1) {
+    const typedBefore = memo2.last !== null;
+    const choice = pickAction(random, form, { back: false }, [], memo2);
+    if (typedBefore) {
+      typed += 1;
+      if (choice.target?.element === field && choice.target.append) streaks += 1;
+    }
+  }
+  assert.ok(streaks / typed > STREAK - 0.1 && streaks / typed < STREAK + 0.25, `${streaks}/${typed}`);
+  // 覚えを渡さなければ、続けて打たない（last を持たない）
+  assert.equal(pickAction(() => 0.99, form, { back: false }, []).op, "tap");
 });
 
 test("打つ値は欄の種類に合わせる。数の欄には主に数字、日付の欄には主に日付", () => {
@@ -223,7 +262,7 @@ test("戻るで起きる例外を見つけて縮め、書き込みの手に印�
   }
   const app = fixtureApp("", "Save a note.");
   // 速い区切りを 1 つ挟む（速い 40、ふつう 40、速い 40、確かめる 40）
-  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 80, "normal-minutes": 5, "normal-steps": 80, segment: 40, "fast-segment": 40, quiet: 100, shrink: 15 });
+  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 80, "normal-minutes": 5, "normal-steps": 80, segment: 40, "fast-segment": 40, quiet: 100, shrink: 20 });
   assert.ok(breaks.some((f) => f.kind === "exception" && /popped back/.test(f.detail)), "戻るの例外を見つける");
   const segments = runs.filter((r) => typeof r.run === "number");
   assert.ok(segments.some((r) => r.steps.some((s) => s.act?.op === "back")), "戻るを押す");
