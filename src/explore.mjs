@@ -31,6 +31,41 @@ export function pickValue(random, pool) {
   return randomString(random);
 }
 
+// 欄の種類に合う値。数の欄（spinbutton）に文字を打つと、欄は受け付けず値が変わらない（2026-12-14、field_plan で数の欄に
+// 打った 435 回のうち、数は 87 回だけだった）。Bombadil は数の欄には 1〜5 桁の数字を打ち、足して打つうちに作業の日数が
+// 1 億日を超えて例外を起こした
+const NUMBER_EDGES = ["0", "-1", "1.5", "99999999"];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_EDGES = ["2026-02-30", "1900-01-01", "2099-12-31"];
+
+const digits = (random) => String(Math.floor(random() * 10 ** (1 + Math.floor(random() * 5))));
+
+// 日付を days 日ずらす（ずらせなければ元のまま）
+function shiftDate(iso, days) {
+  const time = Date.parse(`${iso}T00:00:00Z`);
+  return Number.isNaN(time) ? iso : new Date(time + days * 864e5).toISOString().slice(0, 10);
+}
+
+// 部品に打つ値。数の欄には主に数字、日付の欄（今の値が日付か、名前に「日」や date を含む欄）には主に日付、ほかは pickValue
+export function pickValueFor(random, element, pool) {
+  const r = random();
+  if (element.role === "spinbutton") {
+    const numbers = pool.filter((value) => /^-?\d+(\.\d+)?$/.test(value));
+    if (r < 0.7) return digits(random);
+    if (r < 0.85) return NUMBER_EDGES[Math.floor(random() * NUMBER_EDGES.length)];
+    return numbers.length ? numbers[Math.floor(random() * numbers.length)] : digits(random);
+  }
+  const dated = ISO_DATE.test(element.value ?? "") || /日|date/i.test(element.name ?? "");
+  if (dated && r < 0.6) {
+    const dates = pool.filter((value) => ISO_DATE.test(value));
+    const q = random();
+    if (q < 0.4 && ISO_DATE.test(element.value ?? "")) return shiftDate(element.value, Math.floor(random() * 121) - 60);
+    if (q < 0.8 && dates.length) return dates[Math.floor(random() * dates.length)];
+    return DATE_EDGES[Math.floor(random() * DATE_EDGES.length)];
+  }
+  return pickValue(random, pool);
+}
+
 // 部品を選ばない手の割合。ブラウザーの戻る・進むは、行き先があるときだけ（field_plan の、入力の窓のタブの切り替えの確かめと
 // 戻るが重なる例外は、戻るを押して初めて起きた。2026-12-13、Bombadil）
 export const WEIGHTS = { back: 0.05, forward: 0.02, escape: 0.03, enter: 0.03 };
@@ -62,7 +97,7 @@ export function pickAction(random, screen, nav, pool) {
     // 2 割は、欄を空にせず、今の値のうしろに足して打つ（人が中身を消さずに続けて打つ形。数の欄では桁がつながって大きな数に
     // なる。Bombadil は欄を空にせずに打ち、field_plan の作業の日数が 1 億日を超えて例外になった。2026-12-14）
     const append = random() < APPEND;
-    return { op, target: { element, value: pickValue(random, pool), ...(append ? { append: true } : {}) } };
+    return { op, target: { element, value: pickValueFor(random, element, pool), ...(append ? { append: true } : {}) } };
   }
   return { op: "tap", target: { element } };
 }

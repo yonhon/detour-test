@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
 import { launch } from "../src/browser.mjs";
-import { EDGE_VALUES, isWrite, markNovel, pickAction, shrink, signatureOf, trimToNovel, valuePool, writeKey } from "../src/explore.mjs";
+import { EDGE_VALUES, isWrite, markNovel, pickAction, pickValueFor, shrink, signatureOf, trimToNovel, valuePool, writeKey } from "../src/explore.mjs";
 import { watchPage } from "../src/invariants.mjs";
 import { randomOf } from "../src/random.mjs";
 import { actOf, choiceOf } from "../src/replay.mjs";
@@ -36,6 +36,23 @@ test("手は、戻る・進むを行き先があるときだけ選び、打つ�
   // 押せる部品がなければ、戻るか、何もしない
   assert.deepEqual(pickAction(() => 0.9, { elements: [] }, { back: true }, []), { op: "back" });
   assert.equal(pickAction(() => 0.9, { elements: [] }, { back: false }, []), null);
+});
+
+test("打つ値は欄の種類に合わせる。数の欄には主に数字、日付の欄には主に日付", () => {
+  const pool = ["Cheese", "2026-11-09", "3"];
+  const random = randomOf(11);
+  const many = (element) => Array.from({ length: 2000 }, () => pickValueFor(random, element, pool));
+  const numbers = many({ role: "spinbutton", name: "Days" });
+  const numeric = numbers.filter((v) => /^-?\d+(\.\d+)?$/.test(v));
+  assert.equal(numeric.length, numbers.length, "数の欄には数だけを打つ");
+  assert.ok(numbers.some((v) => v.length === 5) && numbers.includes("99999999") && numbers.includes("3"));
+  const dates = many({ role: "textbox", name: "開始日", value: "2026-12-01" });
+  const share = dates.filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)).length / dates.length;
+  assert.ok(share > 0.55, `日付の欄は主に日付（${share}）`);
+  assert.ok(dates.some((v) => v !== "2026-11-09" && v.startsWith("2026-1")), "今の値の前後の日");
+  assert.ok(dates.includes("2026-02-30"));
+  // ほかの欄は今までどおり
+  assert.ok(many({ role: "textbox", name: "Note" }).includes("Cheese"));
 });
 
 test("目的の値を重ねずに集め、書き込みの問い合わせを見分ける", () => {
