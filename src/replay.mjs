@@ -28,9 +28,9 @@ export function actOf(choice, elements) {
   if (BARE.has(choice.op)) {
     return { op: choice.op };
   }
-  const { element, value } = choice.target;
+  const { element, value, append } = choice.target;
   const ordinal = elements.filter(sameKind(element.role, element.name)).indexOf(element);
-  return { op: choice.op, role: element.role, name: element.name, ordinal, ...(value === undefined ? {} : { value }) };
+  return { op: choice.op, role: element.role, name: element.name, ordinal, ...(value === undefined ? {} : { value }), ...(append ? { append: true } : {}) };
 }
 
 // 記録した手の対象を、今の画面の要素の表で探す。見つからなければ null
@@ -44,7 +44,7 @@ export function choiceOf(act, elements) {
     return { op: act.op };
   }
   const element = findTarget(elements, act);
-  return element ? { op: act.op, target: { element, ...(act.value === undefined ? {} : { value: act.value }) } } : null;
+  return element ? { op: act.op, target: { element, ...(act.value === undefined ? {} : { value: act.value }), ...(act.append ? { append: true } : {}) } } : null;
 }
 
 // 再生する手。記録の steps のうち、画面に何かをした手（選んだ手と寄り道）。

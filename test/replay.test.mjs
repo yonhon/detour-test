@@ -96,3 +96,11 @@ test("始めの画面が違えば、記録にだけある行と、いまだけ�
   const line = replayLine(RUN, { startDiffers: true, startDiff: d, steps: [], findings: [] });
   assert.match(line, /記録にだけある行: - alert: Welcome\n  いまだけある行: - button "Close"/);
 });
+
+test("足して打つ手は、記録の手と、再生する手の両方で append を持つ", () => {
+  const element = { role: "spinbutton", name: "Days" };
+  const act = actOf({ op: "type", target: { element, value: "9", append: true } }, [element]);
+  assert.deepEqual(act, { op: "type", role: "spinbutton", name: "Days", ordinal: 0, value: "9", append: true });
+  assert.equal(choiceOf(act, [element]).target.append, true);
+  assert.equal(actOf({ op: "type", target: { element, value: "9" } }, [element]).append, undefined);
+});

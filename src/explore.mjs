@@ -37,6 +37,8 @@ export const WEIGHTS = { back: 0.05, forward: 0.02, escape: 0.03, enter: 0.03 };
 
 // 次の手を選ぶ。screen は src/screen.mjs の screenForChoice の画面（押せない部品は operations が空）。nav は
 // { back, forward }（戻る・進むの行き先があるか）。返すのは src/act.mjs の perform に渡す形。選べる手がなければ null
+export const APPEND = 0.2;
+
 export function pickAction(random, screen, nav, pool) {
   const r = random();
   let edge = 0;
@@ -57,7 +59,10 @@ export function pickAction(random, screen, nav, pool) {
   // 打てる欄は、たいてい打つ（押すだけでは何も起きない欄が多い）
   if (element.operations.includes("type") && (!element.operations.includes("tap") || random() < 0.8)) {
     const op = element.operations.includes("submit") && random() < 0.15 ? "submit" : "type";
-    return { op, target: { element, value: pickValue(random, pool) } };
+    // 2 割は、欄を空にせず、今の値のうしろに足して打つ（人が中身を消さずに続けて打つ形。数の欄では桁がつながって大きな数に
+    // なる。Bombadil は欄を空にせずに打ち、field_plan の作業の日数が 1 億日を超えて例外になった。2026-12-14）
+    const append = random() < APPEND;
+    return { op, target: { element, value: pickValue(random, pool), ...(append ? { append: true } : {}) } };
   }
   return { op: "tap", target: { element } };
 }

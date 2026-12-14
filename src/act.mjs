@@ -132,8 +132,15 @@ export async function perform(page, screen, choice, { typed, fast = false } = {}
       // 候補を出さず、品目が決まらない（2026-12-13。fill で流し込むと、保存で「品目が空」になった）
       const settled = track(page);
       const kind = await loc.evaluate((el) => (el.tagName === "INPUT" ? el.type : ""), null, { timeout: limit });
+      // append（src/explore.mjs）は、欄を空にせず、欄の終わりへ移ってから打つ（今の値のうしろに足す）。日付などの流し込む欄は
+      // 足せないので、置き換える
+      const append = choice.target.append && !FILLED.has(kind);
       if (FILLED.has(kind)) {
         await loc.fill(choice.target.value, { timeout: limit });
+      } else if (append) {
+        await loc.focus({ timeout: limit });
+        await loc.press("End", { timeout: limit });
+        await loc.pressSequentially(choice.target.value, { delay: fast ? 0 : 10, timeout: limit });
       } else {
         await loc.fill("", { timeout: limit });
         await loc.pressSequentially(choice.target.value, { delay: fast ? 0 : 10, timeout: limit });
@@ -143,7 +150,8 @@ export async function perform(page, screen, choice, { typed, fast = false } = {}
         await typed(loc);
       }
       if (!fast) {
-        await checkKept(page, loc, choice.target.element, choice.target.value, shown, settled);
+        // 足して打ったときは、打ち終えた欄の値（前の値と打った値）が書き換わらないかを見る
+        await checkKept(page, loc, choice.target.element, append ? (shown ?? choice.target.value) : choice.target.value, shown, settled);
       }
       if (choice.op === "submit") {
         await loc.press("Enter", { timeout: limit });

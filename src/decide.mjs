@@ -171,5 +171,5 @@ export function actionText(choice) {
   // （2026-12-12 の g2）。今の状態は、要素の表で見る
   const { element, value } = choice.target;
   const name = `[${element.index}] ${element.role}${element.name ? ` ${JSON.stringify(element.name)}` : " (no name)"}${element.row === undefined ? "" : ` in row ${JSON.stringify(element.row)}`}`;
-  return `${choice.op} ${name}${value === undefined ? "" : ` <- ${JSON.stringify(value)}`}`;
+  return `${choice.op} ${name}${value === undefined ? "" : ` <- ${choice.target.append ? "+" : ""}${JSON.stringify(value)}`}`;
 }

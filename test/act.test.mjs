@@ -149,3 +149,34 @@ test("入れた値が、通信のあとで書き換わったら input-changed �
     await context.close();
   }
 });
+
+test("足して打つ手（append）は、欄を空にせず、今の値のうしろに打つ。数の欄でも、日付の欄は置き換える", async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.setContent(`<label>Days <input id="days" type="number" value="12"></label>
+<label>Note <input id="note" value="ab"></label>
+<label>When <input id="when" type="date" value="2026-12-01"></label>`);
+    const screen = await readScreen(page);
+    const el = (name) => screen.elements.find((e) => e.name === name);
+    for (const fast of [false, true]) {
+      await page.fill("#days", "12");
+      await page.fill("#note", "ab");
+      assert.equal(await perform(page, screen, { op: "type", target: { element: el("Days"), value: "345", append: true } }, { fast }), "ok");
+      assert.equal(await page.inputValue("#days"), "12345");
+      assert.equal(await perform(page, screen, { op: "type", target: { element: el("Note"), value: "cd", append: true } }, { fast }), "ok");
+      assert.equal(await page.inputValue("#note"), "abcd");
+      // 置き換える手は、今までどおり空にしてから打つ
+      assert.equal(await perform(page, screen, { op: "type", target: { element: el("Note"), value: "xy" } }, { fast }), "ok");
+      assert.equal(await page.inputValue("#note"), "xy");
+    }
+    assert.equal(await perform(page, screen, { op: "type", target: { element: el("When"), value: "2026-12-14", append: true } }), "ok");
+    assert.equal(await page.inputValue("#when"), "2026-12-14");
+  } finally {
+    await context.close();
+  }
+});
