@@ -128,6 +128,20 @@ document.getElementById("start").onclick = () => { ready = false; setTimeout(() 
 document.getElementById("finish").onclick = () => { if (!ready) throw new Error("finished before ready"); document.getElementById("status").textContent = "Finished"; };
 </script></body></html>`;
 
+// データが積み重なって初めて起きる壊れ。Add で数を 1 つ足して保存し（localStorage）、数が 12 以上で Show を押すと例外。
+// 速い区切りは 8 手なので、区切りごとにデータを初めに戻すと届かない
+const ACCUM = `<!DOCTYPE html><html><body>
+<h1>Accum</h1>
+<button id="add">Add</button>
+<button id="show">Show</button>
+<button>Red</button>
+<div role="status" id="status"></div>
+<script>
+const count = () => Number(localStorage.getItem("count") || 0);
+document.getElementById("add").onclick = () => { localStorage.setItem("count", count() + 1); document.getElementById("status").textContent = "Added " + count(); };
+document.getElementById("show").onclick = () => { if (count() >= 12) throw new Error("too many: " + count()); document.getElementById("status").textContent = "Count " + count(); };
+</script></body></html>`;
+
 let server = null;
 let base = "";
 let browser = null;
@@ -142,9 +156,9 @@ before(async () => {
   server = createServer((req, res) => {
     req.resume();
     req.on("end", () => {
-      if (req.url === "/" || req.url === "/races") {
+      if (req.url === "/" || req.url === "/races" || req.url === "/accum") {
         res.writeHead(200, { "content-type": "text/html" });
-        res.end(req.url === "/" ? PAGE : RACES);
+        res.end({ "/": PAGE, "/races": RACES, "/accum": ACCUM }[req.url]);
       } else if (req.url === "/api/data") {
         setTimeout(() => {
           res.writeHead(200, { "content-type": "application/json" });
@@ -227,4 +241,42 @@ test("速い区切りの壊れを、人の速さ・返事の遅れ・速いと�
   assert.equal(local.humanPace, false);
   assert.deepEqual(local.timing, []);
   assert.match(local.timingNote, /通信がなく|check-timing でも出ない/);
+});
+
+test("速い区切りでデータを持ち越し、積み重なって起きる壊れを、区切りの始めのデータから縮める", { timeout: 300000 }, async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  // dump を持つアプリ（localStorage の数を持ち越す）
+  const app = {
+    ...fixtureApp("accum", "Show the count."),
+    async fresh(_, { data } = {}) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const watcher = watchPage(page);
+      await page.goto(base + "accum");
+      await page.evaluate((value) => (value === null ? localStorage.clear() : localStorage.setItem("count", value)), data ?? null);
+      await page.reload();
+      return { context, page, watcher };
+    },
+    dump: (page) => page.evaluate(() => localStorage.getItem("count") ?? "0"),
+  };
+  const options = { minutes: 5, steps: 120, "normal-minutes": 0, "fast-segment": 8, shrink: 10 };
+  const { runs, breaks } = await runExplore(app, options);
+  assert.ok(breaks.some((f) => /too many/.test(f.detail)), "持ち越すと、数が 12 に届いて例外が出る");
+  const segments = runs.filter((r) => typeof r.run === "number");
+  // 前の区切りに壊れがなければ持ち越し、壊れが出たら初めに戻す
+  const broke = (r) => r.findings.some((f) => /too many/.test(f.detail));
+  segments.slice(1).forEach((r, i) => assert.equal(Boolean(r.startData || r.carried), !broke(segments[i]), `区切り ${r.run}`));
+  assert.ok(segments.every((r) => !r.startData || r.findings.some((f) => /too many/.test(f.detail))), "始めのデータは、壊れの出た区切りにだけ残す");
+  const small = runs.find((r) => r.shrunk && /too many/.test(r.shrunk.finding));
+  assert.ok(small, "縮めた");
+  assert.ok(Number(small.startData) >= 11, `縮めた回も、区切りの始めのデータで開く（${small.startData}）`);
+  assert.ok(small.steps.length <= 2, small.steps.map((s) => s.chosen).join(" / "));
+  assert.equal(small.shrunk.humanPace, true);
+  // 持ち越さなければ届かない
+  const reset = await runExplore(app, { ...options, carry: 0 });
+  assert.ok(!reset.breaks.some((f) => /too many/.test(f.detail)));
+  assert.ok(reset.runs.every((r) => !r.startData && !r.carried));
 });

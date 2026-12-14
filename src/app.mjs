@@ -7,7 +7,8 @@
 //     goals        目的（{ g1: { text, values, reached(page), checks, start } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）。
 //                  start(page) はなくてもよい。fresh で開いたあと、その目的の始めの場所（タブや画面）へ移る手順。trial・replay・
 //                  check-timing・check-goals は、どれも fresh のあとにこれを流してから始める（openFor）
-//     fresh(browser, { fault })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
+//     fresh(browser, { fault, data })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
+//                  data は dump が返した文字（あれば、作り物のデータの代わりにそれを入れて開く。dump がなければ渡さない）。
 //                  watcher は、ページを作った直後に src/invariants.mjs の watchPage(page) で作る（開く途中のエラーも拾う）。
 //                  ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む）
 //     ready(page, { timeout, soft })  読み直したあとに、画面が出そろうまで待つ。soft なら、待ち切れても投げない
@@ -20,6 +21,8 @@
 //     apiOrigins()    画面と別の出どころにある、アプリの API の出どころの並び（["http://127.0.0.1:55321"] など）。
 //                     返事の時期の確かめ（src/run-timing.mjs）は、画面の出どころとこれらへの問い合わせを止めて数える。
 //                     なければ画面の出どころだけ（Supabase のように API が別のポートにあるアプリでは、何も止まらない）
+//     dump(page)      保存したデータの全体（履歴の表も入れる）を 1 つの文字で返す。fresh の data に渡すと、同じデータで開ける。
+//                     あると、広く探す（src/run-explore.mjs）の速い区切りが、データを初めに戻さず次の区切りへ持ち越す
 //     faults          壊れの確かめの感度を見る手順（src/run-fault-check.mjs）。なければ、そのコマンドは使えない
 //     faultsReady(page)  壊れを仕込む差分が当たっているか。当たっていなければ、壊れの確かめを止める
 
@@ -38,6 +41,7 @@ const OPTIONAL = {
   apiOrigins: "function",
   faults: "object",
   faultsReady: "function",
+  dump: "function",
 };
 
 // 部品の形を確かめる。足りない・形の違う部品があれば、まとめて投げる
@@ -99,6 +103,9 @@ export async function openFor(app, browser, goal, options = {}) {
 
 // アプリの API の出どころ（画面の出どころのほかに）。URL を出どころに揃える
 export const apiOriginsOf = (app) => (typeof app.apiOrigins === "function" ? app.apiOrigins().map((url) => new URL(url).origin) : []);
+
+// データを持ち越せるか（dump があるか）
+export const canCarry = (app) => typeof app.dump === "function";
 
 // データの写しがあるか、元に戻すの確かめができるか
 export const hasData = (app) => typeof app.snapshot === "function";

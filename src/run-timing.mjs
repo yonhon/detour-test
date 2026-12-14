@@ -38,7 +38,8 @@ const statusesOf = async (page) => (await readScreen(page).catch(() => ({ status
 // until があれば、その手で止める。返すのは { steps: [{ op, outcome, xhr, delta, change, shape, tree, ... }], findings, ... }
 async function walk(app, browser, run, { hooks = {}, until = Infinity, wait = {} } = {}) {
   const calm = (p) => settle(p, wait);
-  const { context, page, watcher } = await openFor(app, browser, app.goals[run.goal]);
+  // データを持ち越した区切り（src/run-explore.mjs）は、その区切りの始めのデータで開く
+  const { context, page, watcher } = await openFor(app, browser, app.goals[run.goal], { data: run.startData });
   const api = apiOriginsOf(app);
   const hold = await installHold(page, api);
   const counter = countRequests(page, api);

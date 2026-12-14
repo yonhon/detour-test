@@ -92,8 +92,14 @@ export async function snapshot(page) {
   }
 }
 
-// 新しい文脈で、作り物のデータを入れてから開く。init は、ページを開くたびにアプリの前に流すスクリプト
-export async function fresh(browser, { init } = {}) {
+// 保存したデータの全体（localStorage の文字のまま）。手元の Supabase の版は持たない（DB の表を戻す手順がない）
+export async function dump(page) {
+  return page.evaluate((key) => localStorage.getItem(key), LOCAL_KEY);
+}
+
+// 新しい文脈で、作り物のデータ（data があれば、dump が返したデータ）を入れてから開く。init は、ページを開くたびにアプリの前に
+// 流すスクリプト
+export async function fresh(browser, { init, data } = {}) {
   const base = await origin();
   const allowed = [base, ...apiOrigins()];
   if (DB) {
@@ -124,7 +130,7 @@ export async function fresh(browser, { init } = {}) {
     await page.evaluate(([key, value]) => {
       localStorage.clear();
       localStorage.setItem(key, value);
-    }, [LOCAL_KEY, JSON.stringify(recordSeed())]);
+    }, [LOCAL_KEY, data ?? JSON.stringify(recordSeed())]);
     await page.goto(`${base}/index.html?local=1&strict=1`, { waitUntil: "load" });
   }
   await ready(page);
@@ -145,5 +151,5 @@ export default {
   snapshot,
   undo: { undo: "Control+z", redo: "Control+y" },
   version,
-  ...(DB ? { apiOrigins } : {}),
+  ...(DB ? { apiOrigins } : { dump }),
 };

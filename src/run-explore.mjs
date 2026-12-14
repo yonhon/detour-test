@@ -28,10 +28,12 @@
 //   --quiet         ふつうの区切りで、画面が落ち着いたとみるまでのミリ秒（既定 200。src/screen.mjs の settle は 750）
 //   --detour        確かめる区切りで、寄り道する手の割合（既定 0.2）
 //   --shrink        1 つの壊れを縮めるときに試す回数の上限（既定 20。0 で縮めない）
+//   --carry         速い区切りで、データを次の区切りへ持ち越すか（既定 1。0 で区切りごとに初めに戻す。アプリが dump を持つとき
+//                   だけ。持ち越した区切りは、始めのデータを記録の回の startData に残し、縮める・再生するときもそれで開く）
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
-import { apiOriginsOf, appInfo, openFor, snapshotOf } from "./app.mjs";
+import { apiOriginsOf, appInfo, canCarry, openFor, snapshotOf } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText } from "./decide.mjs";
 import { pickDetour, runDetour } from "./detour.mjs";
@@ -164,7 +166,8 @@ const navOf = (page) =>
 
 // 区切りを 1 つ流す。返すのは記録の回の形（src/run-trial.mjs と同じ。driver は explore、goal は null）
 async function segment(app, browser, n, o) {
-  const { context, page, watcher } = await openFor(app, browser, null);
+  // 持ち越すデータ（o.data）があれば、それで開く。記録の回に残し、縮めるときも再生するときも同じデータで開く
+  const { context, page, watcher } = await openFor(app, browser, null, o.data ? { data: o.data } : {});
   const writes = countWrites(page, o.api);
   const pace = paceOf(o.kind, o);
   const checked = o.kind === "checked";
@@ -174,7 +177,7 @@ async function segment(app, browser, n, o) {
   // 始めの画面は、速い区切りでも落ち着くのを待って読む（再生で、始めの画面を比べる）
   let screen = await screenForChoice(page, o.wait);
   const origin = originOf(page.url());
-  const run = { app: o.info, driver: "explore", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), steps, findings };
+  const run = { app: o.info, driver: "explore", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), ...(o.data ? { startData: o.data } : {}), steps, findings };
   let data = checked ? await snapshotOf(app, page) : null;
   let lastChange = null;
   writes.take();
@@ -231,14 +234,17 @@ async function segment(app, browser, n, o) {
   }
   run.seconds = (Date.now() - begun) / 1000;
   collect(steps.length, watcher.drain());
+  // 次の区切りへ持ち越すデータ（記録の回には入れない）
+  const endData = o.carry ? await app.dump(page).catch(() => null) : null;
   await context.close();
-  return run;
+  return { run, endData };
 }
 
 // 手の並びを新しく開いて流し、sig の指摘が出たかを見る。pace は paceOf の速さ。
 // 返すのは { ok, findings }。対象が見つからない手があれば、出なかったとみる
-async function reproduces(app, browser, steps, sig, pace, wait) {
-  const { context, page, watcher } = await openFor(app, browser, null);
+// data は区切りの始めのデータ（持ち越した区切りだけ）
+async function reproduces(app, browser, steps, sig, pace, wait, data) {
+  const { context, page, watcher } = await openFor(app, browser, null, data ? { data } : {});
   const checked = steps.some((step) => step.detour);
   const found = [];
   const hit = () => found.some((f) => signatureOf(f) === sig);
@@ -335,20 +341,20 @@ async function shrinkBreaks(app, browser, runs, o) {
         continue;
       }
       const prefix = run.steps.filter((step) => step.step <= f.step);
-      const first = await reproduces(app, browser, prefix, sig, pace, o.wait);
+      const first = await reproduces(app, browser, prefix, sig, pace, o.wait, run.startData);
       if (!first.ok) {
         lines.push(`- ${sig}: ${where}。同じ ${prefix.length} 手を流し直しても出なかった（その回だけ。縮めない）`);
         continue;
       }
-      const { items, tries } = await shrink(prefix, async (list) => (await reproduces(app, browser, list, sig, pace, o.wait)).ok, o.budget);
-      const again = await reproduces(app, browser, items, sig, pace, o.wait);
+      const { items, tries } = await shrink(prefix, async (list) => (await reproduces(app, browser, list, sig, pace, o.wait, run.startData)).ok, o.budget);
+      const again = await reproduces(app, browser, items, sig, pace, o.wait, run.startData);
       const steps = items.map((step, i) => ({ ...step, step: i + 1 }));
       suffix += 1;
       const id = `${run.run}m${suffix > 1 ? suffix : ""}`;
       // 縮めた回は、人の速さで再生する記録（速い区切りの印は外す。check-timing にも渡せる）
       const { fast: _, checked: __, novel: ___, seconds: ____, ...rest } = run;
       const record = { ...rest, run: id, steps, findings: again.findings.map((x) => ({ step: steps.length, ...x })) };
-      const verdict = { humanPace: (await reproduces(app, browser, items, sig, human, {})).ok };
+      const verdict = { humanPace: (await reproduces(app, browser, items, sig, human, {}, run.startData)).ok };
       if (!verdict.humanPace) {
         if (steps.some((step) => step.detour)) {
           verdict.timingNote = "寄り道を含むので、check-timing に掛けられない";
@@ -380,6 +386,8 @@ export async function runExplore(app, args, { out } = {}) {
   const fastWait = Number(args["fast-wait"] ?? 50);
   const detourRate = Number(args.detour ?? 0.2);
   const budget = Number(args.shrink ?? 20);
+  // 速い区切りで、データを初めに戻さず次の区切りへ持ち越すか（アプリが dump を持つときだけ。--carry 0 で戻す）
+  const carry = canCarry(app) && Number(args.carry ?? 1) !== 0;
   const pool = valuePool(app);
   const api = apiOriginsOf(app);
   const browser = await launchFor(app);
@@ -392,6 +400,7 @@ export async function runExplore(app, args, { out } = {}) {
   const begun = Date.now();
   let used = 0;
   let n = 0;
+  let data = null;
   let result;
   try {
     for (const phase of phases) {
@@ -400,7 +409,18 @@ export async function runExplore(app, args, { out } = {}) {
       for (let k = 0; Date.now() < deadline && inPhase < phase.total; k += 1) {
         n += 1;
         const kind = phase.kinds[k % phase.kinds.length];
-        const run = await segment(app, browser, n, { info, api, pool, wait, fastWait, kind, detourRate, deadline, limit: Math.min(sizes[kind], phase.total - inPhase), random: randomOf(seed * 100000 + n) });
+        const keep = carry && kind === "fast";
+        const out = await segment(app, browser, n, { info, api, pool, wait, fastWait, kind, detourRate, deadline, limit: Math.min(sizes[kind], phase.total - inPhase), random: randomOf(seed * 100000 + n), carry: keep, data: keep ? data : null });
+        const run = out.run;
+        // 壊れが出たか、道具の誤りで止まった区切りのあとは、データを初めに戻す（壊れたデータのまま、同じ例外がくり返し出るのを
+        // 避ける。2026-12-13、開き直さずに 10 分流した回で、同じ例外が 553 回出た）
+        data = keep && !run.error && !run.findings.some(isBreak) ? out.endData : null;
+        // 始めのデータは、壊れの出た区切り（縮めて流し直す）にだけ残す。履歴の表が積み重なり、field_plan では 1 分で 1 区切り
+        // 76 KB になった。ほかの区切りには印だけ付ける（再生すると、作り物のデータで開くので、記録とずれうる）
+        if (run.startData && !run.findings.some(isBreak)) {
+          delete run.startData;
+          run.carried = true;
+        }
         used += run.steps.length;
         inPhase += run.steps.length;
         // 速い区切りは check-timing の道筋にしないので、新しい書き込みの印も付けない
@@ -413,7 +433,7 @@ export async function runExplore(app, args, { out } = {}) {
         save(runs);
         const breaks = run.findings.filter(isBreak).length;
         const written = run.steps.filter((step) => step.writes).length;
-        console.log(`区切り ${n}${SEGMENT_NAMES[kind]}: ${run.steps.length} 手、${run.seconds.toFixed(0)} 秒、書き込み ${written} 手（新しい ${novel.length}）、壊れ ${breaks}${run.error ? `、道具の誤りで止まった: ${run.error}` : ""}`);
+        console.log(`区切り ${n}${SEGMENT_NAMES[kind]}${run.startData || run.carried ? "（データを持ち越し）" : ""}: ${run.steps.length} 手、${run.seconds.toFixed(0)} 秒、書き込み ${written} 手（新しい ${novel.length}）、壊れ ${breaks}${run.error ? `、道具の誤りで止まった: ${run.error}` : ""}`);
         if (run.steps.length === 0 && (run.error || sizes[kind] === 0)) {
           break;
         }

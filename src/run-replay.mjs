@@ -18,7 +18,7 @@ import { screenForChoice, settle } from "./screen.mjs";
 
 async function replay(app, args, browser, run) {
   const goal = app.goals[run.goal];
-  const { context, page, watcher } = await openFor(app, browser, goal, { fault: args.fault });
+  const { context, page, watcher } = await openFor(app, browser, goal, { fault: args.fault, data: run.startData });
   // 記録した回と同じ通信の遅れで流す（--latency で変えられる）
   await slowNetwork(page, Number(args.latency ?? run.latency ?? 0));
   // 寄り道つきの回（detour と、広く探す回の確かめる区切り）は、寄り道の確かめもくり返す
@@ -113,6 +113,9 @@ export async function runReplay(app, args, file) {
         if (!hasActs(run)) {
         console.log(`再生 ${run.driver} ${run.goal} run${run.run}: 手の形（act）がない記録なので、再生できない（2026-12-12 の結果 12 までの記録）`);
         continue;
+      }
+      if (run.carried && !run.startData) {
+        console.log(`再生 ${run.driver} ${run.goal ?? "-"} run${run.run}: 前の区切りから持ち越したデータで始めた区切りで、そのデータを残していない（壊れの出た区切りだけ残す）。作り物のデータで開くので、記録とずれうる`);
       }
       const r = await replay(app, args, browser, run);
       replayed.push({ ...run, result: r.result ?? "tool-error", findings: r.findings });
