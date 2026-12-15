@@ -24,7 +24,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 node detour.mjs verify fit     --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]
 node detour.mjs verify goals   --app actual [--goals g4,g5]
 node detour.mjs verify faults  --app actual [--faults reload-data,undo-wrong]
-node detour.mjs scenario       --app actual [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--baseline-runs 回数] [--seed 1]
+node detour.mjs scenario       --app actual [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--baseline-runs 回数] [--seed 1] [--look-around]
 node detour.mjs chaos          --app actual [--goals g1,g2] [--steps 15] [--runs 1] [--detour-rate 0.3] [--fault 名前] [--seed 1]
 node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--steps 上限] [--segment 40] [--seed 1] [--detour-rate 0.2] [--shrink 20]
 node detour.mjs replay         --app actual trials/actual/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
@@ -33,7 +33,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 
 アプリを試す 3 つは、目的に向かう道に混ぜる乱れの量で並ぶ（なし → 少し → すべて）。
 
-- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）と、比べる相手のでたらめ（`random`）を流し、迷い方を数えて比べる（分かりにくさを見る）。既定は両方で、`--drivers` で片方だけにできる。`--baseline-runs` はでたらめの回数（既定は `--runs`）。`jev` は `TYPESAFE_API_KEY` が要る。本体は `src/run-trial.mjs`。
+- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）と、比べる相手のでたらめ（`random`）を流し、迷い方を数えて比べる（分かりにくさを見る）。既定は両方で、`--drivers` で片方だけにできる。`--baseline-runs` はでたらめの回数（既定は `--runs`）。`jev` は `TYPESAFE_API_KEY` が要る。`--look-around` を付けると、始める前に始めの画面の部品を 1 つずつ押して、別の場所へ移る部品を覚えてから始める（既定は見回さず、初めて画面を見る利用者として測る。`src/places.mjs`）。本体は `src/run-trial.mjs`。
 - `chaos`: 目的に向かう Jev の途中に、寄り道（読み直し、元に戻してやり直す、窓を開いてキャンセルなど）を `--detour-rate` の割合で混ぜ、アプリを知らなくても使える確かめで照らす（下の「壊れないかを見る」）。`TYPESAFE_API_KEY` が要る。本体は `src/run-trial.mjs`（動かし手 `detour`）。
 - `fuzz`: 目的を持たずに、決めた時間のあいだ、でたらめな手を速く押し続けて壊れを探す（下の「広く探す」）。Jev は呼ばない。記録は `replay` と `replay --late` に渡せる。本体は `src/run-explore.mjs`。
 
@@ -86,6 +86,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter、ブラウザーの戻る）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。直前の操作の結果には、手のあとに出た知らせ、開いた窓・閉じた窓、新しく出た部品（8 個まで。多ければ数）を書く（`changeNote`）。
 - `src/report.mjs`: 結果のまとめ。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表と読み方、lostness、迷った手、途中の目印の表。
 - `src/milestones.mjs`: 目的の途中の目印（`milestones`）を、始めの画面と手のあとの画面ごとに調べる。下の「途中の目印」。
+- `src/places.mjs`: 通った場所の覚え書きと、始める前の見回し。窓の開いていない画面のうち、押せる部品の顔ぶれがそれまでの場所と大きく違う画面を場所として覚え、そこへ来た手と、そこにある部品の名前を Jev に渡す（`placesSeen`）。見回し（`--look-around`）は、始めの画面の部品を 1 つずつ新しい文脈で押し、窓を開かず、データも変えずに別の場所へ移る部品を覚えてから始める。
 - `src/invariants.mjs`: 壊れないかを見る確かめ（例外・コンソールのエラー・5xx を拾う、データの写しの違い、読み直し・元に戻す・窓のキャンセルの指摘）と、そのまとめ。
 - `src/detour.mjs`: 寄り道の確かめ（読み直し、元に戻してやり直す、窓を開いてキャンセル）をブラウザーで行う部品。アプリの部品（データの写し、待ち、元に戻すキー）を受け取る。
 - `src/act.mjs`: 手（押す、入れる、Escape、Enter、ブラウザーの戻る・進む）を行う部品。

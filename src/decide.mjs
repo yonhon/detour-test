@@ -137,8 +137,8 @@ function framed(lead, goal, rules, history) {
   return [lead, `Goal: ${goal.text}`, rules, `Recent actions:\n${recentLines(history)}`].join("\n\n");
 }
 
-// Jev に渡す state。要素の表、画面の文、通知、直前の操作。JSON にそのまま入る値だけ
-export function decisionState(app, goal, screen, history) {
+// Jev に渡す state。要素の表、画面の文、通知、直前の操作、通った場所（src/places.mjs。あれば）。JSON にそのまま入る値だけ
+export function decisionState(app, goal, screen, history, places = null) {
   return {
     app,
     goal: goal.text,
@@ -155,6 +155,9 @@ export function decisionState(app, goal, screen, history) {
       elements: screen.elements.map(({ nth, ...element }) => element),
     },
     recentActions: history.slice(-RECENT),
+    ...(places?.length
+      ? { placesSeen: { note: "Other screens you have already seen, how to get there, and controls found there. Go there when the goal needs those controls.", places } }
+      : {}),
   };
 }
 
@@ -187,8 +190,8 @@ const top = (answer, options, n = 3) =>
 
 // Jev に 2 段で尋ねる。返すのは { op, target?, terminal?, none?, asked: [問いごとの問いの文と答えの上位], state: Jev に渡した状態 }。
 // asked と state は記録に残す（あとで、Jev に何が見えていたかを確かめるため）
-export async function chooseWithJev(jev, app, goal, screen, space, history) {
-  const state = decisionState(app, goal, screen, history);
+export async function chooseWithJev(jev, app, goal, screen, space, history, places = null) {
+  const state = decisionState(app, goal, screen, history, places);
   const first = operationQuestion(goal, space, history);
   const a1 = await jev.choose(state, first.task, first.options);
   const asked = [{ question: "operation", task: first.task, choice: a1.choice, top: top(a1) }];
