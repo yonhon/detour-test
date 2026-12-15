@@ -1,11 +1,11 @@
 // 試しの本体。アプリの部品（src/app.mjs）を受け取り、動かし手（jev、random、detour）で目的に向かわせる。
 // 画面の読み上げの木から作った要素の表・画面の文・通知を Jev に渡し、2 段の問い（操作、対象）で選ばせる（src/screen.mjs、
 // src/decide.mjs）。寄り道つき（detour）は、寄り道を混ぜて壊れないかも確かめる（src/detour.mjs、src/invariants.mjs）。
-// コマンドは detour.mjs（README.md の「動かし方」）。
-//   --drivers は、流す動かし手（jev、random、detour）。既定は random。--driver は 1 つだけのときの古い書き方
-//   detour は、寄り道つきの Jev（--detour の割合、既定 0.3 で寄り道し、壊れないかを確かめる）。
+// コマンドは scenario（jev と random。既定は両方）と chaos（detour）（detour.mjs、src/cli.mjs。README.md の「動かし方」）。
+//   --drivers は、流す動かし手（jev、random、detour）。ここでの既定は random（コマンドの既定は src/cli.mjs）
+//   detour は、寄り道つきの Jev（--detour-rate の割合、既定 0.3 で寄り道し、壊れないかを確かめる）。記録の driver も detour
 //   どの動かし手でも、例外・コンソールのエラー・5xx は毎手拾う
-//   --random-runs は、でたらめの回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
+//   --baseline-runs は、でたらめ（比べる相手）の回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
 //   --fault は、壊れを仕込む差分を当てたときに、起こす壊れ（README.md の「壊れないかを見る」）
 //   --latency は、アプリを開いたあとの通信の遅れ（ミリ秒。既定 0）。記録に残し、再生でも同じ遅れで流す
 //   （src/browser.mjs の slowNetwork）。裏の読み込みが入れた値を書き換える形（src/act.mjs の入れた値の確かめ）は、
@@ -30,7 +30,7 @@ const STUCK = 5;
 
 // 試しを流す。args は src/args.mjs の parseArgs の形。out は記録とスクリーンショットを置くフォルダー。返すのは回ごとの結果
 export async function runTrial(app, args, { out }) {
-  const DRIVERS = (args.drivers ?? args.driver ?? "random").split(",");
+  const DRIVERS = (args.drivers ?? "random").split(",");
   for (const driver of DRIVERS) {
     if (driver !== "jev" && driver !== "random" && driver !== "detour") {
       throw new Error(`知らない動かし手です: ${driver}（jev、random、detour）`);
@@ -38,11 +38,11 @@ export async function runTrial(app, args, { out }) {
   }
   const LIMIT = Number(args.steps ?? 15);
   const RUNS = Number(args.runs ?? 1);
-  const RANDOM_RUNS = Number(args["random-runs"] ?? RUNS);
+  const RANDOM_RUNS = Number(args["baseline-runs"] ?? RUNS);
   const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
   const SEED = Number(args.seed ?? 1);
   const FAULT = args.fault; // 壊れを仕込む差分（patches/faults.patch）の壊れの名前。寄り道つき Jev が壊れに行き当たるかを見る
-  const DETOUR = Number(args.detour ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
+  const DETOUR = Number(args["detour-rate"] ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
 
   const goalIds = goalIdsOf(app, args.goals);
   // 目的ごとの乱数の種。目的の番号が g1 のような形なら、その数（2026-12-12 までの記録と同じ並び）。ほかは並びの順

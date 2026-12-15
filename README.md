@@ -4,7 +4,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 
 非公開で始めた試し（2026-12-12）。まだ使える形ではない。
 
-分かりにくさを見るほう（Jev を目的へ向かわせ、迷い方を数える）と、壊れないかを見るほう（寄り道をわざと混ぜて動かし、アプリを知らなくても使える確かめで照らす。下の「壊れないかを見る」）がある。
+分かりにくさを見るほう（`scenario`。Jev を目的へ向かわせ、迷い方を数える）と、壊れないかを見るほう（`chaos`。寄り道をわざと混ぜて動かし、アプリを知らなくても使える確かめで照らす。下の「壊れないかを見る」）がある。壊れは、目的を持たずにでたらめに速く押し続けて広く探すこともできる（`fuzz`。Jev は呼ばない）。
 
 初めて使う人は [docs/getting-started.md](docs/getting-started.md)（用意するもの、題材の Actual で一通り試す手順、自分のアプリの部品の書き方、結果の読み方）。
 
@@ -18,25 +18,46 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 
 ## 動かし方
 
-コマンドは `detour.mjs` 1 つで、試すアプリを `--app` で渡す（`trials/` の下のフォルダーの名前か、`app.mjs` のパス）。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
+コマンドは `detour.mjs` 1 つで、最初の語ですることを選ぶ（`node detour.mjs <すること> [引数]`）。試すアプリを `--app` で渡す（`trials/` の下のフォルダーの名前か、`app.mjs` のパス）。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
 
 ```
-node detour.mjs survey       --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]
-node detour.mjs trial        --app actual [--drivers jev,random,detour] [--goals g1,g2] [--steps 15] [--runs 1] [--random-runs 回数] [--seed 1] [--detour 0.3] [--fault 名前]
-node detour.mjs explore      --app actual [--minutes 10] [--steps 上限] [--segment 40] [--seed 1] [--quiet 200] [--detour 0.2] [--shrink 20]
-node detour.mjs replay       --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
-node detour.mjs check-goals  --app actual [--goals g4,g5]
-node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
-node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--forms late-response] [--goals g2]
+node detour.mjs verify fit     --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]
+node detour.mjs verify goals   --app actual [--goals g4,g5]
+node detour.mjs verify faults  --app actual [--faults reload-data,undo-wrong]
+node detour.mjs scenario       --app actual [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--baseline-runs 回数] [--seed 1]
+node detour.mjs chaos          --app actual [--goals g1,g2] [--steps 15] [--runs 1] [--detour-rate 0.3] [--fault 名前] [--seed 1]
+node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--steps 上限] [--segment 40] [--seed 1] [--detour-rate 0.2] [--shrink 20]
+node detour.mjs replay         --app actual trials/actual/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
+node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --late [--forms late-response] [--goals g2] [--only 1]
 ```
 
-- `survey`: Jev を使う前の下見（下の「下見」）。Jev は呼ばない。新しいアプリでは最初に流す。
-- `trial`: 動かし手（`jev`、`random`、`detour`）で目的に向かわせる（本体は `src/run-trial.mjs`）。`jev` と `detour` は `TYPESAFE_API_KEY` が要る。
-- `explore`: 目的を持たずに、決めた時間のあいだ速く押し続けて壊れを探す（下の「広く探す」）。Jev は呼ばない。記録は `replay` と `check-timing` に渡せる。
-- `replay`: 記録を、Jev を呼ばずに同じ手でくり返す（下の「記録を再生する」）。
-- `check-goals`: 目的の判定を、決まった手順で確かめる（下の「目的の判定を確かめる」）。Jev を流す前に流す。
-- `check-faults`: 壊れの確かめの感度を見る（下の「確かめの感度」）。アプリが壊れを仕込む手順（`faults`）を持つときだけ。
-- `check-timing`: 返事が人の操作より遅れて届いたときに壊れないかを、記録の道筋で見る（下の「返事の時期を確かめる」）。Jev は呼ばない。
+アプリを試す 3 つは、目的に向かう道に混ぜる乱れの量で並ぶ（なし → 少し → すべて）。
+
+- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）と、比べる相手のでたらめ（`random`）を流し、迷い方を数えて比べる（分かりにくさを見る）。既定は両方で、`--drivers` で片方だけにできる。`--baseline-runs` はでたらめの回数（既定は `--runs`）。`jev` は `TYPESAFE_API_KEY` が要る。本体は `src/run-trial.mjs`。
+- `chaos`: 目的に向かう Jev の途中に、寄り道（読み直し、元に戻してやり直す、窓を開いてキャンセルなど）を `--detour-rate` の割合で混ぜ、アプリを知らなくても使える確かめで照らす（下の「壊れないかを見る」）。`TYPESAFE_API_KEY` が要る。本体は `src/run-trial.mjs`（動かし手 `detour`）。
+- `fuzz`: 目的を持たずに、決めた時間のあいだ、でたらめな手を速く押し続けて壊れを探す（下の「広く探す」）。Jev は呼ばない。記録は `replay` と `replay --late` に渡せる。本体は `src/run-explore.mjs`。
+
+ほかの 2 つ:
+
+- `verify`: 道具の側を確かめる。Jev は呼ばない。`fit` は道具がアプリに合っているかの下見（下の「下見」。新しいアプリでは最初に流す）、`goals` は目的の判定（下の「目的の判定を確かめる」。Jev を流す前に流す）、`faults` は壊れの確かめの感度（下の「確かめの感度」。アプリが壊れを仕込む手順 `faults` を持つときだけ）。
+- `replay`: 記録を、Jev を呼ばずに同じ手でくり返す（下の「記録を再生する」）。`--late` を付けると、返事が人の操作より遅れて届いたときに壊れないかを、記録の道筋で見る（下の「返事の時期を確かめる」）。回を選ぶのは `--only`（回の番号）、`--goals`、`--drivers`。
+
+前の書き方も、しばらく受け付ける。新しい書き方を 1 行知らせてから流す。コマンドで使わない引数を渡すと、使えるものを挙げて止まる（`src/cli.mjs`）。下の「結果」の節は、前の書き方のまま残している。
+
+| 前の書き方 | 新しい書き方 |
+|---|---|
+| `survey` | `verify fit` |
+| `check-goals`、`check-faults` | `verify goals`、`verify faults` |
+| `trial --drivers jev,random`（既定の `random` だけも） | `scenario`（`--drivers random`） |
+| `trial --drivers detour` | `chaos` |
+| `explore` | `fuzz` |
+| `check-timing <記録.json>` | `replay <記録.json> --late` |
+| `--random-runs` | `--baseline-runs` |
+| `--detour`（割合） | `--detour-rate` |
+| `--normal-minutes`、`--normal-steps` | `--settled-minutes`、`--settled-steps` |
+| `replay`・`check-timing` の `--runs`（回を選ぶ） | `--only` |
+
+- 記録の動かし手の名前（`driver`）は、前のまま（`chaos` の回は `detour`、`fuzz` の回は `explore`）。`replay` の `--drivers` は、`chaos` と `fuzz` も受け付ける。
 - 前のコマンド（`node trials/actual/trial.mjs` など）は、`--app actual` を付けて `detour.mjs` を呼ぶだけのものとして残した。
 
 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
@@ -56,17 +77,18 @@ node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--form
 | `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |
 | `version()` | なくてよい | アプリの版。記録に残し、再生で版が違えば知らせる |
 | `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（Node のグローバルの playwright-core と、インストール済みの Chrome を自動で探す。環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME` で上書き） |
-| `apiOrigins()` | なくてよい | 画面と別の出どころにある、アプリの API の出どころの並び。`check-timing` は、これらへの問い合わせも止めて数える（field_plan の Supabase は別のポート） |
+| `apiOrigins()` | なくてよい | 画面と別の出どころにある、アプリの API の出どころの並び。`replay --late` は、これらへの問い合わせも止めて数える（field_plan の Supabase は別のポート） |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順と、壊れを仕込む差分が当たっているか（`trials/actual/faults.mjs`） |
 
-部品を書いたら、まず `survey` で下見をし、見立てに △ がないか（あれば、そのわけ）を見てから、`check-goals`、Jev の順に進む。始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
+部品を書いたら、まず `verify fit` で下見をし、見立てに △ がないか（あれば、そのわけ）を見てから、`verify goals`、Jev の順に進む。始める前に、回ごとに同じ状態から始められるか（前の回の操作が残らないか）と、作り物のデータだけかを確かめる。Actual のデモは開くたびに新しい家計簿を作るので、どちらも満たしていた。
 
 ## 中身
 
 - `detour.mjs`: コマンド（上の「動かし方」）。
-- `src/run-trial.mjs`、`src/run-replay.mjs`、`src/run-goal-check.mjs`、`src/run-fault-check.mjs`: コマンドの本体。アプリの部品だけを受け取る。
-- `src/run-survey.mjs`、`src/survey.mjs`: 下見の本体と、数えてまとめる部品。
-- `src/run-explore.mjs`、`src/explore.mjs`: 広く探す本体と、手の選び方・打つ値・新しい書き込みの見分け・手の縮め方（下の「広く探す」）。
+- `src/cli.mjs`: コマンドの形。最初の語と引数を、本体の名前と引数に直す（前の書き方も受け付ける）。
+- `src/run-trial.mjs`（`scenario`、`chaos`）、`src/run-replay.mjs`（`replay`）、`src/run-goal-check.mjs`（`verify goals`）、`src/run-fault-check.mjs`（`verify faults`）: コマンドの本体。アプリの部品だけを受け取る。
+- `src/run-survey.mjs`、`src/survey.mjs`: 下見（`verify fit`）の本体と、数えてまとめる部品。
+- `src/run-explore.mjs`、`src/explore.mjs`: 広く探す（`fuzz`）本体と、手の選び方・打つ値・新しい書き込みの見分け・手の縮め方（下の「広く探す」）。
 - `src/random.mjs`: 種から決まる乱数（でたらめの動かし手、寄り道、下見）。
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ（上の「新しいアプリを足す」）。
 - `src/browser.mjs`: ブラウザーの起動（playwright-core と Chrome を、このマシンのパスに頼らず探す）。
@@ -162,7 +184,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 Actual では、立ち上げてから次のコマンドで流す（目的ごとに新しい文脈で手順を 1 つずつ流す。g1〜g5 の 18 手順で約 2 分半）。指摘があれば終了コードが 1 になる。
 
 ```
-node detour.mjs check-goals --app actual [--goals g4,g5]
+node detour.mjs verify goals --app actual [--goals g4,g5]
 ```
 
 ```
@@ -202,7 +224,7 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 - 並べ表の読み方: 寄り道つきが寄り道なしより届かない目的は、寄り道のあと目的へ戻る手がかりが乏しい。
 - 流したあとに、壊れの数と一覧、記録だけの数と、多いコンソールのエラーを出す。
 - 道具の誤り（待ち切れなど）で止まった回は、`tool-error` として、そこまでの手と止まった場所を残し、届いた割合には数えない。
-- `input-changed` は、次の手が裏の読み込みの返る前に行われたときだけ起きる。道具は手のあとに画面が落ち着くのを待つので、Jev の流れではまず起きない（Grocy の Consume で、品目を選んですぐ数を入れると数が 1 に戻るが、1 秒の遅れを入れても Jev と同じ流れでは起きなかった）。`--latency`（ミリ秒）で通信に遅れを入れられる（記録に残し、再生も同じ遅れで流す）。この形を狙って起こすのは `check-timing`（下の「返事の時期を確かめる」）。
+- `input-changed` は、次の手が裏の読み込みの返る前に行われたときだけ起きる。道具は手のあとに画面が落ち着くのを待つので、Jev の流れではまず起きない（Grocy の Consume で、品目を選んですぐ数を入れると数が 1 に戻るが、1 秒の遅れを入れても Jev と同じ流れでは起きなかった）。`--latency`（ミリ秒）で通信に遅れを入れられる（記録に残し、再生も同じ遅れで流す）。この形を狙って起こすのは `replay --late`（下の「返事の時期を確かめる」）。
 
 ### 確かめの感度
 
@@ -217,17 +239,17 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 
 ```
 cd ../third_party/actual && git apply ../../detour-test/trials/actual/patches/faults.patch   # 立ち上げる前に
-node detour.mjs check-faults --app actual [--faults reload-data,undo-wrong]
+node detour.mjs verify faults --app actual [--faults reload-data,undo-wrong]
 cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches/faults.patch  # 終わったら
 ```
 
 - 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。差分が当たっていなければ止まる。
-- 寄り道つき Jev が壊れに行き当たるかは、`trial.mjs --drivers detour --fault 名前` で見る。
+- 寄り道つき Jev が壊れに行き当たるかは、`node detour.mjs chaos --app <アプリ> --fault 名前` で見る。
 - 5xx は、Actual のデモが自分のサーバーを使わないので、仕込めていない（確かめていない）。
 
 ## 下見
 
-新しいアプリで、Jev の費用を使う前に、この道具の試しがそのアプリで成り立つかを見る（`node detour.mjs survey --app <アプリ>`。Jev は呼ばない。Actual で 5 回 × 15 手、3〜8 分）。でたらめの手で画面を回り、次を数えて、見立て（○ と △）を出す。記録は `runs/survey-*.json`。
+新しいアプリで、Jev の費用を使う前に、この道具の試しがそのアプリで成り立つかを見る（`node detour.mjs verify fit --app <アプリ>`。Jev は呼ばない。Actual で 5 回 × 15 手、3〜8 分）。でたらめの手で画面を回り、次を数えて、見立て（○ と △）を出す。記録は `runs/survey-*.json`。
 
 | 見るもの | わけ | 目安 |
 |---|---|---|
@@ -241,13 +263,13 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 
 ## 広く探す
 
-目的を持たずに、決めた時間のあいだ、でたらめな手を速く続けて壊れを探す（`node detour.mjs explore --app <アプリ>`。Jev は呼ばない）。
+目的を持たずに、決めた時間のあいだ、でたらめな手を速く続けて壊れを探す（`node detour.mjs fuzz --app <アプリ>`。Jev は呼ばない）。
 field_plan で Bombadil が、detour のでたらめ（12 回、約 250 手）の見つけなかった例外を 5 種類見つけたのを受けて、Bombadil の
-やり方に倣った（`src/run-explore.mjs`、`src/explore.mjs`）。`trial` のでたらめは、Jev と比べる基準として残す。
+やり方に倣った（`src/run-explore.mjs`、`src/explore.mjs`）。`scenario` のでたらめは、Jev と比べる基準として残す。
 
 ```
-node detour.mjs explore --app <アプリ> [--minutes 10] [--steps 上限] [--normal-minutes 2] [--normal-steps 上限]
-  [--fast-segment 200] [--fast-wait 50] [--segment 40] [--seed 1] [--quiet 200] [--detour 0.2] [--shrink 20]
+node detour.mjs fuzz --app <アプリ> [--minutes 10] [--steps 上限] [--settled-minutes 2] [--settled-steps 上限]
+  [--fast-segment 200] [--fast-wait 50] [--segment 40] [--seed 1] [--quiet 200] [--detour-rate 0.2] [--shrink 20]
 ```
 
 - 手: 押す、打つ、Escape、Enter と、ブラウザーの戻る・進む（行き先があるときだけ）。打つ値は、半分が全部の目的の `values`、
@@ -260,31 +282,31 @@ node detour.mjs explore --app <アプリ> [--minutes 10] [--steps 上限] [--nor
 - 続けて打つ: 前の手で打った欄がまだあれば、3 割で同じ欄に足して打つ（Bombadil の打ち方に近く、数の欄の桁がつながる）。
   区切りで開き直したときと、寄り道のあとは、打った欄を忘れる。
 - 段: 先に速い区切りだけを `--minutes` 分（既定 10。Bombadil の 10 分と比べられる）、そのあと、ふつうの区切りと確かめる区切りを
-  交互に `--normal-minutes` 分（既定 2。0 で流さない）。`--steps` と `--normal-steps` は、それぞれの段の手の数の上限。速い区切りの
+  交互に `--settled-minutes` 分（既定 2。0 で流さない）。`--steps` と `--settled-steps` は、それぞれの段の手の数の上限。速い区切りの
   手の並びは、あとの段の道筋にしないので、段の順番は結果を変えない。
 - 区切り: 区切りごとに開き直し、区切りを 1 回ずつ記録する（`runs/explore-*.json`。`driver` は `explore`、`goal` は `null`）。
-  記録は `replay` と `check-timing` に渡せる。アプリの外へ出たら（外へのリンク）、戻る。
+  記録は `replay` と `replay --late` に渡せる。アプリの外へ出たら（外へのリンク）、戻る。
 - データの持ち越し（`--carry`、既定 1）: アプリが `dump` を持てば、速い区切りは開き直しても、前の区切りの終わりのデータで
   始める（Bombadil は 10 分のあいだ開き直さず、データが積み重なって初めて起きる壊れを見つけた）。壊れの出た区切りのあとは
-  初めに戻す。壊れの出た区切りは始めのデータ（`startData`）を記録に残し、縮める・再生する・`check-timing` はそのデータで開く。
+  初めに戻す。壊れの出た区切りは始めのデータ（`startData`）を記録に残し、縮める・再生する・`replay --late` はそのデータで開く。
   ほかの区切りは `carried` の印だけ（データは積み重なって大きくなる）。`--carry 0` で区切りごとに初めに戻す。
 - 速い区切り（`--fast-segment` 手、既定 200）: 画面が落ち着くのを待たず、DOM が変わるか `--fast-wait` ミリ秒（既定 50）たつまで
   待つだけで、次の手を選ぶ。当たり判定は残し、押せる部品はその点をマウスでそのまま押す（Playwright の確かめを待たない）。
-  マウスは右上へよけない。例外・5xx などだけを見る。記録の回に `fast: true` が付き、`check-timing` には使わない。
-- ふつうの区切り（`--segment` 手、既定 40）: 画面が落ち着いたとみるまでの待ちを 200 ミリ秒にする（`trial` は 750）。
-  `check-timing` の道筋になる。
+  マウスは右上へよけない。例外・5xx などだけを見る。記録の回に `fast: true` が付き、`replay --late` には使わない。
+- ふつうの区切り（`--segment` 手、既定 40）: 画面が落ち着いたとみるまでの待ちを 200 ミリ秒にする（`scenario`・`chaos` は 750）。
+  `replay --late` の道筋になる。
 - 確かめる区切り（`--segment` 手）: ふつうの区切りに、`--detour` の割合（既定 0.2）で寄り道の確かめ（読み直し、元に戻す、窓の
-  キャンセル）を足し、データの写しも見る。寄り道は道筋を変えるので、この区切りは `check-timing` には使わない。
+  キャンセル）を足し、データの写しも見る。寄り道は道筋を変えるので、この区切りは `replay --late` には使わない。
 - 書き込みの印: 手ごとに、返事の届いた書き込みの問い合わせ（アプリの出どころと `apiOrigins` への xhr・fetch の、GET・HEAD・
   OPTIONS でないもの）を数える。それまでの区切りに出ていない書き込みの手（同じ部品を同じ操作で使った手は同じとみる）に
-  `novelWrite` の印を付ける。`check-timing` は、印のある区切りだけを、最後の印の手までに切って使う（`--all` で全部を、切らずに）。
+  `novelWrite` の印を付ける。`replay --late` は、印のある区切りだけを、最後の印の手までに切って使う（`--all` で全部を、切らずに）。
   読み込みにも POST を使うアプリ（Supabase の RPC）では、読むだけの手にも印が付く。
 - 縮める: 壊れが出たら、出た手までの並びを新しく開いて流し直し、出るなら手を除いて縮める（delta debugging の除く側。
-  `--shrink` 回まで。見つけた区切りの速さで流す）。縮めた並びを人の速さ（待ち 750 ミリ秒）でも流し、出なければ `check-timing` に
+  `--shrink` 回まで。見つけた区切りの速さで流す）。縮めた並びを人の速さ（待ち 750 ミリ秒）でも流し、出なければ `replay --late` に
   掛ける。分け方は 3 つ: 「人の速さでも出る」「人の速さでは出ないが、返事が遅れると出る（形の名前）」「速いときだけ」（通信の
-  ない手や、寄り道を含む並びは `check-timing` で確かめられない。訳を添える）。ふつうと確かめる区切りで見つけたものは、最後を
+  ない手や、寄り道を含む並びは `replay --late` で確かめられない。訳を添える）。ふつうと確かめる区切りで見つけたものは、最後を
   「落ち着くのを待つ時間が短いときだけ」とする。
-  縮めた回は、区切りの番号に `m` を付けて同じ記録に入れる（`--drivers explore --runs 4m` で再生できる）。同じ見分け（種類と、
+  縮めた回は、区切りの番号に `m` を付けて同じ記録に入れる（`--drivers fuzz --only 4m` で再生できる）。同じ見分け（種類と、
   数字と ID を伏せた 1 行目）の指摘と、同じ手の指摘は、最初の 1 つだけ縮める。
 - 例外の場所: 例外の指摘には、スタックの上 3 段を `where`（報告の行に出す）、上 12 段までを `stack` として残す。縮めた壊れの
   報告では、見出しの行の下に「呼び出し:」として出す（同じ 1 行目の例外が、どこから呼ばれたかを分ける）。
@@ -311,10 +333,10 @@ node detour.mjs explore --app <アプリ> [--minutes 10] [--steps 上限] [--nor
 
 ## 記録を再生する
 
-`trial.mjs` の記録（`trials/actual/runs/*.json`）の回を、Jev もでたらめも呼ばずに同じ手でくり返す（e2e-inc/e2e の項目 5 に倣った）。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
+`scenario`・`chaos`・`fuzz` の記録（`trials/actual/runs/*.json`）の回を、Jev もでたらめも呼ばずに同じ手でくり返す（e2e-inc/e2e の項目 5 に倣った）。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
 
 ```
-node detour.mjs replay --app actual trials/actual/runs/<記録>.json [--goals g2] [--runs 1] [--drivers jev] [--fault 名前] [--force]
+node detour.mjs replay --app actual trials/actual/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
 ```
 
 - 記録は、手ごとに `act`（操作、対象の役割・名前・順番、入れた値）を持つ。対象は、要素の表の番号（`[e29]`）や木の中の位置ではなく、役割と名前と、役割が同じで名前の数字を伏せると同じ部品の中での順番で探す。番号と位置は、前に行が 1 つ増えるだけでずれる。2026-12-12 の結果 12 までの記録は `act` を持たないので、再生できない。
@@ -326,12 +348,12 @@ node detour.mjs replay --app actual trials/actual/runs/<記録>.json [--goals g2
 ## 返事の時期を確かめる
 
 ```
-node detour.mjs check-timing --app grocy trials/grocy/runs/<記録>.json [--forms late-response,reversed] [--goals g2] [--runs 1] [--drivers jev] [--all] [--each]
+node detour.mjs replay --app grocy trials/grocy/runs/<記録>.json --late [--forms late-response,reversed] [--goals g2] [--only 1] [--drivers jev] [--all] [--each]
 ```
 
 人の速さや遅い回線で、アプリの返事が人の操作より遅れて届いたときに壊れないかを見る（本体は `src/run-timing.mjs`、部品は `src/timing.mjs`）。Jev の試しは手のあとに画面が落ち着くのを待ち、Jev が考えるのにも 1〜3 秒かかるので、返事はいつも次の手より先に届く。この形の壊れは、Jev の試しを流すだけでは見つからない。
 
-- 記録（`trial` の `runs/*.json`）の、届いた回の手を道筋として借りる（`--all` で届かなかった回も）。Jev もでたらめも呼ばない（キーは要らない）。記録の再生（`replay`）とは別のコマンド: 再生は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて新しい壊れを探す。寄り道つきの回は使わない。
+- 記録（`scenario`・`fuzz` の `runs/*.json`）の、届いた回の手を道筋として借りる（`--all` で届かなかった回も）。Jev もでたらめも呼ばない（キーは要らない）。記録の再生（`replay`）とは別のコマンド: 再生は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて新しい壊れを探す。寄り道つきの回は使わない。
 - 同じ道筋（目的と、手ごとの操作・対象・入れた値が同じ。対象は記録の再生と同じく、数字と ID を伏せた名前と順番で比べる）の回は、最初の 1 回だけ流す（`--each` でそれぞれ流す）。同じ道筋なら結果も同じになる（Grocy の同じ道筋の 3 回は、3 回とも同じだった）。`--runs 3` の記録でも、流すのは道筋の数だけ（Grocy の 12 回は 4 回に、9 回は 4 回になった）。
 - 返事を止める: アプリと同じ出どころへの xhr・fetch の問い合わせを、道具がサーバーへ送って返事を預かり、決めた時にブラウザーへ渡す（Playwright の `route.fetch` と `route.fulfill`）。サーバーは届いた順に受け取るので、遅れるのは返事がブラウザーに届く時期だけ。画面やスクリプトの読み込みは止めない。
 - 回ごとに、まず返事を止めずに 2 回流し（対照）、手ごとの問い合わせの数、データの変わり方（表ごとに足された行と消えた行。中身の書き換えは、前の中身が消えた行に、あとの中身が足された行に出る）、手のあとの画面の形を控える。2 回で同じだったものだけを比べる（アプリのもともとの揺れを、時期のせいと取り違えないため）。始めの画面が記録と違っても流す（比べるのは対照。道筋が合わなければ、対照の回で対象が見つからないと出る）。

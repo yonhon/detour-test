@@ -1,5 +1,5 @@
 // Grocy の目的。text は Jev に渡す文、values は入力欄に入れる候補の値、reached は届いたかの判定（Jev には見せない）。
-// checks は、判定を確かめる決まった手順（node detour.mjs check-goals --app trials/grocy/app.mjs。Jev は呼ばない）。
+// checks は、判定を確かめる決まった手順（node detour.mjs verify goals --app trials/grocy/app.mjs。Jev は呼ばない）。
 //   reach: 目的を果たす手順。判定は、手順の前に false、後に true でなければならない
 //   misses: 惜しい手順（条件を 1 つ外す、確定しない、取り消す）。どれも、判定は false でなければならない
 // 判定は、画面ではなく API でデータを見る（demo モードは API にキーが要らない）。この回で足された行だけを見るため、

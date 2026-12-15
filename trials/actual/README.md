@@ -17,18 +17,18 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
    PORT=3001 REACT_APP_BACKEND_WORKER_HASH=dev node ../../.yarn/releases/yarn-4.19.0.cjs vite --mode=browser --port 3001
    ```
 
-2. 試しを流す（リポジトリの一番上から。コマンドは README.md の「動かし方」）。`trial.cjs` は最初の試しで、field_plan の `jev.mjs` を読む。`--driver random` は Jev を呼ばない（道具を確かめるとき）。
+2. 試しを流す（リポジトリの一番上から。コマンドは README.md の「動かし方」）。`trial.cjs` は最初の試しで、field_plan の `jev.mjs` を読む。`--drivers random` と `chaos --detour-rate 1` は Jev を呼ばない（道具を確かめるとき）。
 
    ```
-   node detour.mjs trial --app actual --drivers detour --detour 1 --steps 15
-   node detour.mjs trial --app actual --driver random --steps 10
-   TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node detour.mjs trial --app actual --driver jev --steps 15
+   node detour.mjs chaos --app actual --detour-rate 1 --steps 15
+   node detour.mjs scenario --app actual --drivers random --steps 10
+   TYPESAFE_API_KEY="$(cat ~/.config/typesafe/api-key)" node detour.mjs scenario --app actual --drivers jev --steps 15
    ```
 
    Jev を流す前に、目的の判定を確かめる（Jev は呼ばない。README.md の一番上の「目的の判定を確かめる」）。
 
    ```
-   node detour.mjs check-goals --app actual
+   node detour.mjs verify goals --app actual
    ```
 
    `runs/` に、手ごとの記録（候補の数、選んだ手、Jev の確率の上位 3 つ）と、終わりの画面の写しを残す。

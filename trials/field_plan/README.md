@@ -10,8 +10,8 @@ field_plan のリポジトリが `C:/Users/kyonh/Project/field_plan` にある�
 field_plan のリポジトリは変えない。
 
 ```
-node detour.mjs survey --app trials/field_plan/app.mjs
-node detour.mjs check-goals --app trials/field_plan/app.mjs
+node detour.mjs verify fit --app trials/field_plan/app.mjs
+node detour.mjs verify goals --app trials/field_plan/app.mjs
 ```
 
 - `app.mjs` が、field_plan の `app/` を小さなサーバーで配り、ローカルの保存（`?local=1&strict=1`）で開く。データは

@@ -1,7 +1,7 @@
 // 記録の再生の本体（部品は src/replay.mjs）。src/run-trial.mjs の記録（runs/*.json）の回を、Jev もでたらめも呼ばずに、
 // 同じ手でくり返す。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
-// コマンドは detour.mjs（README.md の「記録を再生する」）。Jev を呼ばないので、キーは要らない。
-//   --goals、--runs、--drivers で、再生する回を絞る（既定は全部）
+// コマンドは replay <記録.json>（detour.mjs。README.md の「記録を再生する」）。Jev を呼ばないので、キーは要らない。
+//   --goals、--only（回の番号）、--drivers で、再生する回を絞る（既定は全部。--drivers の chaos と fuzz は、記録の detour と explore）
 //   --fault は、壊れを仕込む差分の壊れ。記録した回と同じものを渡す
 //   --latency は、通信の遅れ（ミリ秒）。既定は、記録した回の遅れ
 //   --force は、始めの画面の形（数字と ID を伏せた画面のハッシュ）が記録と違っても再生する
@@ -91,7 +91,7 @@ async function replay(app, args, browser, run) {
 export async function runReplay(app, args, file) {
   const only = (key) => (args[key] ? new Set(String(args[key]).split(",")) : null);
   const goals = only("goals");
-  const runNumbers = only("runs");
+  const runNumbers = only("only");
   const drivers = only("drivers");
   const records = JSON.parse(readFileSync(file, "utf8")).filter(
     (r) => (!goals || goals.has(r.goal)) && (!runNumbers || runNumbers.has(String(r.run))) && (!drivers || drivers.has(r.driver)),

@@ -5,8 +5,8 @@
 //     name         アプリの名前（記録に残す。再生で、別のアプリの記録を取り違えないため）
 //     description  Jev に渡すアプリの説明（1 文。英語）
 //     goals        目的（{ g1: { text, values, reached(page), checks, start } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）。
-//                  start(page) はなくてもよい。fresh で開いたあと、その目的の始めの場所（タブや画面）へ移る手順。trial・replay・
-//                  check-timing・check-goals は、どれも fresh のあとにこれを流してから始める（openFor）
+//                  start(page) はなくてもよい。fresh で開いたあと、その目的の始めの場所（タブや画面）へ移る手順。scenario・chaos・replay・
+//                  replay --late・verify goals は、どれも fresh のあとにこれを流してから始める（openFor）
 //     fresh(browser, { fault, data })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
 //                  data は dump が返した文字（あれば、作り物のデータの代わりにそれを入れて開く。dump がなければ渡さない）。
 //                  watcher は、ページを作った直後に src/invariants.mjs の watchPage(page) で作る（開く途中のエラーも拾う）。

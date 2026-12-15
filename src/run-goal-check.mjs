@@ -2,7 +2,7 @@
 // 目的ごとに、新しい文脈で手順を 1 つずつ流し、
 //   最初の画面で false、届く手順の後に true、惜しい手順の後にどれも false
 // になるかを見る（README.md の「目的の判定を確かめる」）。目的を足したとき、判定を直したときに流す。
-// コマンドは detour.mjs。指摘があれば、コマンドの終了コードを 1 にする。
+// コマンドは verify goals（detour.mjs。前の check-goals）。指摘があれば、コマンドの終了コードを 1 にする。
 import { goalIdsOf, openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { judgeFindings, judgeReport } from "./judge-check.mjs";

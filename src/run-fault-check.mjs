@@ -2,7 +2,7 @@
 //   仕込んだとき（fault を渡して開く）: その壊れの種類を指摘する
 //   仕込まないとき（対照）: 壊れの種類を指摘しない
 // かを見る（README.md の「壊れないかを見る」）。Jev は呼ばない（キーは要らない）。確かめの部品を変えたときに流す。
-// コマンドは detour.mjs。指摘があれば、コマンドの終了コードを 1 にする。
+// コマンドは verify faults（detour.mjs。前の check-faults）。指摘があれば、コマンドの終了コードを 1 にする。
 import { launchFor } from "./browser.mjs";
 import { faultFindings, faultReport } from "./fault-check.mjs";
 

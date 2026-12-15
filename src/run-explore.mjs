@@ -4,29 +4,29 @@
 // 限らない」とし、データの確かめはせず、速いときだけ出る壊れも見分けない）:
 //   - 手に、ブラウザーの戻る・進むと、でたらめな文字・境目の値・目的の値（values）を打つ手を混ぜる（src/explore.mjs）
 //   - 2 つの段に分ける。先に速い区切りだけを --minutes 分（Bombadil の 10 分と比べられる）、そのあと、ふつうと確かめる区切りを
-//     交互に --normal-minutes 分。速い区切りの手の並びは、あとの段の道筋にしないので、順番は結果を変えない
+//     交互に --settled-minutes 分。速い区切りの手の並びは、あとの段の道筋にしないので、順番は結果を変えない
 //     速い区切り（--fast-segment 手）: 画面が落ち着くのを待たず、DOM が変わるか --fast-wait ミリ秒たつまで待つだけで次の手を
 //       選ぶ。押すときの Playwright の確かめも省く（当たり判定は残す）。例外・5xx などだけを見る
-//     ふつうの区切り（--segment 手）: 画面が --quiet ミリ秒変わらなくなるまで待つ。返事の時期の確かめ（check-timing）の道筋に
-//       なる。check-timing は、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使う
+//     ふつうの区切り（--segment 手）: 画面が --quiet ミリ秒変わらなくなるまで待つ。返事の時期の確かめ（replay --late）の道筋に
+//       なる。replay --late は、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使う
 //       （src/run-timing.mjs の pickRuns）
 //     確かめる区切り（--segment 手）: ふつうの区切りに、寄り道の確かめ（読み直し、元に戻す、窓のキャンセル）とデータの写しを
-//       足す。寄り道は道筋を変えるので、check-timing には使わない
+//       足す。寄り道は道筋を変えるので、replay --late には使わない
 //   - 区切りごとに開き直し、区切りを 1 回ずつ、記録の再生（replay）に渡せる形で記録する（手の形は trial と同じ）
 //   - 壊れが出たら、出た手までの並びを、見つけた区切りの速さで流し直して縮める。縮めた並びを人の速さ（画面が落ち着くのを
-//     既定どおり待つ）で流し、出なければ check-timing に掛ける（返事を 1 手遅らせる形などで、人の速さのまま、速く押したのと
+//     既定どおり待つ）で流し、出なければ replay --late に掛ける（返事を 1 手遅らせる形などで、人の速さのまま、速く押したのと
 //     同じ順番を起こす）。分け方は 3 つ: 人の速さでも出る、返事が遅れると出る、速いときだけ
-// コマンドは detour.mjs。Jev は呼ばない（キーは要らない）。
+// コマンドは fuzz（detour.mjs。前の explore。記録の driver は explore のまま）。Jev は呼ばない（キーは要らない）。
 //   --minutes        速い区切りの段の時間（分。既定 10）。縮める時間は入らない
 //   --steps          速い区切りの段の手の数の上限（既定はなし）
-//   --normal-minutes ふつうと確かめる区切りの段の時間（分。既定 2。0 で流さない）
-//   --normal-steps   その段の手の数の上限（既定はなし）
+//   --settled-minutes ふつうと確かめる区切り（画面が落ち着くのを待つ）の段の時間（分。既定 2。0 で流さない）
+//   --settled-steps   その段の手の数の上限（既定はなし）
 //   --segment       ふつうと確かめる区切りの手の数（既定 40）
 //   --fast-segment  速い区切りの手の数（既定 200）
 //   --fast-wait     速い区切りで、手のあとに DOM の変化を待つ上限のミリ秒（既定 50）
 //   --seed          乱数の種（既定 1）
 //   --quiet         ふつうの区切りで、画面が落ち着いたとみるまでのミリ秒（既定 200。src/screen.mjs の settle は 750）
-//   --detour        確かめる区切りで、寄り道する手の割合（既定 0.2）
+//   --detour-rate   確かめる区切りで、寄り道する手の割合（既定 0.2）
 //   --shrink        1 つの壊れを縮めるときに試す回数の上限（既定 20。0 で縮めない）
 //   --carry         速い区切りで、データを次の区切りへ持ち越すか（既定 1。0 で区切りごとに初めに戻す。アプリが dump を持つとき
 //                   だけ。持ち越した区切りは、始めのデータを記録の回の startData に残し、縮める・再生するときもそれで開く）
@@ -306,12 +306,12 @@ async function reproduces(app, browser, steps, sig, pace, wait, data) {
   return { ok: hit(), findings: found };
 }
 
-// 人の速さで出なかった壊れを、check-timing に掛ける。返すのは { forms: [出た形の名前], tried: 試した箇所の数, error }
+// 人の速さで出なかった壊れを、replay --late に掛ける。返すのは { forms: [出た形の名前], tried: 試した箇所の数, error }
 async function timingOf(app, run, sig) {
   try {
     const [r] = await runTiming(app, { all: undefined }, [run], {});
     if (!r) {
-      return { forms: [], tried: 0, error: "check-timing が道筋を使わなかった" };
+      return { forms: [], tried: 0, error: "replay --late が道筋を使わなかった" };
     }
     if (r.controlError) {
       return { forms: [], tried: 0, error: r.controlError };
@@ -371,17 +371,17 @@ async function shrinkBreaks(app, browser, runs, o) {
       const steps = items.map((step, i) => ({ ...step, step: i + 1 }));
       suffix += 1;
       const id = `${run.run}m${suffix > 1 ? suffix : ""}`;
-      // 縮めた回は、人の速さで再生する記録（速い区切りの印は外す。check-timing にも渡せる）
+      // 縮めた回は、人の速さで再生する記録（速い区切りの印は外す。replay --late にも渡せる）
       const { fast: _, checked: __, novel: ___, seconds: ____, ...rest } = run;
       const record = { ...rest, run: id, steps, findings: again.findings.map((x) => ({ step: steps.length, ...x })) };
       const verdict = { humanPace: (await reproduces(app, browser, items, sig, human, {}, run.startData)).ok };
       if (!verdict.humanPace) {
         if (steps.some((step) => step.detour)) {
-          verdict.timingNote = "寄り道を含むので、check-timing に掛けられない";
+          verdict.timingNote = "寄り道を含むので、replay --late に掛けられない";
         } else {
           const t = await timingOf(app, record, sig);
           verdict.timing = t.forms;
-          verdict.timingNote = t.error ? `check-timing が流れなかった: ${t.error}` : t.tried === 0 ? "通信がなく、返事の遅れでは確かめられない" : "check-timing でも出ない";
+          verdict.timingNote = t.error ? `replay --late が流れなかった: ${t.error}` : t.tried === 0 ? "通信がなく、返事の遅れでは確かめられない" : "replay --late でも出ない";
         }
       }
       shrunk.push({ ...record, shrunk: { from: run.run, step: f.step, pace: run.fast ? "fast" : "plain", finding: sig, tries: tries + 3, ...verdict } });
@@ -398,13 +398,13 @@ export async function runExplore(app, args, { out } = {}) {
   const cap = (value) => (value === undefined ? Infinity : Number(value));
   const phases = [
     { ...PHASES[0], minutes: Number(args.minutes ?? 10), total: cap(args.steps) },
-    { ...PHASES[1], minutes: Number(args["normal-minutes"] ?? 2), total: cap(args["normal-steps"]) },
+    { ...PHASES[1], minutes: Number(args["settled-minutes"] ?? 2), total: cap(args["settled-steps"]) },
   ];
   const sizes = { fast: Number(args["fast-segment"] ?? 200), plain: Number(args.segment ?? 40), checked: Number(args.segment ?? 40) };
   const seed = Number(args.seed ?? 1);
   const wait = { quiet: Number(args.quiet ?? 200), interval: 50, timeout: 4000 };
   const fastWait = Number(args["fast-wait"] ?? 50);
-  const detourRate = Number(args.detour ?? 0.2);
+  const detourRate = Number(args["detour-rate"] ?? 0.2);
   const budget = Number(args.shrink ?? 20);
   // 速い区切りで、データを初めに戻さず次の区切りへ持ち越すか（アプリが dump を持つときだけ。--carry 0 で戻す）
   const carry = canCarry(app) && Number(args.carry ?? 1) !== 0;
@@ -444,7 +444,7 @@ export async function runExplore(app, args, { out } = {}) {
         }
         used += run.steps.length;
         inPhase += run.steps.length;
-        // 速い区切りは check-timing の道筋にしないので、新しい書き込みの印も付けない
+        // 速い区切りは replay --late の道筋にしないので、新しい書き込みの印も付けない
         const novel = run.fast ? [] : markNovel(run.steps, seen);
         if (novel.length) {
           run.novel = novel;
@@ -467,7 +467,7 @@ export async function runExplore(app, args, { out } = {}) {
       return `${n} 手（1 秒に ${s ? (n / s).toFixed(1) : "-"} 手）`;
     };
     console.log(`\n${runs.length} 区切り、${used} 手、${Math.round(seconds)} 秒。速い区切り ${rate(runs.filter((r) => r.fast))}、ほかの区切り ${rate(runs.filter((r) => !r.fast))}。手のあとの画面の形 ${shapes.size} 種`);
-    console.log(`新しい書き込みを含む区切り（check-timing が使う）: ${runs.filter((r) => r.novel).length}`);
+    console.log(`新しい書き込みを含む区切り（replay --late が使う）: ${runs.filter((r) => r.novel).length}`);
     console.log(`${breakTally(runs)}\n${breakReport(runs)}`);
     const { shrunk, lines } = budget > 0 ? await shrinkBreaks(app, browser, runs, { wait, fastWait, budget }) : { shrunk: [], lines: [] };
     if (lines.length) {

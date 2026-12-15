@@ -117,7 +117,7 @@ test("それまでの区切りに出ていない書き込みの手に印を付�
   assert.equal(trimToNovel({ steps: [{ chosen: "x" }] }), null);
 });
 
-test("check-timing は、新しい書き込みのある区切りだけを、その手までに切って使う", () => {
+test("replay --late は、新しい書き込みのある区切りだけを、その手までに切って使う", () => {
   const act = (name, extra = {}) => ({ act: { op: "tap", role: "button", name, ordinal: 0 }, chosen: name, ...extra });
   const run = (n, steps, extra = {}) => ({ driver: "explore", goal: null, run: n, result: "explored", steps, ...extra });
   const records = [
@@ -262,13 +262,13 @@ test("戻るで起きる例外を見つけて縮め、書き込みの手に印�
   }
   const app = fixtureApp("", "Save a note.");
   // 速い区切りを 1 つ挟む（速い 40、ふつう 40、速い 40、確かめる 40）
-  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 80, "normal-minutes": 5, "normal-steps": 80, segment: 40, "fast-segment": 40, quiet: 100, shrink: 20 });
+  const { runs, breaks } = await runExplore(app, { minutes: 5, steps: 80, "settled-minutes": 5, "settled-steps": 80, segment: 40, "fast-segment": 40, quiet: 100, shrink: 20 });
   assert.ok(breaks.some((f) => f.kind === "exception" && /popped back/.test(f.detail)), "戻るの例外を見つける");
   const segments = runs.filter((r) => typeof r.run === "number");
   assert.ok(segments.some((r) => r.steps.some((s) => s.act?.op === "back")), "戻るを押す");
   assert.ok(segments.some((r) => r.novel?.length), "書き込みの手に印を付ける");
   assert.deepEqual(segments.map((r) => (r.fast ? "fast" : r.checked ? "checked" : "plain")), ["fast", "fast", "plain", "checked"]);
-  // 速い区切りには、新しい書き込みの印を付けない（check-timing の道筋にしない）
+  // 速い区切りには、新しい書き込みの印を付けない（replay --late の道筋にしない）
   assert.ok(segments.filter((r) => r.fast).every((r) => !r.novel));
   const small = runs.find((r) => r.shrunk && /popped back/.test(r.shrunk.finding));
   assert.ok(small, "縮めた回がある");
@@ -285,7 +285,7 @@ test("速い区切りの壊れを、人の速さ・返事の遅れ・速いと�
     return;
   }
   // 速い区切りだけ（ふつうの区切りは 0 手）
-  const { runs } = await runExplore(fixtureApp("races", "Use the data."), { minutes: 5, steps: 600, "normal-minutes": 0, "fast-segment": 150, shrink: 12 });
+  const { runs } = await runExplore(fixtureApp("races", "Use the data."), { minutes: 5, steps: 600, "settled-minutes": 0, "fast-segment": 150, shrink: 12 });
   const verdict = (pattern) => runs.find((r) => r.shrunk && pattern.test(r.shrunk.finding))?.shrunk;
   const lagged = verdict(/items/);
   assert.ok(lagged, "返事の前に Use を押す例外を縮めた");
@@ -296,7 +296,7 @@ test("速い区切りの壊れを、人の速さ・返事の遅れ・速いと�
   assert.ok(local, "Start のすぐあとに Finish を押す例外を縮めた");
   assert.equal(local.humanPace, false);
   assert.deepEqual(local.timing, []);
-  assert.match(local.timingNote, /通信がなく|check-timing でも出ない/);
+  assert.match(local.timingNote, /通信がなく|replay --late でも出ない/);
 });
 
 test("速い区切りでデータを持ち越し、積み重なって起きる壊れを、区切りの始めのデータから縮める", { timeout: 300000 }, async (t) => {
@@ -318,7 +318,7 @@ test("速い区切りでデータを持ち越し、積み重なって起きる�
     },
     dump: (page) => page.evaluate(() => localStorage.getItem("count") ?? "0"),
   };
-  const options = { minutes: 5, steps: 120, "normal-minutes": 0, "fast-segment": 8, shrink: 10 };
+  const options = { minutes: 5, steps: 120, "settled-minutes": 0, "fast-segment": 8, shrink: 10 };
   const { runs, breaks } = await runExplore(app, options);
   assert.ok(breaks.some((f) => /too many/.test(f.detail)), "持ち越すと、数が 12 に届いて例外が出る");
   const segments = runs.filter((r) => typeof r.run === "number");

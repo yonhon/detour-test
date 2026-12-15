@@ -1,10 +1,11 @@
 // 返事の時期の確かめの本体（部品は src/timing.mjs）。src/run-trial.mjs の記録（runs/*.json）の回の手を道筋として借り、
 // アプリの返事がブラウザーに届く時期と順番を道具が決めて、人の速さや遅い回線で起きる競り合いを毎回起こす。Jev もでたらめも
-// 呼ばない（キーは要らない）。記録の再生（src/run-replay.mjs）とは別のコマンド: 再生は記録どおりに起きるかを見るもので、
-// こちらはわざと条件を変えて、新しい壊れを探す。README.md の「返事の時期を確かめる」。
+// 呼ばない（キーは要らない）。コマンドは replay <記録.json> --late（detour.mjs。前の check-timing）。--late を付けない再生
+// （src/run-replay.mjs）は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて、新しい壊れを探す。README.md の
+// 「返事の時期を確かめる」。
 //   --forms       試す形（既定は全部）。late-response、reversed、double-action、navigate-away
-//   --goals、--runs、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない。
-//                 広く探す回（src/run-explore.mjs）は、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに
+//   --goals、--only（回の番号）、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない。
+//                 fuzz の回（src/run-explore.mjs）は、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに
 //                 切って使う（--all で全部の区切りを、切らずに）
 //   --each        同じ道筋（目的と手の並びが同じ）の回もそれぞれ流す。既定は最初の 1 回だけ
 // 始めの画面の形が記録と違っても流す（比べるのは記録ではなく対照の 2 回。記録は道筋を借りるだけで、道筋が合わなければ
@@ -254,7 +255,7 @@ export function routeKey(run) {
 // なる。2026-12-13、Grocy の同じ道筋の 3 回は、3 回とも同じだった）。返すのは { use: [回], skipped: [言葉] }
 export function pickRuns(records, args, info) {
   const goals = filterOf(args, "goals");
-  const runs = filterOf(args, "runs");
+  const runs = filterOf(args, "only");
   const drivers = filterOf(args, "drivers");
   const use = [];
   const skipped = [];

@@ -9,7 +9,7 @@ Docker が要る。イメージは [bbx0/grocy](https://hub.docker.com/r/bbx0/gr
 
 ```
 docker pull bbx0/grocy:latest
-node detour.mjs survey --app trials/grocy/app.mjs
+node detour.mjs verify fit --app trials/grocy/app.mjs
 ```
 
 - コンテナ（`detour-grocy`、`127.0.0.1:8080`）は `app.mjs` が立ち上げる。demo モード（`GROCY_MODE=demo`）は、ログインがなく、

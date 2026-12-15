@@ -1,5 +1,5 @@
 // 目的。text は Jev に渡す文、values は入力欄に入れる候補の値、reached は届いたかの判定（Jev には見せない）。
-// checks は、判定を確かめる決まった手順（check-goals.mjs で流す。Jev は呼ばない）。
+// checks は、判定を確かめる決まった手順（node detour.mjs verify goals --app actual で流す。Jev は呼ばない）。
 //   reach: 目的を果たす手順。判定は、手順の前に false、後に true でなければならない
 //   misses: 惜しい手順（条件を 1 つ外す、確定しない、別の場所で行う）。どれも、判定は false でなければならない
 // 手順は、Jev と違って名前のない部品にも届いてよい（CSS、マウスを載せて出るボタン）。差分（patches/name-controls.patch）を
