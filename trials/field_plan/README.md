@@ -47,7 +47,7 @@ g1s〜g4s は同じ目的を、目的の始めの場所（「今日」タブの�
 
 ## 段 2: Jev とでたらめ（2026-12-13、field_plan c8008b1）
 
-`node detour.mjs trial --app trials/field_plan/app.mjs --drivers jev,random --runs 1 --steps 25` を 2 回（1 回 7〜10 分、
+`node detour.mjs scenario --app trials/field_plan/app.mjs --runs 1 --steps 25` を 2 回（1 回 7〜10 分、
 Jev は 1 回 $0.012〜0.014）。記録の目的は手数が多いので、手の上限を 25 にした。
 
 ### 道具の穴（直した）
@@ -79,11 +79,11 @@ Jev は 1 回 $0.012〜0.014）。記録の目的は手数が多いので、手�
 
 段 2 は圃場図から始めるので、field_plan の中の比べ（目的の画面から始める）と同じ物差しではなかった。始めの場所へ移る手順
 （`start`）を目的に持たせられるようにし、g1〜g3 は「今日」タブの「最近の実績」（「＋ 入力する」がある。作業時間の「計画にない作業…」も同じ画面にある）、g4 は「日程」タブから始める版（g1s〜g4s）を足した。判定と
-文は元の目的と同じ。`node detour.mjs trial --app trials/field_plan/app.mjs --drivers jev --goals g1s,g2s,g3s,g4s --runs 2 --steps 25`。
+文は元の目的と同じ。`node detour.mjs scenario --app trials/field_plan/app.mjs --drivers jev --goals g1s,g2s,g3s,g4s --runs 2 --steps 25`。
 
 ### 道具と目的の直し
 
-- 道具: 目的の `start(page)`（`src/app.mjs` の `openFor`）。trial、replay、check-goals、check-timing が使う。
+- 道具: 目的の `start(page)`（`src/app.mjs` の `openFor`）。scenario、chaos、replay、verify goals、replay --late が使う。
 - 道具: 閉じた `<select>` の項目は、当たり判定をその `<select>` で行い、押すとその項目を選ぶ（`src/screen.mjs`、
   `src/act.mjs`）。名前が `aria-label` だけの `<select>`（記録の窓の「ほかの作業」、日程の「品目」）では、項目が
   「見えない」と外れ、Jev は選びを押し続けて行き詰まった。作り物のページ `select-option-tap` を足した（30 のうち 24 が通る）。
@@ -112,8 +112,8 @@ Jev は 1 回 $0.012〜0.014）。記録の目的は手数が多いので、手�
 
 ```
 cd <field_plan> && bun x supabase start
-DETOUR_FIELD_PLAN_DB=local-supabase node detour.mjs check-goals --app trials/field_plan/app.mjs
-DETOUR_FIELD_PLAN_DB=local-supabase node detour.mjs check-timing --app trials/field_plan/app.mjs <記録.json> --all --drivers jev
+DETOUR_FIELD_PLAN_DB=local-supabase node detour.mjs verify goals --app trials/field_plan/app.mjs
+DETOUR_FIELD_PLAN_DB=local-supabase node detour.mjs replay --app trials/field_plan/app.mjs <記録.json> --late --all --drivers jev
 cd <field_plan> && bun x supabase stop
 ```
 
@@ -121,7 +121,7 @@ cd <field_plan> && bun x supabase stop
   回ごとに field_plan の通しテストの部品（`tests/e2e/db.mjs` の `prepare`・`seed`）で field と diary の表を入れ替え、試しの
   ユーザーでログインして開く。データの写しと判定は DB を読む（`saved`）。判定の確かめは、このモードでも 4 目的とも指摘なし。
 - **道具の穴（直した）**: 返事を止める仕組みは、画面と同じ出どころの問い合わせしか止めなかった。field_plan の Supabase は
-  別のポート（55321）なので、何も止まらない。アプリの部品に `apiOrigins()`（API の出どころの並び）を足し、`check-timing` は
+  別のポート（55321）なので、何も止まらない。アプリの部品に `apiOrigins()`（API の出どころの並び）を足し、`replay --late` は
   それへの問い合わせも止めて数えるようにした。作り物のアプリで、API を別の出どころに置いても同じ 4 つを指摘するテストを足した。
 - Jev はほとんど届かなかったので、`--all` で届かなかった回の道筋も使った（段 2 の 2 回目の 4 回と、1 回目の g1 の届いた回。
   `runs/jev-for-timing-2026-12-13.json`）。5 つの道筋で 6 分。
@@ -143,7 +143,7 @@ g3 の道筋で、Jev は日程の画面の「＋ 作業を入力」から区画
 返事の時期の壊れではない。返事を止めずに保存して読み直しても、同じ例外が出る。開始日が空で終了日だけの区画の作業を保存でき
 （工程の計画の窓は「⚠ 日付の入っていない作業が 1 件あります。」と出すが保存は通す。DB の行は `plan_start` が null）、終了日が
 今日より前で実績がないので「遅れている作業」に入り、日付を書くところで落ちる。その行がある間は、日程と圃場図を開くたびに落ちる。
-止めずに保存して圃場図へ移っただけでは出なかった（描き直す時期の違いと見ている）。check-timing は、戻ったあとの描き直しで拾った。
+止めずに保存して圃場図へ移っただけでは出なかった（描き直す時期の違いと見ている）。`replay --late` は、戻ったあとの描き直しで拾った。
 
 field_plan は変えていない。field_plan の Issue 15 にした。直し方（開始日のない作業を保存させないか、一覧が開始日のない作業に耐えるか）は field_plan の側で決める。
 
@@ -198,9 +198,9 @@ Bombadil の手は、押す 7 割、スクロール 2 割、戻る 700 回前後
 - 2 つのアプリで、役割の分け方は同じに見える。広く速く押して、押し方の順番だけで起きる壊れを拾うのは Bombadil。決まった値で
   起きる壊れ、返事の時期の壊れ、分かりにくさは detour。detour のでたらめは、壊れを探す役としては Bombadil に及ばない。
 
-## 段 5: 広く探す（explore）と check-timing（2026-12-13、field_plan c8008b1）
+## 段 5: 広く探す（fuzz）と replay --late（2026-12-13、field_plan c8008b1）
 
-段 4 で Bombadil が見つけた例外を受けて、detour に `explore` を足した（README.md の「広く探す」）。10 分ずつ流した。
+段 4 で Bombadil が見つけた例外を受けて、detour に `fuzz` を足した（README.md の「広く探す」）。10 分ずつ流した。
 
 | | 手元の保存 | 手元の Supabase |
 |---|---|---|
@@ -208,7 +208,7 @@ Bombadil の手は、押す 7 割、スクロール 2 割、戻る 700 回前後
 | 手のあとの画面の形 | 441 種 | 390 種 |
 | 例外 | 0 | 0 |
 | 壊れ（直したあと） | 0 | 0 |
-| 新しい書き込みを含む区切り | 0（通信しない） | 19（`check-timing` に渡ったのは 9 区切り、250 手） |
+| 新しい書き込みを含む区切り | 0（通信しない） | 19（`replay --late` に渡ったのは 9 区切り、250 手） |
 
 - Bombadil の例外 5 種類は、どれも出なかった。手の数は Bombadil（10 分に約 11,000）の 9 分の 1 ほど。
 - 初めは壊れの指摘が出たが、どれも道具か部品の誤りで、直した:
@@ -218,22 +218,22 @@ Bombadil の手は、押す 7 割、スクロール 2 割、戻る 700 回前後
   - 読み直し（reload-data 1 件）と、元に戻す（1 件）は、縮めた並びを人の速さで流すと出なかった（速いときだけ）。保存が少し遅れて
     届く前に写しを取ったためと見られ、どちらも履歴の表の違いだった。
   - 503（55 件）: 手元の Supabase は天気の Edge Function を動かしていない。外への通信として止めた。
-- `check-timing`（9 区切り、2,648 秒）: 壊れ 10 件（double-action）は、どれも畝を足すボタン（日程の「＋」と「右端に追加」）。
+- `replay --late`（9 区切り、2,648 秒）: 壊れ 10 件（double-action）は、どれも畝を足すボタン（日程の「＋」と「右端に追加」）。
   返事を待って 2 回押しても同じ数の畝が足されるので、二重登録ではない。道具を直し、返事を待って 2 回押した回とも比べるように
   した（`repeat-write`、記録だけ）。区切り 7 と 13 を流し直し、7 件とも `repeat-write` になった（781 秒）。記録だけの
   late-screen 15 件は、保存の返事のあとに描き直す作りどおり。
 - 畝を足す操作の保存は、日程の保存の待ち（`runScheduleSave`、`SAVE_GUARDED`）を通らないので、返事を待つ間も次の編集を
   止めない。押すたびに畝が足されるのは作りどおりで、不具合とはしない。
-- Supabase の RPC は読み込みにも POST を使うので、日付を選ぶような読むだけの手にも書き込みの印が付く。`check-timing` に
+- Supabase の RPC は読み込みにも POST を使うので、日付を選ぶような読むだけの手にも書き込みの印が付く。`replay --late` に
   渡る区切りが増え、時間が延びる（道筋 1 手あたり 11 秒ほど）。
 
 ### 速い区切り（2026-12-13）
 
-Bombadil との手の数の差を受けて、`explore` に速い区切りを足した。画面が落ち着くのを待たず、DOM が変わるか 50 ミリ秒たつまで
+Bombadil との手の数の差を受けて、`fuzz` に速い区切りを足した。画面が落ち着くのを待たず、DOM が変わるか 50 ミリ秒たつまで
 待つだけで次の手を選び、当たり判定で出た点をそのまま押す。先に速い区切りだけを 10 分、そのあとふつうと確かめる区切りを 2 分
 流す（手元の保存、種 1）。
 
-| | detour `explore`（速い段 10 分） | Bombadil（10 分） |
+| | detour `fuzz`（速い段 10 分） | Bombadil（10 分） |
 |---|---|---|
 | 手の数 | 14,058（1 秒に 25.9 手。区切りを開き直す時間を除く） | 約 11,000（1 秒に約 18） |
 | 手のあとの画面の形 | 4,495 種（ふつうの段を含む） | - |
@@ -315,7 +315,7 @@ B〜D の起こし方は field_plan の issue 16 に足した。開き直さな�
 - 手は 1 秒に 14〜19 手に下がった（初めに戻すときは 26 手）。データの履歴の表が積み重なり、画面が重くなる。
 - 持ち越した区切りの壊れは、縮めても 73〜150 手までしか縮まらなかった（試す回数の上限 20 回）。区切りの始めのデータから
   始めるので、出るには前の区切りのデータが要らない手順まで縮むはずだが、200 手の区切りを 20 回では足りない。速い区切りで
-  見つけた A を人の速さで流すと出たが（2 回）、check-timing は対照の回で手の対象が見つからず流れなかった（2 回）。
+  見つけた A を人の速さで流すと出たが（2 回）、`replay --late` は対照の回で手の対象が見つからず流れなかった（2 回）。
 - 区切りの始めで開いただけで出た例外（2 回）は、縮める手がない。始めのデータが残るので、原因はそこから調べられる。
 
 

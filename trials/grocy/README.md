@@ -32,7 +32,7 @@ node detour.mjs verify fit --app trials/grocy/app.mjs
 | g4 | Move all "Cheese" from the Fridge to the Freezer. | Transfer の画面。品目を選ぶ欄に名前がない。選ぶ欄（`<select>`）2 つと数（5） |
 | g5 | Add a new storage location named "Garden shed". | 設定の Locations の Add。**iframe のダイアログで開く** |
 
-判定の確かめ（`check-goals`）は、2026-12-13 に 2 回続けて指摘なし（1 回 1 分）。書く途中で見つけたこと:
+判定の確かめ（`verify goals`）は、2026-12-13 に 2 回続けて指摘なし（1 回 1 分）。書く途中で見つけたこと:
 
 - **アプリのバグ**: 品目を選んだあと、品目の情報を読み込み終える前に数を入れると、読み込みが返ってきて数を 1 に戻す。
   通信に 0.3 秒の遅れがあると、人の速さ（選んで 0.3 秒後）で入れた 2 も 1 に戻り、そのまま OK を押すと 1 個の記録になる。
@@ -87,7 +87,7 @@ node detour.mjs verify fit --app trials/grocy/app.mjs
 
 ### Jev で流す（2026-12-13）
 
-`node detour.mjs trial --app trials/grocy/app.mjs --drivers jev,random --runs 1`。まず名前のないまま流し、次に名前を補った版
+`node detour.mjs scenario --app trials/grocy/app.mjs --runs 1`。まず名前のないまま流し、次に名前を補った版
 （`named.mjs`。`--app trials/grocy/named.mjs`）で同じく流した。どちらも 1 回ずつなので、割合は見ない。手の並びを比べる。
 
 | 目的 | Jev（そのまま） | Jev（名前を補う） | 止まった所 |
@@ -161,7 +161,7 @@ node detour.mjs verify fit --app trials/grocy/app.mjs
 
 ### 返事の時期を確かめる（2026-12-13）
 
-`node detour.mjs check-timing`（README.md の「返事の時期を確かめる」）を、名前を補った版の記録（`runs/jev-2026-12-12T23-33-24-521Z.json`。
+`node detour.mjs replay --late`（README.md の「返事の時期を確かめる」）を、名前を補った版の記録（`runs/jev-2026-12-12T23-33-24-521Z.json`。
 g1・g2・g3・g5 が届いた回）と、そのままの版の記録（`runs/jev+random-2026-12-12T18-45-04-868Z.json`。g3・g5）で流した。1 回あたり 45 秒ほど。
 
 | 回 | 返事を入力のあとに | 順番を入れ替える | もう一度押す | 画面を移る |
@@ -184,7 +184,7 @@ g1・g2・g3・g5 が届いた回）と、そのままの版の記録（`runs/je
 
 ### 回数を増やして流す（2026-12-13）
 
-マニュアル（`docs/getting-started.md`）の 4.5 の 4。行の文字を添えたあとの道具で、両方の版を `--drivers jev,random --runs 3 --random-runs 5`
+マニュアル（`docs/getting-started.md`）の 4.5 の 4。行の文字を添えたあとの道具で、両方の版を `scenario --runs 3 --baseline-runs 5`
 で流した。記録は `runs/jev+random-2026-12-13T01-23-57-423Z.json`（名前を補う）と `runs/jev+random-2026-12-13T01-49-48-838Z.json`（そのまま）。
 1 つの版で 26 分、Jev の費用は $0.058 と $0.060。
 
@@ -262,7 +262,7 @@ python trials/grocy/bombadil/summary.py run.jsonl
   数）を打つので届いた（Inventory の例外は 29 手目、Purchase の例外は 339 手目）。
 - **数が 1 に戻るバグも見つからなかった**。「数の欄は、待つ・スクロールだけの手のあいだに変わらない」という条件を書いたが、
   Bombadil は 20 分で買い物リストの窓を 1 度も開かず、数の欄が出なかった。開けたとしても、返事を遅らせる機能がなく、手元の
-  Grocy は返事が速いので、まず起きない。detour の `check-timing` は、Jev が届いた道筋で返事を止めて毎回起こした。
+  Grocy は返事が速いので、まず起きない。detour の `replay --late` は、Jev が届いた道筋で返事を止めて毎回起こした。
 - **Bombadil だけが見つけたもの: ログアウトの 500**。ログインのない設定（demo モード）でログアウトを押すと、セッションの
   トークンがないまま消そうとして型のエラーになる（`SessionService::DeleteToken(): Argument #2 ($token) must be of type string,
   null given`）。手で `/logout` を開いても 500 になった。detour も 5xx は壊れとして指摘するが、でたらめがログアウトを押さなかった。

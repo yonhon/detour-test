@@ -365,7 +365,7 @@ node detour.mjs verify fit --app <アプリ>
 | `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--force` `--latency` |
 | `replay --late` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
 
-どれも `node detour.mjs <コマンド> --app <アプリ> [オプション]` の形です。アプリを試す `scenario`・`chaos`・`fuzz` は、目的に向かう道に混ぜる乱れの量で並びます（なし → 少し → すべて）。`replay` で回を選ぶのは `--only`（回の番号）・`--goals`・`--drivers` です（`--drivers` は `chaos`・`fuzz` も受け付けます。記録の中の名前は、前のまま `detour`・`explore`）。コマンドで使わない引数を渡すと、使えるものを挙げて止まります。前の書き方（`trial`、`explore`、`survey`、`check-goals`、`check-faults`、`check-timing`）も、しばらくは新しい書き方を 1 行知らせてから流します（README.md の「動かし方」に対応表）。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`replay --late` は、既定では届いた回だけを使い（`--all` で届かなかった回も）、同じ道筋の回は 1 回だけ流します（`--each` でそれぞれ流します）。`fuzz` の記録を渡すと、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使います。
+どれも `node detour.mjs <コマンド> --app <アプリ> [オプション]` の形です。アプリを試す `scenario`・`chaos`・`fuzz` は、目的に向かう道に混ぜる乱れの量で並びます（なし → 少し → すべて）。`replay` で回を選ぶのは `--only`（回の番号）・`--goals`・`--drivers` です（`--drivers` は `chaos`・`fuzz` も受け付けます。記録の中の名前は `detour`・`explore`）。コマンドで使わない引数を渡すと、使えるものを挙げて止まります。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`replay --late` は、既定では届いた回だけを使い（`--all` で届かなかった回も）、同じ道筋の回は 1 回だけ流します（`--each` でそれぞれ流します）。`fuzz` の記録を渡すと、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使います。
 
 ## 6. 結果の読み方
 

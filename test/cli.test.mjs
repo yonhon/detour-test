@@ -40,33 +40,7 @@ test("コマンドで使わない引数は、止めて使えるものを示す",
   assert.throws(() => r("verify --app actual"), /fit、goals、faults/);
   assert.throws(() => r("verify toString --app actual"), /fit、goals、faults/);
   assert.throws(() => r("trail --app actual"), /verify、scenario、chaos、fuzz、replay/);
+  assert.throws(() => r("explore --app actual"), /verify、scenario、chaos、fuzz、replay/);
+  assert.throws(() => r("replay --app actual a.json --runs 1"), /--runs/);
   assert.throws(() => r("replay --app actual"), /記録/);
-});
-
-test("前の書き方は、新しい書き方に直して知らせる", () => {
-  const survey = r("survey --app actual --runs 2");
-  assert.deepEqual([survey.run, survey.args], ["survey", { app: "actual", runs: "2" }]);
-  assert.match(survey.notice, /verify fit/);
-  const explore = r("explore --app actual --normal-minutes 0 --detour 0.1");
-  assert.deepEqual([explore.run, explore.args], ["fuzz", { app: "actual", "settled-minutes": "0", "detour-rate": "0.1" }]);
-  const timing = r("check-timing --app grocy a.json --runs 3");
-  assert.deepEqual([timing.run, timing.args], ["timing", { app: "grocy", only: "3" }]);
-  assert.match(timing.notice, /replay <記録.json> --late/);
-  const replay = r("replay --app actual a.json --runs 1");
-  assert.deepEqual([replay.run, replay.args], ["replay", { app: "actual", only: "1" }]);
-  assert.match(replay.notice, /--only/);
-  assert.equal(r("check-goals --app actual").run, "check-goals");
-  assert.equal(r("check-faults --app actual").run, "check-faults");
-});
-
-test("前の trial は、動かし手で scenario と chaos に分け、混ぜたときはそのまま流す", () => {
-  const random = r("trial --app actual");
-  assert.deepEqual([random.run, random.args.drivers], ["scenario", "random"]);
-  const both = r("trial --app actual --drivers jev,random --random-runs 5");
-  assert.deepEqual([both.run, both.args], ["scenario", { app: "actual", drivers: "jev,random", "baseline-runs": "5" }]);
-  const detour = r("trial --app actual --driver detour --detour 0.4");
-  assert.deepEqual([detour.run, detour.args], ["chaos", { app: "actual", "detour-rate": "0.4", drivers: "detour" }]);
-  const mixed = r("trial --app actual --drivers jev,detour");
-  assert.deepEqual([mixed.run, mixed.args.drivers], ["trial", "jev,detour"]);
-  assert.match(mixed.notice, /scenario と chaos/);
 });

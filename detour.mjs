@@ -8,7 +8,6 @@
 //   node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--segment 40] [--seed 1] [--shrink 20]
 //   node detour.mjs replay         --app actual <記録.json> [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
 //   node detour.mjs replay         --app grocy <記録.json> --late [--forms late-response,reversed] [--goals g3] [--all] [--each]
-// 前の書き方（trial、explore、survey、check-goals、check-faults、check-timing）も受け付け、新しい書き方を 1 行知らせる。
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの引数は src/run-*.mjs の頭と README.md。scenario と chaos で Jev を流すときだけ、TYPESAFE_API_KEY が要る。
 // 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
@@ -28,10 +27,7 @@ import { runTrial } from "./src/run-trial.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
-const { run, args, file, notice } = route(process.argv.slice(2), parseArgs);
-if (notice) {
-  console.log(notice);
-}
+const { run, args, file } = route(process.argv.slice(2), parseArgs);
 if (!args.app) {
   throw new Error("試すアプリを --app で渡してください（trials/ の下のフォルダーの名前か、app.mjs のパス）");
 }
@@ -42,7 +38,7 @@ if (!existsSync(appFile)) {
 const app = checkApp((await import(pathToFileURL(appFile).href)).default);
 const out = join(dirname(appFile), "runs");
 
-if (run === "scenario" || run === "chaos" || run === "trial") {
+if (run === "scenario" || run === "chaos") {
   mkdirSync(out, { recursive: true });
   await runTrial(app, args, { out });
 } else if (run === "survey") {
