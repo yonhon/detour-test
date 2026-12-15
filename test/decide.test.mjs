@@ -95,10 +95,12 @@ test("Jev の答えを手にする: 操作と対象、none、終わりの答え�
   assert.equal(target.asked[0].top[0].text, undefined);
 });
 
-test("failed は入力を促す知らせを含まない、と問いに書く", () => {
+test("failed は入力を促す知らせを含まず、できなかったという知らせを含む、と問いに書く", () => {
   const q1 = operationQuestion(goal, actionSpace(screen, goal.values), []);
-  assert.match(q1.options.failed, /asking you to choose, enter, or fix something is not a failure/);
-  assert.match(q1.task, /A message asking you to choose, enter, or fix something tells you what to do next/);
+  assert.match(q1.options.failed, /^The app itself reported that it could not do or save something, or it crashed\./);
+  assert.match(q1.options.failed, /only asks you to choose or enter something is not a failure, and neither is having gone to the wrong place yourself/);
+  assert.match(q1.task, /If you notice that you went to the wrong place or did the wrong thing, go back and do it the right way\./);
+  assert.match(q1.task, /only asks you to choose or enter something tells you what to do next: do it\. A message saying the app could not do or save something means the goal failed\./);
 });
 
 test("changeNote: 出た知らせ、開いた窓、新しい部品を書く", () => {
