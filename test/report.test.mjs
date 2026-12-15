@@ -1,7 +1,7 @@
 // 結果のまとめ（1 回ごとの行、分け方、動かし手の並べ表）のテスト。結果は手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareTable, lostness, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
+import { closeCalls, compareTable, lostness, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
 
 const step = (outcome, changed, p = 0.9) => ({ outcome, changed, actions: 10, asked: [{ top: [{ key: "x", p }] }] });
 const run = (driver, goal, n, result, steps) => ({ driver, goal, run: n, result, steps });
@@ -22,7 +22,7 @@ const RESULTS = [
 test("1 回ごとの行: Jev だけ、合う対象なしと届く前の done と迷いの印を出す", () => {
   assert.equal(
     summaryLine(RESULTS[4]),
-    "Jev g2 run1: reached、2 手、手の候補 10〜10 個、画面の変わらない手 1、できなかった手 0、合う対象なし 1、届く前の done 0、確率 0.4 未満の問いを含む手 1"
+    "Jev g2 run1: reached、2 手、手の候補 10〜10 個、画面の変わらない手 1、できなかった手 0、合う対象なし 1、届く前の done 0、確率 0.4 未満の問いを含む手 1、迷った手（上位 2 つの差 0.1 未満） 0"
   );
   assert.equal(summaryLine(RESULTS[3]), "でたらめ g1 run2: limit、2 手、手の候補 10〜10 個、画面の変わらない手 2、できなかった手 1");
   assert.match(summaryLine(RESULTS[5]), /^Jev g2 run2: Jev の都合で止まった（unreachable）、0 手のあと。offline$/);
@@ -117,4 +117,32 @@ test("道具の誤りの回は、1 行で書き、届いた割合に数えない
   assert.equal(summaryLine(broken), "寄り道つき Jev g1 run2: 道具の誤りで止まった。Timeout");
   assert.match(tally([ok, broken]), /道具の誤り（数えない）: 1（寄り道つき Jev:g1#2）/);
   assert.match(compareTable([ok, broken]), /\| g1 \| 寄り道つき Jev \| 1\/1 \| .* \| 1 \|$/m);
+});
+
+test("迷った手の一覧: 上位 2 つの差が 0.1 未満の問いを並べ、候補の文がなければ番号で書く", () => {
+  const close = {
+    driver: "jev",
+    goal: "g2",
+    run: 1,
+    result: "failed",
+    steps: [
+      { step: 1, outcome: "ok", changed: true, actions: 5, asked: [{ question: "operation", choice: "tap", top: [{ key: "tap", p: 0.8 }, { key: "type", p: 0.1 }] }] },
+      {
+        step: 2,
+        outcome: "ok",
+        changed: true,
+        actions: 5,
+        asked: [
+          { question: "operation", choice: "tap", top: [{ key: "tap", p: 0.47 }, { key: "failed", p: 0.46 }] },
+          { question: "target", choice: "e40", top: [{ key: "none", p: 0.35, text: "No offered target fits the goal." }, { key: "e40", p: 0.34, text: '[e40] button "試験菜"' }] },
+        ],
+      },
+    ],
+  };
+  assert.equal(
+    closeCalls([close, RESULTS[2]]),
+    ['迷った手（上位 2 つの差 0.1 未満）: 2', "- g2#1 手 2 操作: tap 0.47 / failed 0.46（選んだのは tap）", '- g2#1 手 2 対象: No offered target fits the goal. 0.35 / [e40] button "試験菜" 0.34（選んだのは e40）'].join("\n")
+  );
+  assert.match(summaryLine(close), /迷った手（上位 2 つの差 0\.1 未満） 1$/);
+  assert.equal(closeCalls([RESULTS[2]]), "迷った手（上位 2 つの差 0.1 未満）: 0");
 });

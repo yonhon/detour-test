@@ -5,6 +5,10 @@
 import { KINDS } from "./invariants.mjs";
 
 export const UNSURE = 0.4;
+// 上位 2 つの確率の差がこれより小さい問いを「迷った手」とする。2026-12-15 の field_plan の scenario で、139 問のうち 20 問。
+// 届かない回でも、どの部品とどの部品で迷ったかが、画面の紛らわしい所の手がかりになる（Actual の「Payee」の 0.38 と 0.28 など）
+export const CLOSE = 0.1;
+const closeCall = (a) => a.top.length > 1 && a.top[0].p - a.top[1].p < CLOSE;
 const NAMES = { jev: "Jev", random: "でたらめ", chaos: "寄り道つき Jev" };
 // Jev に尋ねる動かし手（寄り道つきも、寄り道でない手は Jev が選ぶ）
 const asksJev = (driver) => driver !== "random";
@@ -36,6 +40,7 @@ export function summaryLine(r) {
           `合う対象なし ${count(r, (s) => s.outcome === "none")}`,
           `届く前の done ${count(r, (s) => s.outcome === "false-done")}`,
           `確率 ${UNSURE} 未満の問いを含む手 ${count(r, (s) => s.asked.some((a) => a.top[0] && a.top[0].p < UNSURE))}`,
+          `迷った手（上位 2 つの差 ${CLOSE} 未満） ${count(r, (s) => s.asked.some(closeCall))}`,
         ]
       : []),
     ...(r.driver === "chaos" ? [`寄り道 ${count(r, (s) => s.detour)}`] : []),
@@ -136,4 +141,21 @@ export function compareTable(results) {
     }
   }
   return [...lines, ...(notes.length ? ["", ...notes] : [])].join("\n");
+}
+
+// 迷った手の一覧。Jev に尋ねた回の、上位 2 つの差が CLOSE 未満の問いを、目的と回と手ごとに並べる。
+// 候補の文（text）のない記録（2026-12-15 までの記録）は、対象を要素の番号で書く
+export function closeCalls(results) {
+  const lines = [];
+  for (const r of results) {
+    if (!asksJev(r.driver)) continue;
+    for (const s of r.steps) {
+      for (const a of s.asked ?? []) {
+        if (!closeCall(a)) continue;
+        const [first, second] = a.top.map((t) => `${t.text ?? t.key} ${t.p}`);
+        lines.push(`- ${r.goal}#${r.run} 手 ${s.step} ${a.question === "operation" ? "操作" : "対象"}: ${first} / ${second}（選んだのは ${a.choice}）`);
+      }
+    }
+  }
+  return lines.length ? `迷った手（上位 2 つの差 ${CLOSE} 未満）: ${lines.length}\n${lines.join("\n")}` : `迷った手（上位 2 つの差 ${CLOSE} 未満）: 0`;
 }

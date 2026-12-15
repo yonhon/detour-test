@@ -83,7 +83,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/compare-core.mjs`、`src/jev.mjs`: field_plan（`yonhon/field_plan` の c8008b1）の `tests/random/` から写した、動かし手（決まり、Jev、でたらめ）を比べる部品と、Jev の呼び出し。コメントは field_plan の文書を指したまま。
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文（6000 字まで）・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。画面のハッシュ（パスと木）も作る。手を選ぶ前に、部品が押せるか（吹き出しや覆いの下、見えない部品）を調べて、押せない部品を候補から外す（`screenForChoice`）。
-- `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。
+- `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter、ブラウザーの戻る）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。直前の操作の結果には、手のあとに出た知らせ、開いた窓・閉じた窓、新しく出た部品（8 個まで。多ければ数）を書く（`changeNote`）。
 - `src/report.mjs`: 結果のまとめ。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表と読み方、lostness。
 - `src/invariants.mjs`: 壊れないかを見る確かめ（例外・コンソールのエラー・5xx を拾う、データの写しの違い、読み直し・元に戻す・窓のキャンセルの指摘）と、そのまとめ。
 - `src/detour.mjs`: 寄り道の確かめ（読み直し、元に戻してやり直す、窓を開いてキャンセル）をブラウザーで行う部品。アプリの部品（データの写し、待ち、元に戻すキー）を受け取る。

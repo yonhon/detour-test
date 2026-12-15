@@ -1,7 +1,7 @@
 // 2 段の問いの作りと、答えの読み方のテスト。Jev は呼ばず、決まった答えを返す偽物を使う
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NONE, actionSpace, actionText, chooseWithJev, decisionState, flatActions, operationQuestion, targetQuestion } from "../src/decide.mjs";
+import { NONE, actionSpace, actionText, changeNote, chooseWithJev, decisionState, flatActions, operationQuestion, targetQuestion } from "../src/decide.mjs";
 import { parseTree } from "../src/screen.mjs";
 
 const TREE = ['- button "Add account"', '- button "Delete" [disabled]', '- textbox "Name"', '- link "Budget":', "  - /url: /budget", "- text: Accounts"].join("\n");
@@ -10,22 +10,22 @@ const goal = { text: 'Add an account named "Wallet".', values: ["Wallet"] };
 
 test("操作ごとの対象: 押せない部品は入れず、入力欄は値ごとに type と submit を作る", () => {
   const space = actionSpace(screen, goal.values);
-  assert.deepEqual(space.operations, ["tap", "type", "submit", "escape", "enter"]);
+  assert.deepEqual(space.operations, ["tap", "type", "submit", "escape", "enter", "back"]);
   assert.deepEqual(space.targets.tap.map((t) => t.key), ["e1", "e3", "e4"]);
   assert.deepEqual(space.targets.type.map((t) => [t.key, t.value]), [["e3v1", "Wallet"]]);
   assert.match(space.targets.type[0].text, /^\[e3\] textbox "Name" <- "Wallet"$/);
-  assert.equal(flatActions(space).length, 3 + 1 + 1 + 2);
+  assert.equal(flatActions(space).length, 3 + 1 + 1 + 3);
 });
 
 test("値のない目的では type と submit を出さない", () => {
-  assert.deepEqual(actionSpace(screen, []).operations, ["tap", "escape", "enter"]);
+  assert.deepEqual(actionSpace(screen, []).operations, ["tap", "escape", "enter", "back"]);
 });
 
 test("1 問目は操作と終わりの答え、2 問目は対象と none。どちらの問いの文にも目的と直前の操作が入る", () => {
   const space = actionSpace(screen, goal.values);
   const history = [{ action: "tap [e1]", result: "nothing changed" }];
   const q1 = operationQuestion(goal, space, history);
-  assert.deepEqual(Object.keys(q1.options), ["tap", "type", "submit", "escape", "enter", "done", "failed", "blocked"]);
+  assert.deepEqual(Object.keys(q1.options), ["tap", "type", "submit", "escape", "enter", "back", "done", "failed", "blocked"]);
   const q2 = targetQuestion(goal, space, "tap", history);
   assert.deepEqual(Object.keys(q2.options), ["e1", "e3", "e4", NONE]);
   for (const q of [q1, q2]) {
@@ -84,6 +84,35 @@ test("Jev の答えを手にする: 操作と対象、none、終わりの答え�
 
   const escape = await chooseWithJev(fakeJev(["escape"]), "app", goal, screen, space, []);
   assert.equal(actionText(escape), "press Escape");
+
+  const back = await chooseWithJev(fakeJev(["back"]), "app", goal, screen, space, []);
+  assert.equal(back.op, "back");
+  assert.equal(back.asked.length, 1, "戻るは対象を尋ねない");
+  assert.equal(actionText(back), "press the browser's Back");
+
+  const target = await chooseWithJev(fakeJev(["tap", "e1"]), "app", goal, screen, space, []);
+  assert.equal(target.asked[1].top[0].text, '[e1] button "Add account"', "対象の問いの上位には候補の文も残す");
+  assert.equal(target.asked[0].top[0].text, undefined);
+});
+
+test("failed は入力を促す知らせを含まない、と問いに書く", () => {
+  const q1 = operationQuestion(goal, actionSpace(screen, goal.values), []);
+  assert.match(q1.options.failed, /asking you to choose, enter, or fix something is not a failure/);
+  assert.match(q1.task, /A message asking you to choose, enter, or fix something tells you what to do next/);
+});
+
+test("changeNote: 出た知らせ、開いた窓、新しい部品を書く", () => {
+  const read = (tree, more = {}) => ({ path: "/", modal: false, hash: tree, statuses: [], ...parseTree(tree), ...more });
+  const before = read('- button "Save"\n- button "Cancel"');
+  assert.equal(changeNote(before, before), "nothing changed");
+  const after = read('- button "Save"\n- button "Cancel"\n- button "試験菜"', { statuses: ["作物名を選んでください。"] });
+  assert.equal(changeNote(before, after), 'the screen changed; new message: "作物名を選んでください。"; new controls: button "試験菜"');
+  const opened = read('- button "OK"', { modal: true });
+  assert.equal(changeNote(before, opened), "the screen changed; a dialog opened", "窓が開いたときは部品を並べない");
+  const many = read(Array.from({ length: 10 }, (_, i) => `- link "l${i}"`).join("\n"), { path: "/other" });
+  assert.equal(changeNote(before, many), "the screen changed; now at /other; 10 new controls; 2 controls gone");
+  const same = read('- button "Save"\n- button "Cancel"', { hash: "x", statuses: ["前からの知らせ"] });
+  assert.equal(changeNote({ ...before, statuses: ["前からの知らせ"] }, same), "the screen changed", "前からある知らせは新しくない");
 });
 
 test("直前の操作の文には、押す前の状態を書かない", () => {

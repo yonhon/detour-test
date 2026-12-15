@@ -18,12 +18,12 @@ import { perform } from "./act.mjs";
 import { randomOf } from "./random.mjs";
 import { appInfo, capabilityNote, goalIdsOf, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
-import { actionText, actionSpace, chooseWithJev, flatActions } from "./decide.mjs";
+import { actionText, actionSpace, changeNote, chooseWithJev, flatActions } from "./decide.mjs";
 import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
-import { compareTable, summaryLine, tally } from "./report.mjs";
+import { closeCalls, compareTable, summaryLine, tally } from "./report.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
 
 const STUCK = 5;
@@ -87,6 +87,7 @@ export async function runTrial(app, args, { out }) {
         const blocked = screen.elements.filter((element) => element.covered || element.invisible).length;
         if (checking && random() < DETOUR) {
           // 寄り道は、行き詰まりの数には入れない。Jev には、直前の操作として見せる（画面が変わったわけが分かるように）
+          const shown = screen;
           const before = screen.hash;
           const pick = await pickDetour(app, page, screen, space, lastChange, random);
           // 再生できる形（src/replay.mjs）。対象の順番は、選んだ画面の要素の表で数える
@@ -96,7 +97,7 @@ export async function runTrial(app, args, { out }) {
           data = d.data;
           lastChange = d.lastChange;
           collect(step, d.findings);
-          history.push({ action: `(interruption, not chosen by you) ${d.label}`, result: screen.hash === before ? "nothing changed" : "the screen changed" });
+          history.push({ action: `(interruption, not chosen by you) ${d.label}`, result: changeNote(shown, screen) });
           steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: d.label, ...(act ? { act } : {}), asked: [], detour: pick.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
           continue;
         }
@@ -136,6 +137,7 @@ export async function runTrial(app, args, { out }) {
           }
           continue;
         }
+        const shown = screen;
         const before = screen.hash;
         record.act = actOf(choice, screen.elements);
         const outcome = await perform(page, screen, choice);
@@ -149,7 +151,8 @@ export async function runTrial(app, args, { out }) {
         }
         same = screen.hash === before ? same + 1 : 0;
         visits.set(screen.hash, (visits.get(screen.hash) ?? 0) + 1);
-        const note = outcome !== "ok" ? `could not do it (${outcome})` : screen.hash === before ? "nothing changed" : "the screen changed";
+        // 何が変わったか（出た知らせ、開いた窓、新しい部品）を書く（src/decide.mjs の changeNote）
+        const note = outcome !== "ok" ? `could not do it (${outcome})` : changeNote(shown, screen);
         history.push({ action: actionText(choice), result: note });
         steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
         if (same >= STUCK || Math.max(...visits.values()) >= STUCK) {
@@ -211,6 +214,9 @@ export async function runTrial(app, args, { out }) {
   } finally {
     console.log(tally(results));
     console.log(`\n${compareTable(results)}`);
+    if (DRIVERS.some((driver) => driver !== "random")) {
+      console.log(`\n${closeCalls(results)}`);
+    }
     console.log(`\n${breakTally(results)}\n${breakReport(results)}`);
     const note = DRIVERS.includes("chaos") ? capabilityNote(app) : null;
     if (note) {
