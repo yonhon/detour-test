@@ -33,7 +33,7 @@ detour-test に、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` の作り�
 
 最初の試し（`trials/actual/trial.cjs`）は、候補を 1 問に全部並べ、行番号付きの木をそのまま渡していた。
 
-| 目的 | 最初の試し | 取り入れたあと（`trial.mjs`） |
+| 目的 | 最初の試し | 取り入れたあと（今の `scenario`） |
 |---|---|---|
 | g1 privacy mode を入れる | 1 手で届いた | 1 手で届いた |
 | g2 口座「Trial Wallet」を足す | 5 手で届いた | 4 手で届いた（操作 0.76〜0.99、対象 0.92〜1.0） |

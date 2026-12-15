@@ -26,11 +26,7 @@ test("scenario は Jev とでたらめ、chaos は寄り道つきを流す", () 
   assert.throws(() => r("scenario --app actual --drivers detour"), /寄り道つきは chaos/);
   const chaos = r("chaos --app actual --detour-rate 0.5");
   assert.equal(chaos.run, "chaos");
-  assert.deepEqual(chaos.args, { app: "actual", "detour-rate": "0.5", drivers: "detour" });
-});
-
-test("replay の --drivers は、新しい名前を記録の名前に直す", () => {
-  assert.equal(r("replay --app a x.json --drivers chaos,fuzz,jev").args.drivers, "detour,explore,jev");
+  assert.deepEqual(chaos.args, { app: "actual", "detour-rate": "0.5", drivers: "chaos" });
 });
 
 test("コマンドで使わない引数は、止めて使えるものを示す", () => {

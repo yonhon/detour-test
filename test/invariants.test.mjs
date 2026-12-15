@@ -47,11 +47,11 @@ test("reloadFindings・cancelFindings: データの違いは壊れ、画面の�
 
 test("breakTally・breakReport: 壊れと記録だけを分ける", () => {
   const results = [
-    { goal: "g1", driver: "detour", run: 1, findings: [{ step: 3, kind: "reload-data", detail: "読み直すとデータが変わった\naccounts: -1 +1" }, { step: 4, kind: "undo-none", detail: "元に戻しても変わらない" }] },
+    { goal: "g1", driver: "chaos", run: 1, findings: [{ step: 3, kind: "reload-data", detail: "読み直すとデータが変わった\naccounts: -1 +1" }, { step: 4, kind: "undo-none", detail: "元に戻しても変わらない" }] },
     { goal: "g2", driver: "random", run: 2, findings: [] },
   ];
   assert.equal(breakTally(results), "壊れ: reload-data 1\n記録だけ: undo-none 1");
-  assert.equal(breakReport(results), "- g1 detour 1 回目 3 手目 reload-data: 読み直すとデータが変わった\n    accounts: -1 +1");
+  assert.equal(breakReport(results), "- g1 chaos 1 回目 3 手目 reload-data: 読み直すとデータが変わった\n    accounts: -1 +1");
   assert.equal(breakReport([results[1]]), "壊れの指摘なし");
 });
 

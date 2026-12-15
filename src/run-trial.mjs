@@ -1,9 +1,9 @@
 // 試しの本体。アプリの部品（src/app.mjs）を受け取り、動かし手（jev、random、detour）で目的に向かわせる。
 // 画面の読み上げの木から作った要素の表・画面の文・通知を Jev に渡し、2 段の問い（操作、対象）で選ばせる（src/screen.mjs、
 // src/decide.mjs）。寄り道つき（detour）は、寄り道を混ぜて壊れないかも確かめる（src/detour.mjs、src/invariants.mjs）。
-// コマンドは scenario（jev と random。既定は両方）と chaos（detour）（detour.mjs、src/cli.mjs。README.md の「動かし方」）。
-//   --drivers は、流す動かし手（jev、random、detour）。ここでの既定は random（コマンドの既定は src/cli.mjs）
-//   detour は、寄り道つきの Jev（--detour-rate の割合、既定 0.3 で寄り道し、壊れないかを確かめる）。記録の driver も detour
+// コマンドは scenario（jev と random。既定は両方）と chaos（detour.mjs、src/cli.mjs。README.md の「動かし方」）。
+//   --drivers は、流す動かし手（jev、random、chaos）。ここでの既定は random（コマンドの既定は src/cli.mjs）
+//   chaos は、寄り道つきの Jev（--detour-rate の割合、既定 0.3 で寄り道し、壊れないかを確かめる）。2026-12-15 までの記録では detour
 //   どの動かし手でも、例外・コンソールのエラー・5xx は毎手拾う
 //   --baseline-runs は、でたらめ（比べる相手）の回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
 //   --fault は、壊れを仕込む差分を当てたときに、起こす壊れ（README.md の「壊れないかを見る」）
@@ -32,8 +32,8 @@ const STUCK = 5;
 export async function runTrial(app, args, { out }) {
   const DRIVERS = (args.drivers ?? "random").split(",");
   for (const driver of DRIVERS) {
-    if (driver !== "jev" && driver !== "random" && driver !== "detour") {
-      throw new Error(`知らない動かし手です: ${driver}（jev、random、detour）`);
+    if (driver !== "jev" && driver !== "random" && driver !== "chaos") {
+      throw new Error(`知らない動かし手です: ${driver}（jev、random、chaos）`);
     }
   }
   const LIMIT = Number(args.steps ?? 15);
@@ -58,7 +58,7 @@ export async function runTrial(app, args, { out }) {
     const history = [];
     const visits = new Map();
     const findings = [];
-    const checking = driver === "detour";
+    const checking = driver === "chaos";
     let same = 0;
     let screen = await settle(page);
     const start = screen.hash; // lostness の、最初に訪れた画面（src/report.mjs）
@@ -212,7 +212,7 @@ export async function runTrial(app, args, { out }) {
     console.log(tally(results));
     console.log(`\n${compareTable(results)}`);
     console.log(`\n${breakTally(results)}\n${breakReport(results)}`);
-    const note = DRIVERS.includes("detour") ? capabilityNote(app) : null;
+    const note = DRIVERS.includes("chaos") ? capabilityNote(app) : null;
     if (note) {
       console.log(note);
     }

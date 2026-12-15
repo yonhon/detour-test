@@ -1,7 +1,7 @@
 // 記録の再生の部品（手の形、対象の探し方、比べ方）のテスト。要素の表と記録は手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actOf, startDiff, choiceOf, findTarget, hasActs, masked, replayLine, replayable, reproduced, shapeHash, stepMatch } from "../src/replay.mjs";
+import { actOf, startDiff, choiceOf, currentDrivers, findTarget, hasActs, masked, replayLine, replayable, reproduced, shapeHash, stepMatch } from "../src/replay.mjs";
 
 const el = (index, role, name, nth) => ({ index, role, name, nth, operations: ["tap"] });
 const SCREEN = [el("e1", "button", "Menu", 0), el("e2", "button", "View notes", 1), el("e3", "button", "View notes", 2), el("e4", "textbox", "Name:", 0)];
@@ -54,7 +54,7 @@ test("stepMatch は、できたかどうかの種類と、手のあとの画面�
 });
 
 const RUN = {
-  driver: "detour",
+  driver: "chaos",
   goal: "g2",
   run: 1,
   result: "stuck",
@@ -103,4 +103,10 @@ test("足して打つ手は、記録の手と、再生する手の両方で appe
   assert.deepEqual(act, { op: "type", role: "spinbutton", name: "Days", ordinal: 0, value: "9", append: true });
   assert.equal(choiceOf(act, [element]).target.append, true);
   assert.equal(actOf({ op: "type", target: { element, value: "9" } }, [element]).append, undefined);
+});
+
+test("currentDrivers: 2026-12-15 までの記録の動かし手の名前を、今の名前に読み替える", () => {
+  const old = [{ driver: "detour", run: 1 }, { driver: "explore", run: 2 }, { driver: "jev", run: 3 }, { driver: "constructor", run: 4 }];
+  assert.deepEqual(currentDrivers(old).map((r) => r.driver), ["chaos", "fuzz", "jev", "constructor"]);
+  assert.equal(old[0].driver, "detour");
 });

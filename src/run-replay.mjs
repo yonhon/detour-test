@@ -1,7 +1,7 @@
 // 記録の再生の本体（部品は src/replay.mjs）。src/run-trial.mjs の記録（runs/*.json）の回を、Jev もでたらめも呼ばずに、
 // 同じ手でくり返す。迷いや壊れを見つけた回を費用なしで起こし直すのと、アプリや道具を直したあとに同じ手で確かめるのに使う。
 // コマンドは replay <記録.json>（detour.mjs。README.md の「記録を再生する」）。Jev を呼ばないので、キーは要らない。
-//   --goals、--only（回の番号）、--drivers で、再生する回を絞る（既定は全部。--drivers の chaos と fuzz は、記録の detour と explore）
+//   --goals、--only（回の番号）、--drivers で、再生する回を絞る（既定は全部）
 //   --fault は、壊れを仕込む差分の壊れ。記録した回と同じものを渡す
 //   --latency は、通信の遅れ（ミリ秒）。既定は、記録した回の遅れ
 //   --force は、始めの画面の形（数字と ID を伏せた画面のハッシュ）が記録と違っても再生する
@@ -13,7 +13,7 @@ import { appInfo, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
-import { appMismatch, choiceOf, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
+import { appMismatch, choiceOf, currentDrivers, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
 
 async function replay(app, args, browser, run) {
@@ -22,7 +22,7 @@ async function replay(app, args, browser, run) {
   // 記録した回と同じ通信の遅れで流す（--latency で変えられる）
   await slowNetwork(page, Number(args.latency ?? run.latency ?? 0));
   // 寄り道つきの回（detour と、広く探す回の確かめる区切り）は、寄り道の確かめもくり返す
-  const checking = run.driver === "detour" || run.steps.some((step) => step.detour);
+  const checking = run.driver === "chaos" || run.steps.some((step) => step.detour);
   const findings = [];
   const steps = [];
   const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
@@ -93,7 +93,7 @@ export async function runReplay(app, args, file) {
   const goals = only("goals");
   const runNumbers = only("only");
   const drivers = only("drivers");
-  const records = JSON.parse(readFileSync(file, "utf8")).filter(
+  const records = currentDrivers(JSON.parse(readFileSync(file, "utf8"))).filter(
     (r) => (!goals || goals.has(r.goal)) && (!runNumbers || runNumbers.has(String(r.run))) && (!drivers || drivers.has(r.driver)),
   );
   const browser = await launchFor(app);

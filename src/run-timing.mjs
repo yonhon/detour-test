@@ -27,7 +27,7 @@ import { apiOriginsOf, appInfo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { KINDS, treeDiff } from "./invariants.mjs";
 import { trimToNovel } from "./explore.mjs";
-import { actOf, appMismatch, choiceOf, hasActs, masked, shapeHash } from "./replay.mjs";
+import { actOf, appMismatch, choiceOf, currentDrivers, hasActs, masked, shapeHash } from "./replay.mjs";
 import { locate, readScreen, screenForChoice, settle } from "./screen.mjs";
 import { FORMS, FORM_NAMES, changeOf, changeText, confirmWriteFinding, countRequests, deltaOf, inputChangeKind, installHold, newFindings, planProbes, repeatWriteFinding, stableKeys, writeFinding } from "./timing.mjs";
 
@@ -265,10 +265,10 @@ export function pickRuns(records, args, info) {
     if ((goals && !goals.has(run.goal)) || (runs && !runs.has(String(run.run))) || (drivers && !drivers.has(run.driver))) continue;
     const mismatch = appMismatch(run, info);
     if (mismatch?.skip) skipped.push(`${head}: ${mismatch.skip}`);
-    else if (run.driver === "detour" || run.steps.some((step) => step.detour)) skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
+    else if (run.driver === "chaos" || run.steps.some((step) => step.detour)) skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
     else if (!hasActs(run)) skipped.push(`${head}: 手の形（act）がない記録`);
     else if (run.fast) skipped.push(`${head}: 速い区切りは使わない（落ち着くのを待たずに押した道筋は、人の速さで流すとずれやすい）`);
-    else if (run.driver === "explore" && !("all" in args)) {
+    else if (run.driver === "fuzz" && !("all" in args)) {
       const cut = run.novel ? trimToNovel(run) : null;
       if (!cut) skipped.push(`${head}: 新しい書き込みの手がない区切り（--all で使う）`);
       else if (seen.has(routeKey(cut))) skipped.push(`${head}: ${seen.get(routeKey(cut))} と同じ道筋`);
@@ -448,4 +448,4 @@ export async function runTiming(app, args, records, { out, quiet } = {}) {
 
 export const timingBreaks = (results) => results.flatMap((r) => Object.values(r.forms ?? {}).flatMap((f) => f.findings)).filter(isBreak);
 
-export const readRecords = (file) => JSON.parse(readFileSync(file, "utf8"));
+export const readRecords = (file) => currentDrivers(JSON.parse(readFileSync(file, "utf8")));

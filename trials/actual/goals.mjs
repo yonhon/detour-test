@@ -111,7 +111,7 @@ export const GOALS = {
     values: ["Gifts"],
     // 表のカテゴリの名前に Gifts があり、Gift がなければ届いた（名前を入れている途中は入力欄になり、どちらもない）。
     // 2026-12-12 までは読み上げの木に Gifts の文字があるかだけを見ていて、別のカテゴリ（Food）を Gifts にしても届いたと
-    // 言っていた（check-goals.mjs の惜しい手順「別のカテゴリを変える」で見つけた）
+    // 言っていた（verify goals の惜しい手順「別のカテゴリを変える」で見つけた）
     reached: (page) =>
       page.evaluate(() => {
         const names = [...document.querySelectorAll('[data-testid="category-name"]')].map((e) => e.textContent.trim());
@@ -130,7 +130,7 @@ export const GOALS = {
     values: ["Farm stand", "12.50"],
     // Capital One Checking の口座の画面で、入力の行（new-transaction）の外に、支払先と金額が合う行があれば届いた。
     // 読み上げの木の形は、名前を付ける差分（patches/name-controls.patch）で変わるので、data-testid で見る。
-    // 2026-12-12 までは口座を見ていなくて、別の口座（Ally Savings）に入れても届いたと言っていた（check-goals.mjs の
+    // 2026-12-12 までは口座を見ていなくて、別の口座（Ally Savings）に入れても届いたと言っていた（verify goals の
     // 惜しい手順「別の口座に入れる」で見つけた）
     reached: (page) =>
       page.evaluate(

@@ -44,7 +44,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 
 コマンドで使わない引数を渡すと、使えるものを挙げて止まる（`src/cli.mjs`）。
 
-記録の動かし手の名前（`driver`）は、`chaos` の回が `detour`、`fuzz` の回が `explore`。`replay` の `--drivers` は、`chaos` と `fuzz` とも書ける。
+記録の動かし手の名前（`driver`）は、`jev`・`random`・`chaos`・`fuzz`。2026-12-15 までの記録は `chaos` を `detour`、`fuzz` を `explore` と書いているので、記録を読むところで今の名前に読み替える（`src/replay.mjs` の `currentDrivers`）。
 
 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
 
@@ -93,7 +93,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/run-timing.mjs`、`src/timing.mjs`: 返事の時期の確かめの本体と、返事を止める仕組み・どの手で試すかの決め事（下の「返事の時期を確かめる」）。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
-- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.mjs`・`replay.mjs`・`check-goals.mjs`・`check-faults.mjs` は、`detour.mjs` を呼ぶだけの前のコマンド。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 - `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
 - `trials/field_plan/`: field_plan（畑の計画と作業の記録）のローカルの保存での試し。field_plan の `app/` を配り、field_plan のテストの作り物のデータで開く。目的は g1〜g4（`goals.mjs`。`trials/field_plan/README.md`）。
 
@@ -116,12 +116,12 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 8. ~~でたらめの動かし手と並べる。~~（2026-12-12。`--drivers jev,random`。`src/report.mjs`。`trials/actual/README.md` の「結果 5」）
 9. ~~lostness（Smith 1996）を物差しに足す。~~（2026-12-12。並べ表の「lostness（届いた回）」。g2 の判定の誤りも見つかり、読み取りを直した。「結果 6」）
 10. ~~判定を確かめるコマンド。~~（2026-12-12。`verify goals`。g4・g5 の判定の甘さが見つかり、直した。「結果 7」）
-11. ~~壊れないかを見るほう: 寄り道をわざと混ぜ、汎用の確かめで照らす。~~（2026-12-12。動かし手 `detour`。`src/invariants.mjs`。下の「壊れないかを見る」と `trials/actual/README.md` の「結果 8」）
+11. ~~壊れないかを見るほう: 寄り道をわざと混ぜ、汎用の確かめで照らす。~~（2026-12-12。今の `chaos`。`src/invariants.mjs`。下の「壊れないかを見る」と `trials/actual/README.md` の「結果 8」）
 12. ~~壊れの確かめの感度。~~（2026-12-12。`verify faults` と `patches/faults.patch`。4 つの壊れとも、決まった手順でも寄り道つき Jev でも指摘された。「結果 9」）
 13. ~~押せない部品を候補から外す。~~（2026-12-12。`src/screen.mjs` の `hitTest`。でたらめの押し損ねが 11.2% → 3.3%。「結果 10」）
 14. ~~要素を指せない手（tool-miss）を減らす。~~（2026-12-12。木で引用符に包まれた行を読む。でたらめの 15 回で 3〜19 手 → 0。「結果 11」）
 15. ~~案内のツアーのような画面全体の覆いの下で、スクロールされて隠れた部品を見分ける。~~（2026-12-12。画面の 2 つの隅を覆うものを覆いとみる。でたらめの 15 回で押し損ねが 13 手 → 4 手。「結果 12」）
-16. ~~記録の再生（e2e の項目 5）。~~（2026-12-12。`trials/actual/replay.mjs`。下の「記録を再生する」と「結果 13」）
+16. ~~記録の再生（e2e の項目 5）。~~（2026-12-12。`replay`。下の「記録を再生する」と「結果 13」）
 17. ~~回し方の本体を `src/` に移し、アプリの部品を渡すだけで動くようにする。~~（2026-12-13。`detour.mjs` と `src/run-*.mjs`、`src/app.mjs`。上の「新しいアプリを足す」と「結果 14」）
 18. ~~アプリの部品の決まりを書き、データの写しと元に戻すキーをなくてもよい部品にする。~~（2026-12-13。同上）
 19. ~~Jev を使う前の下見。~~（2026-12-13。`node detour.mjs verify fit`。下の「下見」と「結果 15」）
@@ -188,7 +188,7 @@ node detour.mjs verify goals --app actual [--goals g4,g5]
 
 ## 壊れないかを見る
 
-`chaos`（動かし手 `detour`、寄り道つきの Jev）は、手の 3 割（`--detour-rate` で変える）を寄り道にして、目的へ向かう Jev を邪魔しながら、壊れないかを確かめる。field_plan の `*-goal`（7 割は目的へ近づく手、3 割は寄り道）の、目的へ近づく手（`toward`）を Jev に置き換えたもの。
+`chaos`（寄り道つきの Jev）は、手の 3 割（`--detour-rate` で変える）を寄り道にして、目的へ向かう Jev を邪魔しながら、壊れないかを確かめる。field_plan の `*-goal`（7 割は目的へ近づく手、3 割は寄り道）の、目的へ近づく手（`toward`）を Jev に置き換えたもの。
 
 field_plan は、アプリの見本（model）で操作の後のデータを見込んで比べる。ここでは見本を持たないので、見込みの要らない決まりだけを見る。データは、アプリが渡す写し（`snapshot(page)`。表の名前 → 行の配列。Actual では `window.$query` で読む）で比べる。
 
@@ -270,7 +270,7 @@ node detour.mjs fuzz --app <アプリ> [--minutes 10] [--steps 上限] [--settle
 - 段: 先に速い区切りだけを `--minutes` 分（既定 10。Bombadil の 10 分と比べられる）、そのあと、ふつうの区切りと確かめる区切りを
   交互に `--settled-minutes` 分（既定 2。0 で流さない）。`--steps` と `--settled-steps` は、それぞれの段の手の数の上限。速い区切りの
   手の並びは、あとの段の道筋にしないので、段の順番は結果を変えない。
-- 区切り: 区切りごとに開き直し、区切りを 1 回ずつ記録する（`runs/explore-*.json`。`driver` は `explore`、`goal` は `null`）。
+- 区切り: 区切りごとに開き直し、区切りを 1 回ずつ記録する（`runs/fuzz-*.json`。`driver` は `fuzz`、`goal` は `null`）。
   記録は `replay` と `replay --late` に渡せる。アプリの外へ出たら（外へのリンク）、戻る。
 - データの持ち越し（`--carry`、既定 1）: アプリが `dump` を持てば、速い区切りは開き直しても、前の区切りの終わりのデータで
   始める（Bombadil は 10 分のあいだ開き直さず、データが積み重なって初めて起きる壊れを見つけた）。壊れの出た区切りのあとは

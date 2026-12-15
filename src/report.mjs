@@ -1,11 +1,11 @@
 // 流した結果をまとめる部品。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表。
 // 結果 r の形: { driver, goal, run, result, steps: [{ outcome, changed, actions, asked, detour? }], findings? }。result は reached、stuck、limit、
-// blocked、failed、jev:種類 のどれか（trials/actual/trial.mjs の solve）。
+// blocked、failed、jev:種類 のどれか（src/run-trial.mjs の solve）。
 
 import { KINDS } from "./invariants.mjs";
 
 export const UNSURE = 0.4;
-const NAMES = { jev: "Jev", random: "でたらめ", detour: "寄り道つき Jev" };
+const NAMES = { jev: "Jev", random: "でたらめ", chaos: "寄り道つき Jev" };
 // Jev に尋ねる動かし手（寄り道つきも、寄り道でない手は Jev が選ぶ）
 const asksJev = (driver) => driver !== "random";
 const isBreak = (f) => KINDS[f.kind] === "break";
@@ -38,7 +38,7 @@ export function summaryLine(r) {
           `確率 ${UNSURE} 未満の問いを含む手 ${count(r, (s) => s.asked.some((a) => a.top[0] && a.top[0].p < UNSURE))}`,
         ]
       : []),
-    ...(r.driver === "detour" ? [`寄り道 ${count(r, (s) => s.detour)}`] : []),
+    ...(r.driver === "chaos" ? [`寄り道 ${count(r, (s) => s.detour)}`] : []),
     ...(r.findings ? [`壊れ ${r.findings.filter(isBreak).length}、記録だけ ${r.findings.filter((f) => !isBreak(f)).length}`] : []),
   ].join("、");
 }
@@ -119,8 +119,8 @@ export function compareTable(results) {
     const has = (driver) => rate[driver] !== undefined && rate[driver] !== null;
     const pct = (value) => `${Math.round(value * 100)}%`;
     // 寄り道つきが寄り道なしより届かない目的は、寄り道（読み直し、でたらめの手）のあとの画面から、目的へ戻る手がかりが乏しい
-    if (has("jev") && has("detour") && rate.detour < rate.jev) {
-      notes.push(`${goal}: 寄り道つきのほうが届かない（Jev ${pct(rate.jev)}、寄り道つき ${pct(rate.detour)}）。寄り道のあと戻れない所がある`);
+    if (has("jev") && has("chaos") && rate.chaos < rate.jev) {
+      notes.push(`${goal}: 寄り道つきのほうが届かない（Jev ${pct(rate.jev)}、寄り道つき ${pct(rate.chaos)}）。寄り道のあと戻れない所がある`);
     }
     if (!has("random") || !has("jev")) {
       continue;

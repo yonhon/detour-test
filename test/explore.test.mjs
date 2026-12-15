@@ -119,7 +119,7 @@ test("それまでの区切りに出ていない書き込みの手に印を付�
 
 test("replay --late は、新しい書き込みのある区切りだけを、その手までに切って使う", () => {
   const act = (name, extra = {}) => ({ act: { op: "tap", role: "button", name, ordinal: 0 }, chosen: name, ...extra });
-  const run = (n, steps, extra = {}) => ({ driver: "explore", goal: null, run: n, result: "explored", steps, ...extra });
+  const run = (n, steps, extra = {}) => ({ driver: "fuzz", goal: null, run: n, result: "explored", steps, ...extra });
   const records = [
     run(1, [act("Open"), act("Save", { writes: 1, novelWrite: true }), act("Close")], { novel: ["Save"] }),
     run(2, [act("Open"), act("Close")]),
@@ -127,8 +127,8 @@ test("replay --late は、新しい書き込みのある区切りだけを、そ
   ];
   const { use, skipped } = pickRuns(records, {}, { name: "x" });
   assert.deepEqual(use.map((r) => [r.run, r.steps.map((s) => s.chosen)]), [[1, ["Open", "Save"]]]);
-  assert.match(skipped.join("\n"), /explore - run2: 新しい書き込みの手がない区切り/);
-  assert.match(skipped.join("\n"), /explore - run3: 寄り道つきの回は使わない/);
+  assert.match(skipped.join("\n"), /fuzz - run2: 新しい書き込みの手がない区切り/);
+  assert.match(skipped.join("\n"), /fuzz - run3: 寄り道つきの回は使わない/);
   // --all なら、書き込みのない区切りも、切らずに使う
   assert.deepEqual(pickRuns(records, { all: undefined }, { name: "x" }).use.map((r) => [r.run, r.steps.length]), [[1, 3], [2, 2]]);
 });

@@ -2,7 +2,7 @@
 // 迷いや壊れを見つけた回を、費用なしで何度でも起こし直し、直したあとに同じ手で確かめるため。
 // 手は、要素の表の番号（[e29]）や木の中の位置ではなく、役割と名前と、同じ役割と名前の部品の中での順番で記録して探す。
 // 番号と位置は、前の手で行が 1 つ増えるだけでずれる。始めの画面のハッシュが記録と違えば、再生しない（違う画面に同じ手を
-// 当てても、同じことは起きない）。ここは画面を読まない部品だけ。ブラウザーで流すのは trials/actual/replay.mjs。
+// 当てても、同じことは起きない）。ここは画面を読まない部品だけ。ブラウザーで流すのは src/run-replay.mjs。
 // 画面と名前は、数字と ID を伏せた形で比べる。Actual のデモは開くたびに金額と口座の ID を作り直す（2026-12-12、
 // 同じ手順で開いた最初の画面のハッシュが毎回違った）。日時や ID が変わるアプリでも同じことが起きる。
 import { createHash } from "node:crypto";
@@ -12,6 +12,11 @@ const NUMBER = /-?\d[\d,]*(\.\d+)?/g;
 
 // 数字と ID を伏せる（"Bank of America 2,198.11" も "Bank of America -132.05" も "Bank of America #"。デモの金額は
 // 回ごとに符号も変わる）
+// 動かし手の前の名前（2026-12-15 までの記録）。chaos は detour、fuzz は explore と書いていた。記録を読むところ
+// （src/run-replay.mjs、src/run-timing.mjs の readRecords）で今の名前に読み替え、ほかのコードは今の名前だけを見る
+const OLD_DRIVERS = { detour: "chaos", explore: "fuzz" };
+export const currentDrivers = (records) => records.map((r) => (Object.hasOwn(OLD_DRIVERS, r.driver) ? { ...r, driver: OLD_DRIVERS[r.driver] } : r));
+
 export const masked = (text) => (text ?? "").replace(UUID, "<id>").replace(NUMBER, "#");
 
 // 画面の形のハッシュ（パスと木の、数字と ID を伏せたもの）

@@ -16,7 +16,7 @@
 //   - 壊れが出たら、出た手までの並びを、見つけた区切りの速さで流し直して縮める。縮めた並びを人の速さ（画面が落ち着くのを
 //     既定どおり待つ）で流し、出なければ replay --late に掛ける（返事を 1 手遅らせる形などで、人の速さのまま、速く押したのと
 //     同じ順番を起こす）。分け方は 3 つ: 人の速さでも出る、返事が遅れると出る、速いときだけ
-// コマンドは fuzz（detour.mjs。前の explore。記録の driver は explore のまま）。Jev は呼ばない（キーは要らない）。
+// コマンドは fuzz（detour.mjs。記録の driver は fuzz。2026-12-15 までの記録では explore）。Jev は呼ばない（キーは要らない）。
 //   --minutes        速い区切りの段の時間（分。既定 10）。縮める時間は入らない
 //   --steps          速い区切りの段の手の数の上限（既定はなし）
 //   --settled-minutes ふつうと確かめる区切り（画面が落ち着くのを待つ）の段の時間（分。既定 2。0 で流さない）
@@ -164,7 +164,7 @@ function countWrites(page, extra) {
 const navOf = (page) =>
   page.evaluate(() => (window.navigation ? { back: navigation.canGoBack, forward: navigation.canGoForward } : { back: history.length > 1, forward: false })).catch(() => ({ back: false, forward: false }));
 
-// 区切りを 1 つ流す。返すのは記録の回の形（src/run-trial.mjs と同じ。driver は explore、goal は null）
+// 区切りを 1 つ流す。返すのは記録の回の形（src/run-trial.mjs と同じ。driver は fuzz、goal は null）
 async function segment(app, browser, n, o) {
   // 持ち越すデータ（o.data）があれば、それで開く。記録の回に残し、縮めるときも再生するときも同じデータで開く。
   // そのデータで開けなければ、初めのデータで開き直して続け、訳を carryError に残す（アプリの dump が、読み込めない形で
@@ -194,7 +194,7 @@ async function segment(app, browser, n, o) {
   // 始めの画面は、速い区切りでも落ち着くのを待って読む（再生で、始めの画面を比べる）
   let screen = await screenForChoice(page, o.wait);
   const origin = originOf(page.url());
-  const run = { app: o.info, driver: "explore", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), ...(carried ? { startData: carried } : {}), ...(carryError ? { carryError } : {}), steps, findings };
+  const run = { app: o.info, driver: "fuzz", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), ...(carried ? { startData: carried } : {}), ...(carryError ? { carryError } : {}), steps, findings };
   let data = checked ? await snapshotOf(app, page) : null;
   let lastChange = null;
   writes.take();
@@ -392,7 +392,7 @@ async function shrinkBreaks(app, browser, runs, o) {
   return { shrunk, lines };
 }
 
-// 広く探す。args は src/args.mjs の parseArgs の形。out があれば記録を runs/explore-<時刻>.json に置く。返すのは
+// 広く探す。args は src/args.mjs の parseArgs の形。out があれば記録を runs/fuzz-<時刻>.json に置く。返すのは
 // { runs（区切りと縮めた回）, breaks }
 export async function runExplore(app, args, { out } = {}) {
   const cap = (value) => (value === undefined ? Infinity : Number(value));
@@ -415,7 +415,7 @@ export async function runExplore(app, args, { out } = {}) {
   const runs = [];
   const seen = new Set();
   const shapes = new Set();
-  const file = out ? join(out, `explore-${new Date().toISOString().replace(/[:.]/g, "-")}.json`) : null;
+  const file = out ? join(out, `fuzz-${new Date().toISOString().replace(/[:.]/g, "-")}.json`) : null;
   const save = (list) => file && writeFileSync(file, JSON.stringify(list, null, 1));
   const begun = Date.now();
   let used = 0;

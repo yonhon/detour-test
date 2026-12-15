@@ -21,9 +21,6 @@ const KNOWN = {
   timing: ["goals", "only", "drivers", "forms", "all", "each"],
 };
 
-// 記録の動かし手の名前。記録には前の名前（detour、explore）で残っているので、--drivers で絞るときは新しい名前も受け付ける
-const RECORDED = { chaos: "detour", fuzz: "explore" };
-
 // argv（node detour.mjs のあと）を、本体の名前（run）と引数に直す。返すのは { run, args, file }。
 // run は survey、check-goals、check-faults、scenario、chaos、fuzz、replay、timing
 export function route(argv, parse) {
@@ -48,9 +45,6 @@ export function route(argv, parse) {
     args = restArgs;
     run = "timing";
   }
-  if (args.drivers !== undefined && (run === "replay" || run === "timing")) {
-    args = { ...args, drivers: String(args.drivers).split(",").map((d) => (Object.hasOwn(RECORDED, d) ? RECORDED[d] : d)).join(",") };
-  }
   const unknown = Object.keys(args).filter((key) => key !== "app" && !KNOWN[run].includes(key));
   if (unknown.length) {
     const name = command === "verify" ? `verify ${sub}` : run === "timing" ? "replay --late" : command;
@@ -65,7 +59,7 @@ export function route(argv, parse) {
     }
     args = { ...args, drivers: drivers.join(",") };
   } else if (run === "chaos") {
-    args = { ...args, drivers: "detour" };
+    args = { ...args, drivers: "chaos" };
   }
   if ((run === "replay" || run === "timing") && !file) {
     throw new Error(`${run === "replay" ? "再生する" : "道筋に使う"}記録（runs/*.json）を渡してください`);

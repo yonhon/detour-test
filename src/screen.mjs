@@ -407,7 +407,7 @@ async function withFrames(root, tree, level = 0) {
 // 画面が落ち着くまで待ってから読む。quiet ミリ秒のあいだ画面のハッシュが変わらなければ落ち着いたとみる。timeout までに
 // 落ち着かなければ、そのときの画面を settled: false で返す（動き続ける画面もあるので、止めずに記録に残す）。
 // 読み込みの途中で少し止まる画面（Actual の最初の画面は、要素 25 個のまま 2 秒近く止まってから 84 個になる）は、これでは
-// 見分けられない。最初の画面は、アプリごとの「出そろった」印を待つ（trials/actual/trial.mjs の fresh）
+// 見分けられない。最初の画面は、アプリごとの「出そろった」印を待つ（trials/actual/app.mjs の fresh）
 export async function settle(page, { quiet = 750, interval = 250, timeout = 8000 } = {}) {
   const started = Date.now();
   let screen = await readScreen(page);
