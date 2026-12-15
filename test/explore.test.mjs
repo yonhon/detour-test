@@ -335,4 +335,10 @@ test("速い区切りでデータを持ち越し、積み重なって起きる�
   const reset = await runExplore(app, { ...options, carry: 0 });
   assert.ok(!reset.breaks.some((f) => /too many/.test(f.detail)));
   assert.ok(reset.runs.every((r) => !r.startData && !r.carried));
+  // 持ち越したデータで開けなければ、初めのデータで開き直して続け、訳を残す（探索は止めない）
+  const broken = { ...app, dump: async () => "unreadable", fresh: async (b, o = {}) => (o.data === "unreadable" ? Promise.reject(new Error("cannot load")) : app.fresh(b, o)) };
+  const fallback = await runExplore(broken, { ...options, steps: 24, shrink: 0 });
+  const later = fallback.runs.filter((r) => typeof r.run === "number").slice(1);
+  assert.ok(later.length >= 2, `区切り ${later.length + 1} 個`);
+  assert.ok(later.every((r) => r.carryError === "cannot load" && !r.startData && !r.carried && r.steps.length > 0), JSON.stringify(later.map((r) => [r.carryError, r.steps.length])));
 });

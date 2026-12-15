@@ -166,8 +166,23 @@ const navOf = (page) =>
 
 // 区切りを 1 つ流す。返すのは記録の回の形（src/run-trial.mjs と同じ。driver は explore、goal は null）
 async function segment(app, browser, n, o) {
-  // 持ち越すデータ（o.data）があれば、それで開く。記録の回に残し、縮めるときも再生するときも同じデータで開く
-  const { context, page, watcher } = await openFor(app, browser, null, o.data ? { data: o.data } : {});
+  // 持ち越すデータ（o.data）があれば、それで開く。記録の回に残し、縮めるときも再生するときも同じデータで開く。
+  // そのデータで開けなければ、初めのデータで開き直して続け、訳を carryError に残す（アプリの dump が、読み込めない形で
+  // 書き出すことがある。Actual で、ファイルの取り込みの画面を行き来した区切りのあと、2026-12-15）
+  let carried = o.data;
+  let carryError = null;
+  let opened;
+  try {
+    opened = await openFor(app, browser, null, carried ? { data: carried } : {});
+  } catch (error) {
+    if (!carried) {
+      throw error;
+    }
+    carryError = firstLine(error);
+    carried = null;
+    opened = await openFor(app, browser, null, {});
+  }
+  const { context, page, watcher } = opened;
   const writes = countWrites(page, o.api);
   const pace = paceOf(o.kind, o);
   const checked = o.kind === "checked";
@@ -179,7 +194,7 @@ async function segment(app, browser, n, o) {
   // 始めの画面は、速い区切りでも落ち着くのを待って読む（再生で、始めの画面を比べる）
   let screen = await screenForChoice(page, o.wait);
   const origin = originOf(page.url());
-  const run = { app: o.info, driver: "explore", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), ...(o.data ? { startData: o.data } : {}), steps, findings };
+  const run = { app: o.info, driver: "explore", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), ...(carried ? { startData: carried } : {}), ...(carryError ? { carryError } : {}), steps, findings };
   let data = checked ? await snapshotOf(app, page) : null;
   let lastChange = null;
   writes.take();
@@ -439,7 +454,7 @@ export async function runExplore(app, args, { out } = {}) {
         save(runs);
         const breaks = run.findings.filter(isBreak).length;
         const written = run.steps.filter((step) => step.writes).length;
-        console.log(`区切り ${n}${SEGMENT_NAMES[kind]}${run.startData || run.carried ? "（データを持ち越し）" : ""}: ${run.steps.length} 手、${run.seconds.toFixed(0)} 秒、書き込み ${written} 手（新しい ${novel.length}）、壊れ ${breaks}${run.error ? `、道具の誤りで止まった: ${run.error}` : ""}`);
+        console.log(`区切り ${n}${SEGMENT_NAMES[kind]}${run.startData || run.carried ? "（データを持ち越し）" : ""}${run.carryError ? `（持ち越したデータで開けず、初めのデータで開いた: ${run.carryError}）` : ""}: ${run.steps.length} 手、${run.seconds.toFixed(0)} 秒、書き込み ${written} 手（新しい ${novel.length}）、壊れ ${breaks}${run.error ? `、道具の誤りで止まった: ${run.error}` : ""}`);
         if (run.steps.length === 0 && (run.error || sizes[kind] === 0)) {
           break;
         }
