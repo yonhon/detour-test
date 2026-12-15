@@ -15,6 +15,8 @@ import { runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { appMismatch, choiceOf, currentDrivers, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
+import { milestoneTracker } from "./milestones.mjs";
+import { milestoneTable } from "./report.mjs";
 
 async function replay(app, args, browser, run) {
   const goal = app.goals[run.goal];
@@ -28,6 +30,9 @@ async function replay(app, args, browser, run) {
   const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
   let result;
   let error;
+  // 途中の目印（src/milestones.mjs）。記録した回と同じく、始めの画面と、手のあとの画面ごとに調べる。前の記録（目印を足す前）を
+  // 再生して、Jev を呼ばずに目印で比べられる。広く探す回（目的なし）は数えない
+  const marks = goal ? milestoneTracker(goal) : null;
   try {
     let screen = await settle(page);
     // 始めの画面が違えば、少し待って 2 回まで読み直す（出たばかりの通知などで、ときどき違った。2026-12-13）
@@ -40,6 +45,7 @@ async function replay(app, args, browser, run) {
     }
     let data = checking ? await snapshotOf(app, page) : null;
     let lastChange = null;
+    await marks?.update(0, page);
     for (const recorded of run.steps.filter(replayable)) {
       collect(recorded.step - 1, watcher.drain());
       // 記録したときと同じく、マウスを隅へよけてから読む（マウスが載ると出る部品で、要素の表が変わる）
@@ -57,6 +63,7 @@ async function replay(app, args, browser, run) {
         lastChange = d.lastChange;
         collect(recorded.step, d.findings);
         steps.push({ step: recorded.step, outcome: d.outcome, shape: shapeHash(screen.path, screen.tree) });
+        await marks?.update(recorded.step, page);
         continue;
       }
       const outcome = await perform(page, screen, choice);
@@ -69,6 +76,7 @@ async function replay(app, args, browser, run) {
         data = next;
       }
       steps.push({ step: recorded.step, outcome, shape: shapeHash(screen.path, screen.tree) });
+      await marks?.update(recorded.step, page);
     }
     // 広く探す回（src/run-explore.mjs）は目的を持たない
     result = goal && (await goal.reached(page)) ? "reached" : "not reached";
@@ -84,7 +92,8 @@ async function replay(app, args, browser, run) {
     collect(run.steps.length, watcher.drain());
     await context.close();
   }
-  return { result, steps, findings, ...(error ? { error } : {}) };
+  const milestones = marks?.result();
+  return { result, steps, findings, ...(milestones ? { milestones } : {}), ...(error ? { error } : {}) };
 }
 
 // file の記録を再生する。args は src/args.mjs の parseArgs の形。返すのは再生した回ごとの結果
@@ -118,7 +127,7 @@ export async function runReplay(app, args, file) {
         console.log(`再生 ${run.driver} ${run.goal ?? "-"} run${run.run}: 前の区切りから持ち越したデータで始めた区切りで、そのデータを残していない（壊れの出た区切りだけ残す）。作り物のデータで開くので、記録とずれうる`);
       }
       const r = await replay(app, args, browser, run);
-      replayed.push({ ...run, result: r.result ?? "tool-error", findings: r.findings });
+      replayed.push({ ...run, result: r.result ?? "tool-error", findings: r.findings, milestones: r.milestones });
       console.log(replayLine(run, r));
       if (reproduced(run, r)) {
         same += 1;
@@ -128,6 +137,10 @@ export async function runReplay(app, args, file) {
     await browser.close();
   }
   console.log(`\n記録どおりに起きた回（始めの画面・手の数・届いたか・指摘の種類が同じ）: ${same} / ${replayed.length}`);
+  const marked = milestoneTable(replayed);
+  if (marked) {
+    console.log(`\n${marked}`);
+  }
   if (replayed.some((r) => r.findings.length)) {
     console.log(`\n${breakTally(replayed)}\n${breakReport(replayed)}`);
   }

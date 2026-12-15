@@ -6,7 +6,8 @@
 //     description  Jev に渡すアプリの説明（1 文。英語）
 //     goals        目的（{ g1: { text, values, reached(page), checks, start } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）。
 //                  start(page) はなくてもよい。fresh で開いたあと、その目的の始めの場所（タブや画面）へ移る手順。scenario・chaos・replay・
-//                  replay --late・verify goals は、どれも fresh のあとにこれを流してから始める（openFor）
+//                  replay --late・verify goals は、どれも fresh のあとにこれを流してから始める（openFor）。
+//                  milestones はなくてもよい。途中の目印 [{ name, check(page) }]（src/milestones.mjs）。Jev には見せない
 //     fresh(browser, { fault, data })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
 //                  data は dump が返した文字（あれば、作り物のデータの代わりにそれを入れて開く。dump がなければ渡さない）。
 //                  watcher は、ページを作った直後に src/invariants.mjs の watchPage(page) で作る（開く途中のエラーも拾う）。
@@ -73,6 +74,9 @@ export function checkApp(app) {
       }
       if (goal.start !== undefined && typeof goal.start !== "function") {
         problems.push(`goals.${id} の start は関数（start(page)。始めの場所へ移る手順）`);
+      }
+      if (goal.milestones !== undefined && !(Array.isArray(goal.milestones) && goal.milestones.every((m) => typeof m?.name === "string" && typeof m.check === "function"))) {
+        problems.push(`goals.${id} の milestones は [{ name, check(page) }] の並び（途中の目印）`);
       }
       // 入力欄に入れる候補の値。文字の並びでないと、入れるときに Playwright が投げる（2026-12-13、{} と書いて押し損ねた）
       if (goal.values !== undefined && !(Array.isArray(goal.values) && goal.values.every((v) => typeof v === "string"))) {

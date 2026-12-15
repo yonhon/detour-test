@@ -23,7 +23,8 @@ import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
-import { closeCalls, compareTable, summaryLine, tally } from "./report.mjs";
+import { closeCalls, compareTable, milestoneTable, summaryLine, tally } from "./report.mjs";
+import { milestoneTracker } from "./milestones.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
 
 const STUCK = 5;
@@ -67,6 +68,9 @@ export async function runTrial(app, args, { out }) {
     // 30 回開いても起こせず、違う行が分からなかった）
     const startTree = masked(screen.tree);
     let data = checking ? await snapshotOf(app, page) : null;
+    // 途中の目印（src/milestones.mjs）。始めの画面と、手のあとの画面ごとに調べる
+    const marks = milestoneTracker(goal);
+    await marks.update(0, page);
     let lastChange = null; // 直前のデータの変更（元に戻すの確かめに使う）
     let result = "limit";
     const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
@@ -76,6 +80,9 @@ export async function runTrial(app, args, { out }) {
     try {
       for (let step = 1; step <= LIMIT; step += 1) {
         collect(step - 1, watcher.drain());
+        if (step > 1) {
+          await marks.update(step - 1, page);
+        }
         if (await goal.reached(page)) {
           result = "reached";
           break;
@@ -160,6 +167,9 @@ export async function runTrial(app, args, { out }) {
           break;
         }
       }
+      if (steps.length > 0) {
+        await marks.update(steps.length, page);
+      }
       if (result === "limit" && (await goal.reached(page))) {
         result = "reached";
       }
@@ -184,7 +194,8 @@ export async function runTrial(app, args, { out }) {
     collect(steps.length, watcher.drain());
     await page.screenshot({ path: join(out, `${driver}-${goalId}-run${run}.png`), timeout: 10000 }).catch(() => {});
     await context.close();
-    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
+    const milestones = marks.result();
+    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(milestones ? { milestones } : {}), ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
   }
 
   mkdirSync(out, { recursive: true });
@@ -216,6 +227,10 @@ export async function runTrial(app, args, { out }) {
     console.log(`\n${compareTable(results)}`);
     if (DRIVERS.some((driver) => driver !== "random")) {
       console.log(`\n${closeCalls(results)}`);
+    }
+    const marked = milestoneTable(results);
+    if (marked) {
+      console.log(`\n${marked}`);
     }
     console.log(`\n${breakTally(results)}\n${breakReport(results)}`);
     const note = DRIVERS.includes("chaos") ? capabilityNote(app) : null;

@@ -91,11 +91,35 @@ async function addBeds(page, { crop = true, count = 1, commit = true } = {}) {
 
 const activeBeds = async (page) => ((await read(page)).beds ?? []).filter((bed) => !bed.removed_on);
 
+// 途中の目印（src/milestones.mjs）。記録の窓の中の目印は、窓の部品の印（aria-pressed、checked）を見る。
+// 部品の選び方は、上の addRecord と同じ（field_plan の app/log-view.js、app/pesticide.js）
+const has = async (page, selector) => (await page.locator(selector).count()) > 0;
+const logOpen = { name: "実績の記録の窓を開いた", check: (page) => has(page, `${LOG} [data-act="kind"][data-kind="actual"][aria-pressed="true"]`) };
+const typeChosen = (code, label) => ({
+  name: `${label}を選んだ`,
+  check: async (page) =>
+    (await has(page, `${LOG} [data-act="type"][data-code="${code}"][aria-pressed="true"]`)) ||
+    (await page.locator(`${LOG} [data-f="typeOther"]`).evaluateAll((els, c) => els.some((el) => el.value === c), code)),
+});
+const onlyBed = (i) => ({
+  name: `畝${i + 1} だけを選んだ`,
+  check: async (page) => {
+    const on = await page.locator(`${LOG} [data-act="bed"][aria-pressed="true"]`).evaluateAll((els) => els.map((el) => el.dataset.id));
+    return on.length === 1 && on[0] === [ID.pl1, ID.pl2][i];
+  },
+});
+const dateIs = (date) => ({
+  name: `日付を ${date} にした`,
+  check: (page) => page.locator(`${LOG} [data-f="date"]`).evaluateAll((els, d) => els.some((el) => el.value === d), date),
+});
+const saved = (type, label) => ({ name: `${label}の記録を保存した`, check: async (page) => (await records(page)).some((r) => r.type === type) });
+
 export const GOALS = {
   g1: {
     text: "畝1 の試験菜で、2026年11月9日に除草をした。その作業の記録（実績）を入れてください。",
     values: ["2026-11-09"],
     reached: async (page) => (await records(page)).some((r) => r.type === "weed" && r.date === "2026-11-09" && sameOn(r.on, [0])),
+    milestones: [logOpen, typeChosen("weed", "除草"), onlyBed(0), dateIs("2026-11-09"), saved("weed", "除草")],
     checks: {
       reach: (page) => addRecord(page, { kind: "weed", date: "2026-11-09", on: [0] }),
       misses: {
@@ -110,6 +134,16 @@ export const GOALS = {
     text: "畝2 の試験菜に、2026年11月16日に農薬「試験乳剤」で防除をした。その作業の記録（実績）を、使った農薬も入れて残してください。",
     values: ["2026-11-16", "試験乳剤"],
     reached: async (page) => (await records(page)).some((r) => r.type === "spray" && r.date === "2026-11-16" && sameOn(r.on, [1]) && r.pesticide),
+    milestones: [
+      logOpen,
+      typeChosen("spray", "防除"),
+      onlyBed(1),
+      dateIs("2026-11-16"),
+      // 農薬を選ぶと、作物名のボタンか、使用回数（作物名を選んだあと）が出る
+      { name: "農薬を選んだ", check: async (page) => (await has(page, `${LOG} [data-act="famic-crop"]`)) || (await page.locator(`${LOG} .log-body`, { hasText: /本剤 \d+ 回目/ }).count()) > 0 },
+      { name: "作物名まで選んだ（使用回数が出た）", check: async (page) => (await page.locator(`${LOG} .log-body`, { hasText: /本剤 \d+ 回目/ }).count()) > 0 },
+      saved("spray", "防除"),
+    ],
     checks: {
       reach: (page) => addRecord(page, { kind: "spray", date: "2026-11-16", on: [1] }),
       misses: {
@@ -125,12 +159,23 @@ export const GOALS = {
     // 選ぶので、その値も要る（2026-12-13、入れ忘れて Jev が選びを押し続けた）
     values: ["2026-11-20", "収穫"],
     reached: async (page) => (await records(page)).some((r) => r.type === "harvest" && r.date === "2026-11-20" && sameOn(r.on, [0]) && sameOn(r.linked, [0]) && r.finishes),
+    milestones: [
+      logOpen,
+      typeChosen("harvest", "収穫"),
+      onlyBed(0),
+      dateIs("2026-11-20"),
+      { name: "計画の実績にした", check: (page) => has(page, `${LOG} [data-act="link"]:checked`) },
+      { name: "この日で終わりにした", check: (page) => has(page, `${LOG} [data-f="finishes"]:checked`) },
+      saved("harvest", "収穫"),
+    ],
     checks: {
       reach: (page) => addRecord(page, { kind: "harvest", date: "2026-11-20", on: [0], link: true }),
       misses: {
         "計画につながない": (page) => addRecord(page, { kind: "harvest", date: "2026-11-20", on: [0] }),
         "終わりにしない": (page) => addRecord(page, { kind: "harvest", date: "2026-11-20", on: [0], link: true, finishes: false }),
         "畝が違う": (page) => addRecord(page, { kind: "harvest", date: "2026-11-20", on: [1], link: true }),
+        // 目印（窓の中の選び）を確かめるため。保存の前なので、窓の中の目印はどれも満たす
+        "保存しない": (page) => addRecord(page, { kind: "harvest", date: "2026-11-20", on: [0], link: true, commit: false }),
       },
     },
   },
@@ -145,6 +190,11 @@ export const GOALS = {
       const added = beds.filter((bed) => bed.id !== ID.bed1 && bed.id !== ID.bed2);
       return beds.length === 3 && added.length === 1 && (data.plantings ?? []).some((p) => p.bed_id === added[0].id && p.crop_id === ID.c1);
     },
+    milestones: [
+      { name: "日程の畝の図を開いた", check: (page) => page.locator("#strip").isVisible() },
+      { name: "足す畝の品目に試験菜を選んだ", check: async (page) => (await page.locator("#stripCrop").isVisible()) && (await page.locator("#stripCrop").inputValue()) === ID.c1 },
+      { name: "畝を足した", check: async (page) => (await activeBeds(page)).length > 2 },
+    ],
     checks: {
       reach: (page) => addBeds(page),
       misses: {
@@ -167,3 +217,5 @@ async function openSchedule(page) {
 for (const [id, start] of [["g1", openRecords], ["g2", openRecords], ["g3", openRecords], ["g4", openSchedule]]) {
   GOALS[`${id}s`] = { ...GOALS[id], start };
 }
+// g4s は日程の畝の図から始まるので、その目印は初めから満たす（verify goals の milestone-start）。外して、残りで数える
+GOALS.g4s.milestones = GOALS.g4.milestones.slice(1);

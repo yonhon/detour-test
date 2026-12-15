@@ -159,3 +159,26 @@ export function closeCalls(results) {
   }
   return lines.length ? `迷った手（上位 2 つの差 ${CLOSE} 未満）: ${lines.length}\n${lines.join("\n")}` : `迷った手（上位 2 つの差 ${CLOSE} 未満）: 0`;
 }
+
+// 途中の目印の表（src/milestones.mjs）。目的と動かし手ごとに、目印ごとの「1 度でも満たした回」と、同時に満たした数のいちばん
+// 多い所の平均。数えない回（Jev の都合、道具の誤り）は入れない。目印を持つ回がなければ null
+export function milestoneTable(results) {
+  const marked = results.filter((r) => r.milestones && !isExcluded(r));
+  if (marked.length === 0) {
+    return null;
+  }
+  const lines = ["途中の目印（1 度でも満たした回 / 回数。同時に満たした数は、回ごとのいちばん多い所の平均）", "", "| 目的 | 動かし手 | 目印 | 同時に満たした数 |", "|---|---|---|---|"];
+  const keys = [...new Set(marked.map((r) => `${r.goal}\t${r.driver}`))];
+  for (const key of keys) {
+    const [goal, driver] = key.split("\t");
+    const runs = marked.filter((r) => r.goal === goal && r.driver === driver);
+    const names = runs[0].milestones.passed.map((m) => m.name);
+    const cells = names.map((name, i) => `${name} ${runs.filter((r) => r.milestones.passed[i]?.step !== null && r.milestones.passed[i]?.step !== undefined).length}/${runs.length}`);
+    lines.push(`| ${goal} | ${driverName(driver)} | ${cells.join("、")} | ${fixed(mean(runs.map((r) => r.milestones.best)))} / ${runs[0].milestones.total} |`);
+  }
+  const errors = [...new Set(marked.flatMap((r) => r.milestones.passed.filter((m) => m.error).map((m) => `${r.goal} ${m.name}: ${m.error}`)))];
+  if (errors.length) {
+    lines.push("", "目印の判定が動かなかった所（満たしていないと数えた）:", ...errors.map((e) => `- ${e}`));
+  }
+  return lines.join("\n");
+}

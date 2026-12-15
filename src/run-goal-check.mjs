@@ -7,10 +7,15 @@ import { goalIdsOf, openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { judgeFindings, judgeReport } from "./judge-check.mjs";
 import { settle } from "./screen.mjs";
+import { milestoneState } from "./milestones.mjs";
 
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
 
-// 新しい文脈で script を流し、[流す前の判定, 流した後の判定] を返す。動かなければ、その段を {error} にする
+// 目印（src/milestones.mjs）のいまの値。満たせば true、満たさなければ false、判定が動かなければ { error }
+const marksOf = async (goal, page) => (await milestoneState(goal, page)).map((state) => (state.error ? { error: state.error } : state.ok));
+
+// 新しい文脈で script を流し、[流す前の判定, 流した後の判定, { start, end }（目印の、流す前と後の値）] を返す。
+// 動かなければ、その段を {error} にする
 async function observe(app, browser, goal, script) {
   const { context, page } = await openFor(app, browser, goal);
   // 手順の誤りで 30 秒ずつ待たないように、1 つの操作の待ちを短くする
@@ -18,21 +23,23 @@ async function observe(app, browser, goal, script) {
   try {
     await settle(page);
     let before;
+    const marks = { start: await marksOf(goal, page) };
     try {
       before = await goal.reached(page);
     } catch (error) {
-      return [{ error: `判定: ${firstLine(error)}` }, { error: "（最初の判定が動かないので流していない）" }];
+      return [{ error: `判定: ${firstLine(error)}` }, { error: "（最初の判定が動かないので流していない）" }, marks];
     }
     try {
       await script(page);
     } catch (error) {
-      return [before, { error: `手順: ${firstLine(error)}` }];
+      return [before, { error: `手順: ${firstLine(error)}` }, marks];
     }
     await settle(page);
+    marks.end = await marksOf(goal, page);
     try {
-      return [before, await goal.reached(page)];
+      return [before, await goal.reached(page), marks];
     } catch (error) {
-      return [before, { error: `判定: ${firstLine(error)}` }];
+      return [before, { error: `判定: ${firstLine(error)}` }, marks];
     }
   } finally {
     await context.close();
@@ -50,13 +57,16 @@ export async function runGoalCheck(app, args) {
       if (!goal.checks) {
         throw new Error(`目的 ${goalId} に、判定を確かめる手順（checks: { reach, misses }）がない`);
       }
-      const [start, reach] = await observe(app, browser, goal, goal.checks.reach);
+      const [start, reach, reachMarks] = await observe(app, browser, goal, goal.checks.reach);
       const misses = [];
+      const missMarks = [];
       for (const [name, script] of Object.entries(goal.checks.misses)) {
-        const [, reached] = await observe(app, browser, goal, script);
+        const [, reached, marks] = await observe(app, browser, goal, script);
         misses.push({ name, reached });
+        missMarks.push({ name, end: marks.end });
       }
-      const result = { goal: goalId, start, reach, misses };
+      const names = (goal.milestones ?? []).map((m) => m.name);
+      const result = { goal: goalId, start, reach, misses, ...(names.length ? { milestones: { names, start: reachMarks.start, reach: reachMarks.end, misses: missMarks } } : {}) };
       results.push(result);
       const n = judgeFindings([result]).length;
       console.log(`${goalId}: ${n === 0 ? "ok" : `指摘 ${n} 件`}`);
