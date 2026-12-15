@@ -394,6 +394,10 @@ JavaScript の日付の上限 ±1 億日を超えて投げる）と、そのデ�
   ← addPlantingHtml ← bedHtml ← processHtml ← renderDialog ← openLogEditor` で、B と同じだった（同じ 150 手を流し直しても
   出ず、縮められなかった）。品目の栽培日数からの道筋（`templateFrom ← plantingStart ← insertAt`）は field_plan の #18 に、
   `showError` の例外は #19 に書いた（どちらも作り物のデータで、人の速さで起きる）。C・D はまだ出ない。
+- 縮めるときに、うしろの手だけで出るかを 1、2、4、… 手と倍にして先に試す段を足したが、外した。種 1・2 の 10 分で、A（194 手）
+  と入力の窓の null の split（16 手）に 8 回と 4 回試し、1 度も出なかった。うしろの手は区切りの始めの画面から流すので、それが
+  押す窓（書きかけの入力の窓など）がまだ開いていない。A は 169 手、split は 12 手に縮んだ（どちらも人の速さで出る）。split の
+  呼び出しの並び（`linkSection ← renderDialog ← setType`）から、#17 の「ほかの作業の種類」の道筋と分かった。
 - `showError` の例外（`Cannot set properties of null (setting 'textContent')`、`showError` log-view.js:1777 ← `remove`
   log-view.js:2143）は、同じ 118 手を流し直しても出なかった。
 
