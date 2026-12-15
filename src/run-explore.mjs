@@ -339,14 +339,16 @@ async function shrinkBreaks(app, browser, runs, o) {
       done.add(sig);
       done.add(at);
       const where = `区切り ${run.run}${SEGMENT_NAMES[run.fast ? "fast" : "plain"]}の ${f.step} 手目`;
+      // 例外の呼び出しの並び（記録の stack）。見出しの行のすぐ下に出す
+      const calls = f.stack ? [`    呼び出し: ${f.stack}`] : [];
       if (f.step === 0) {
-        lines.push(`- ${sig}: ${where}（開いただけで出た）`);
+        lines.push(`- ${sig}: ${where}（開いただけで出た）`, ...calls);
         continue;
       }
       const prefix = run.steps.filter((step) => step.step <= f.step);
       const first = await reproduces(app, browser, prefix, sig, pace, o.wait, run.startData);
       if (!first.ok) {
-        lines.push(`- ${sig}: ${where}。同じ ${prefix.length} 手を流し直しても出なかった（その回だけ。縮めない）`);
+        lines.push(`- ${sig}: ${where}。同じ ${prefix.length} 手を流し直しても出なかった（その回だけ。縮めない）`, ...calls);
         continue;
       }
       const { items, tries } = await shrink(prefix, async (list) => (await reproduces(app, browser, list, sig, pace, o.wait, run.startData)).ok, o.budget);
@@ -368,7 +370,7 @@ async function shrinkBreaks(app, browser, runs, o) {
         }
       }
       shrunk.push({ ...record, shrunk: { from: run.run, step: f.step, pace: run.fast ? "fast" : "plain", finding: sig, tries: tries + 3, ...verdict } });
-      lines.push(`- ${sig}: ${where} → ${items.length} 手に縮めた（${tries + 3} 回流した）。${verdictText(verdict, run.fast)}。記録の回 ${id}`);
+      lines.push(`- ${sig}: ${where} → ${items.length} 手に縮めた（${tries + 3} 回流した）。${verdictText(verdict, run.fast)}。記録の回 ${id}`, ...calls);
       lines.push(...steps.map((step) => `    ${step.step}. ${step.chosen}`));
     }
   }

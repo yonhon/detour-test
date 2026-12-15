@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakReport, breakTally, cancelFindings, diffSnapshots, isExternal, reloadFindings, sameInput, treeDiff, undoFindings } from "../src/invariants.mjs";
+import { breakReport, breakTally, cancelFindings, diffSnapshots, isExternal, reloadFindings, sameInput, stackOf, treeDiff, undoFindings } from "../src/invariants.mjs";
 
 const base = { accounts: [{ id: "a", name: "Cash" }, { id: "b", name: "Bank" }] };
 const added = { accounts: [...base.accounts, { id: "c", name: "Trial Wallet" }] };
+
+test("stackOf: 既定は上 3 段。depth で深く取り、出どころは除く", () => {
+  const frames = Array.from({ length: 15 }, (_, i) => `    at f${i} (http://127.0.0.1:5000/app/a.js:${i + 1}:7)`);
+  const stack = ["RangeError: Invalid time value", "    at Date.toISOString (<anonymous>)", ...frames].join("\n");
+  assert.equal(stackOf(stack), "Date.toISOString (<anonymous>) ← f0 app/a.js:1 ← f1 app/a.js:2");
+  const deep = stackOf(stack, 12).split(" ← ");
+  assert.equal(deep.length, 12);
+  assert.equal(deep.at(-1), "f10 app/a.js:11");
+});
 
 test("diffSnapshots: 行の並びとキーの順は比べない", () => {
   assert.equal(diffSnapshots(base, { accounts: [{ name: "Bank", id: "b" }, { id: "a", name: "Cash" }] }), null);

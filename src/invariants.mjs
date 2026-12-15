@@ -206,7 +206,8 @@ export function watchPage(page) {
   });
   page.on("pageerror", (error) => {
     const where = stackOf(error.stack);
-    found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300), ...(where ? { where } : {}) });
+    const stack = stackOf(error.stack, STACK_DEPTH);
+    found.push({ kind: "exception", detail: error.message.split("\n")[0].slice(0, 300), ...(where ? { where } : {}), ...(stack !== where ? { stack } : {}) });
   });
   page.on("console", (message) => {
     if (message.type() === "error") {
@@ -259,13 +260,17 @@ export function breakTally(results) {
 }
 
 // 壊れの一覧（目的・動かし手・回・手ごとに 1 行。詳しい違いは字下げして続ける）
-// 例外の出た場所。スタックの上から 3 つの関数と、ファイルの名前と行（出どころは除く）。データが積み重なって起きる例外は
-// 縮められないことがあり、1 行目だけでは場所が分からなかった（2026-12-13、field_plan の 1 万手の区切りの null の split）
-export function stackOf(stack) {
+// 例外の出た場所。スタックの上から depth 個（既定 3）の関数と、ファイルの名前と行（出どころは除く）。データが積み重なって
+// 起きる例外は縮められないことがあり、1 行目だけでは場所が分からなかった（2026-12-13、field_plan の 1 万手の区切りの null の
+// split）。記録の where は 3 段（報告の行に出す）、stack は STACK_DEPTH 段まで（3 段では、同じ addDays の例外がどこから
+// 呼ばれたかを分けられなかった。2026-12-15）
+export const STACK_DEPTH = 12;
+
+export function stackOf(stack, depth = 3) {
   const frames = String(stack ?? "")
     .split("\n")
     .filter((line) => /^\s+at /.test(line))
-    .slice(0, 3)
+    .slice(0, depth)
     .map((line) => {
       const m = line.trim().match(/^at (?:(.+?) \()?(.+?):(\d+):\d+\)?$/);
       return m ? `${m[1] ? `${m[1]} ` : ""}${m[2].replace(/^[a-z]+:\/\/[^/]+\//, "")}:${m[3]}` : line.trim().slice(3);

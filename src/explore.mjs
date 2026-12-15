@@ -186,12 +186,21 @@ export function trimToNovel(run) {
 // 指摘の見分け。種類と、数字と ID を伏せた 1 行目
 export const signatureOf = (finding) => `${finding.kind}: ${masked(String(finding.detail ?? "").split("\n")[0])}`;
 
-// 手の並びを縮める（delta debugging の、除く側だけ）。test(並び) が true なら、その並びでも壊れが出る。並びを n 個に分けて
+// 手の並びを縮める（うしろの手だけを試してから、delta debugging の除く側）。test(並び) が true なら、その並びでも壊れが出る。並びを n 個に分けて
 // 1 つずつ除き、出たら除いたまま続け、出なければ細かく分ける。試すのは budget 回まで。返すのは { items, tries }
 export async function shrink(items, test, budget) {
   let list = items;
   let n = 2;
   let tries = 0;
+  // 先に、うしろの手だけで出るかを、1、2、4、… 手と倍にして試す。持ち越したデータで起きる壊れは、たいてい最後の数手で
+  // 出る（2026-12-15、field_plan の持ち越した区切りの壊れは、除く側だけでは 20 回で 62〜180 手にしか縮まなかった）
+  for (let k = 1; k < list.length && tries < budget; k *= 2) {
+    tries += 1;
+    if (await test(list.slice(-k))) {
+      list = list.slice(-k);
+      break;
+    }
+  }
   while (list.length >= 2 && tries < budget) {
     const size = Math.ceil(list.length / n);
     let reduced = false;

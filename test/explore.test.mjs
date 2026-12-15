@@ -144,6 +144,11 @@ test("手の並びを、壊れが出るのに要る手だけに縮める", async
   assert.equal(tries, calls);
   // 試す回数の上限で止まる
   assert.equal((await shrink(items, async () => false, 5)).tries, 5);
+  // 持ち越したデータで、最後の 2 手で出る壊れは、うしろの手を試す段で数回で縮まる（除く側だけでは 20 回で縮みきらなかった）
+  const long = Array.from({ length: 180 }, (_, i) => i);
+  const tail = await shrink(long, async (list) => list.includes(178) && list.includes(179), 20);
+  assert.deepEqual(tail.items, [178, 179]);
+  assert.ok(tail.tries <= 5, `tries=${tail.tries}`);
   assert.equal(signatureOf({ kind: "exception", detail: "x is 12 at id 3f2a1b2c-0000-4000-8000-000000000000\nmore" }), "exception: x is # at id <id>");
 });
 

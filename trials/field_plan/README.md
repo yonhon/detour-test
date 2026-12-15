@@ -390,7 +390,10 @@ JavaScript の日付の上限 ±1 億日を超えて投げる）と、そのデ�
 - 半分の手だけにかける形にした（`NOVEL = 0.5`）。見つけた種類の数は同じ重みのときと同じで、日数の例外にも届く。5 回では、
   A が減ったのが重みのせいか種のせいかは分けられない。
 - 記録には呼び出しの上 3 段しか残らないので、日数の例外が B と同じく `newPlantingDefault ← addPlantingHtml` を通ったかは
-  分からない。C・D はまだ出ない。
+  分からなかった。上 12 段までを `stack` に残すようにして種 3 を流し直すと、`addDays ← scheduleForward ← newPlantingDefault
+  ← addPlantingHtml ← bedHtml ← processHtml ← renderDialog ← openLogEditor` で、B と同じだった（同じ 150 手を流し直しても
+  出ず、縮められなかった）。品目の栽培日数からの道筋（`templateFrom ← plantingStart ← insertAt`）は field_plan の #18 に、
+  `showError` の例外は #19 に書いた（どちらも作り物のデータで、人の速さで起きる）。C・D はまだ出ない。
 - `showError` の例外（`Cannot set properties of null (setting 'textContent')`、`showError` log-view.js:1777 ← `remove`
   log-view.js:2143）は、同じ 118 手を流し直しても出なかった。
 
