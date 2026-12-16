@@ -84,7 +84,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/browser.mjs`: ブラウザーの起動（playwright-core と Chrome を、このマシンのパスに頼らず探す）。
 - `docs/getting-started.md`: 初めて使う人向けの導入と使い方。
 
-- `src/compare-core.mjs`、`src/jev.mjs`: field_plan（`yonhon/field_plan` の c8008b1）の `tests/random/` から写した、動かし手（決まり、Jev、でたらめ）を比べる部品と、Jev の呼び出し。コメントは field_plan の文書を指したまま。
+- `src/jev.mjs`: field_plan（`yonhon/field_plan` の c8008b1）の `tests/random/` から写した、Jev の呼び出し。一緒に写した、動かし手を比べる部品（`compare-core.mjs`）は使わないまま残していたので、2026-12-16 に外した。
 - `src/args.mjs`: 同じく `tests/random/tools.mjs` の `parseArgs`。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文（6000 字まで）・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。画面のハッシュ（パスと木）も作る。手を選ぶ前に、部品が押せるか（吹き出しや覆いの下、見えない部品）を調べて、押せない部品を候補から外す（`screenForChoice`）。
 - `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter、ブラウザーの戻る）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。直前の操作の結果には、手のあとに出た知らせ、開いた窓・閉じた窓、新しく出た部品（8 個まで。多ければ数）を書く（`changeNote`）。
@@ -98,7 +98,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/fault-check.mjs`: 壊れの確かめの感度を見た結果を、指摘と表にまとめる。
 - `src/run-timing.mjs`、`src/timing.mjs`: 返事の時期の確かめの本体と、返事を止める仕組み・どの手で試すかの決め事（下の「返事の時期を確かめる」）。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
-- `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
+- `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`。最初の試し（`trial.cjs`。候補を 1 問に並べ、木をそのまま渡した）は、今の `scenario` に置き換わったので、2026-12-16 に外した。
 - `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
 - field_plan（畑の計画と作業の記録）の部品は、field_plan のリポジトリの `tests/detour/` にある（2026-12-16 に `trials/field_plan/` から移した。実際に使う形の例）。試しの経過は `docs/report-2026-12-15-field_plan-trial-log.md`、結果のまとめは `docs/report-2026-12-16-field_plan-trials.md`。
