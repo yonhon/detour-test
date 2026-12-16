@@ -52,12 +52,14 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 
 `trials/<アプリ>/app.mjs` に、アプリの部品を 1 つのオブジェクトにして `export default` で出す。決まりは `src/app.mjs` の頭。形が違えば、コマンドが足りない部品を挙げて止まる。
 
+部品が道具から読むものは、入口（`detour-test`。`src/index.mjs`）にある 7 つだけ: `watchPage`（要る）、壊れを仕込む手順を書くときの `settle`・`stateOf`・`reloadCheck`・`undoRedo`・`cancelCheck`、部品の形を自分のテストで確かめる `checkApp`。道具の中のファイル（`src/` のほか）は、版で変わる。
+
 | 部品 | 要るか | 中身 |
 |---|---|---|
 | `name` | 要る | アプリの名前。記録に残し、再生で別のアプリの記録を取り違えないようにする |
 | `description` | 要る | Jev に渡すアプリの説明（1 文、英語） |
 | `goals` | 要る | 目的（文、入力の値、届いたかの判定、判定を確かめる手順）。下の「目的の判定を確かめる」 |
-| `fresh(browser, { fault })` | 要る | 新しい文脈で、目的の始めの画面を開く。返すのは `{ context, page, watcher }`。`watcher` はページを作った直後に `watchPage(page)`（`src/invariants.mjs`）で作る。ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む） |
+| `fresh(browser, { fault })` | 要る | 新しい文脈で、目的の始めの画面を開く。返すのは `{ context, page, watcher }`。`watcher` はページを作った直後に `watchPage(page)`（`import { watchPage } from "detour-test"`）で作る。ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む） |
 | `ready(page, { timeout, soft })` | 要る | 読み直したあとに、画面が出そろうまで待つ |
 | `snapshot(page)` | なくてよい | データの写し（`{ 表: 行の並び }`、読めなければ `null`）。ないと、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）をせず、まとめにそう出す |
 | `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |

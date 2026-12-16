@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
-import { watchPage } from "../../src/invariants.mjs";
+import { watchPage } from "detour-test";
 import { FAULTS, faultedSource, faultsReady } from "./faults.mjs";
 import { GOALS } from "./goals.mjs";
 import { DB, FIELD_PLAN, LOCAL_KEY, db, localSupabase, read } from "./store.mjs";

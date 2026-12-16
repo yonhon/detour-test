@@ -6,7 +6,7 @@
 // コマンドは detour.mjs の --app trials/grocy/app.mjs
 import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { watchPage } from "../../src/invariants.mjs";
+import { watchPage } from "detour-test";
 import { baseOf, GOALS, setBase } from "./goals.mjs";
 
 export const APP_URL = "http://127.0.0.1:8080";

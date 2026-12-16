@@ -6,8 +6,7 @@
 // 足す行は、品目（crops）の 1 行目の写し。データの写し（app.mjs の snapshot）に入る表で、画面を壊さない。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cancelCheck, reloadCheck, stateOf, undoRedo } from "../../src/detour.mjs";
-import { settle } from "../../src/screen.mjs";
+import { cancelCheck, reloadCheck, settle, stateOf, undoRedo } from "detour-test";
 import { addBeds, addRecord, openRecords } from "./goals.mjs";
 import { DB, FIELD_PLAN, LOCAL_KEY } from "./store.mjs";
 

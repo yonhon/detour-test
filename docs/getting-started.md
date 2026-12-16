@@ -170,7 +170,7 @@ Actual では、壊れは出ませんでした。Actual の部品は、区切り
 
 ```js
 // trials/todo/app.mjs
-import { watchPage } from "../../src/invariants.mjs";
+import { watchPage } from "detour-test";
 
 const URL = "http://localhost:8080";
 

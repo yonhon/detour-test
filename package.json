@@ -2,6 +2,10 @@
   "name": "detour-test",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\""
   }
