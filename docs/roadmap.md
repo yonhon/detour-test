@@ -1,6 +1,6 @@
 # 公開までの工程と進捗
 
-detour-test を公開し、field_plan の乱数のテストを detour-test に置き換えるまでの工程。済んだら印を付け、下の「進捗の記録」に日付と一緒に足す。決めたことを変えるときは、「決めたこと」を直し、記録にも残す。
+detour-test を公開し、field_plan の乱数のテストを detour-test に置き換えるまでの工程。済んだら印を付け、下の「進捗の記録」に日付と一緒に足す。決めたことを変えるときは、「決めたこと」（公開のあとも続く決めは `docs/decisions.md`）を直し、記録にも残す。
 
 ## やりたいこと
 
@@ -14,17 +14,13 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 ## 決めたこと（2026-12-16）
 
+公開のあとも続く決め（ライセンス、第三者のコード、npm の名前、TypeSafe の利用条件、入口、言語、用語など）は、`docs/decisions.md`（英語）に移した（2026-12-17）。ここには、公開までの進め方の決めだけを残す。
+
 - **順序**: E の作り（段 1）→ B（段 2）→ D（段 3）→ A（段 4）→ C（段 5）→ E の公開（段 6）。
   - A を先にすると、D（出力の文が変わる）と B（足りない機能が見つかる）のあとで書き直しになる。
   - B には、field_plan から detour-test を部品として入れる手段（段 1）が要る。
   - C は、固まった A を訳す。
 - **公開する**。GitHub のリポジトリ（今は private）と npm。
-- **ライセンスは MIT**。著作権者は GitHub の名前 `yonhon`。`THIRD_PARTY_NOTICES.md` は英語だけで書く。
-- **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の不具合の仕込みもなくした（異常の確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
-- **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
-- **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身で、道具は中身を選ばないこと、何で流すかは利用者が決めること、利用者が自分のキーと契約で使うことを書く（2026-12-16 に、「作り物のデータでだけ使う」と書く決めを改めた。道具の機能と取り違えるおそれがあるため）。
-- **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的は、field_plan のリポジトリ（`tests/detour/`）に移し、field_plan が持つ（2026-12-16）。
-- **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65.0 と 1.66.0）。
 - **段 2 の作り**（2026-12-16）:
   - 置き場所は field_plan の `tests/detour/`（`app.mjs`・`goals.mjs`・`store.mjs`・`faults.mjs`）。そこに専用の `package.json` を置き、detour-test を `devDependencies` に入れる（field_plan の `mutation/` と同じく、一番上に `package.json` を置かない）。段 6 までは手元の detour-test を指す（`file:../../../detour-test`）。始めのデータと記録の読み方は、部品の中に持たせる。
   - ふだんの通しテストの `tests/e2e/random.test.mjs` の代わりに、Jev を呼ばない短い `fuzz`（20 秒ほど）を入れる。種は毎回変え、使った種と流し直すコマンドを出す。落ちたら同じ種で流し直し、再現すれば不具合、しなければ時間の揺れとして `docs/e2e-runs.md` に書く。揺れて落ちるようなら入れない。
@@ -32,9 +28,6 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
   - 目的を足す: 作付を足す・消す・並べ直す・品目を選び直す（`planting-*`）、記録のある作付を消す・作付と記録をまたぐ（`mixed-*`）。始めのデータに品目を 1 つ足す。
   - detour-test の `trials/field_plan/` は、移したあと消す。`trials/field_plan/generalized-tests.md` は `docs/report-2026-12-16-field_plan-trials.md` に移し、以後は更新しない。
   - `app/updates.json` には足さない（アプリの変更ではない）。
-- **入口（`exports`）は 1 つ**（`src/index.mjs`）。出すのは `watchPage`、`settle`、`stateOf`、`reloadCheck`、`undoRedo`、`cancelCheck`、`checkApp` の 7 つだけ。版を上げるときに形を守るのは、これとアプリの部品の決まり（`src/app.mjs` の頭）。足りなければ、そのとき足す。
-- **英語の文書**（2026-12-17）: README とガイドの両方を英語にする。英語を `README.md`・`docs/getting-started.md`、日本語を `README.ja.md`・`docs/getting-started.ja.md` とし、互いを指す。ほかの文書（`docs/history.md`、`docs/roadmap.md`、`docs/report-*.md`、`trials/*/README.md`）とコードのコメントは日本語のまま。コメントは日本語の文書（`README.ja.md` の節の名前）を指す。ガイドを直すときは両方を直す。
-- **「異常」の英語は anomaly**（2026-12-17）。「記録だけ」は note。コードの中の分類の名前（`KINDS` の `"break"`、`isBreak` など）は替えていない。記録には指摘の種類だけが残り、分類は残らないので、替えても記録には響かない。
 - **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
 
 | field_plan のテスト | していること | 置き換え先 |
@@ -136,3 +129,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 4 | README.md を今のコードの説明だけにし、経過を `docs/history.md` に移した。`docs/getting-started.md` を field_plan を例に書き直した。段 4 を終えた |
 | 2026-12-16 | 4 | 指摘の分類の名前を「壊れ」から「異常」に替えた（仕込むものは「不具合」）。日付つきの文書は当時の言葉のまま。README の書き出しを、不具合を見つける道具として書き直し、できることの表を「アプリを試す」と「流す前に確かめる」に分けた |
 | 2026-12-17 | 5 | README とガイドを英語にし、日本語を `.ja.md` にした。英語の出力の「異常」を anomaly、「記録だけ」を Notes にそろえ、英語の出力に混じっていた全角のかっこと読点を直した。ガイドの出力の例は、field_plan で `--lang en` を付けて流し直したもの（`fuzz` の例だけは、異常に当たった前の回を英語の形にしたもの）。段 5 を終えた |
+| 2026-12-17 | 6 の前 | `AGENTS.md`・`CLAUDE.md`・`docs/decisions.md` を英語で作り、公開のあとも続く決めを `docs/decisions.md` に移した |

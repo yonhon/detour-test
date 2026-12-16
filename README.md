@@ -296,7 +296,9 @@ The design of `src/screen.mjs` and `src/decide.mjs` follows `@e2e-dev/decision` 
 ## Documents
 
 - [docs/getting-started.md](docs/getting-started.md): introduction and usage for new users ([日本語](docs/getting-started.ja.md)).
-- Development documents are in Japanese only: [docs/history.md](docs/history.md) (development history: what was done, fixes to the tool, results of the screen structure checks), [docs/roadmap.md](docs/roadmap.md) (the steps to release), and `docs/report-*.md` (trial records: what was taken from e2e, trials on field_plan).
+- [docs/decisions.md](docs/decisions.md): decisions and their reasons (license, third-party code, TypeSafe, languages, terms).
+- [AGENTS.md](AGENTS.md): implementation rules for working on detour-test.
+- Development records are in Japanese only: [docs/history.md](docs/history.md) (development history: what was done, fixes to the tool, results of the screen structure checks), [docs/roadmap.md](docs/roadmap.md) (the steps to release), and `docs/report-*.md` (trial records: what was taken from e2e, trials on field_plan).
 
 ## Tests
 

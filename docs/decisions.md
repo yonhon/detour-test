@@ -1,0 +1,27 @@
+# Decisions
+
+Decisions about detour-test that hold beyond the release work, and the reasons for them. When a decision changes, rewrite its entry, and say when and why it changed. Exceptions to `AGENTS.md` that the owner accepted are recorded here too. The plan and progress up to the first release are in `docs/roadmap.md` (Japanese).
+
+## License and third-party code
+
+- **MIT**, copyright holder `yonhon` (the GitHub name). `THIRD_PARTY_NOTICES.md` is written in English only. (2026-12-16)
+- **No code from Actual Budget or Grocy.** The patches that contained Actual's code (`trials/actual/patches/`) were removed in 6dd97ed, together with the faults planted in Actual; check sensitivity is now measured with field_plan's faults. Grocy is only run from its Docker image locally. The history stays public as it is: `THIRD_PARTY_NOTICES.md` says that earlier commits contain Actual's code, with Actual's MIT notice. Copies of the patches are kept outside the repository. (2026-12-16)
+
+## Distribution
+
+- **Published on GitHub and npm, under the npm name `detour-test`** (not registered on npm when checked on 2026-12-16).
+- **Node 24 or later** (`engines` is `>=24`; only Node 24 has been tested. Lower it once an older version is confirmed to work). **`playwright-core` is a peer dependency, `^1.65.0`** (1.65.0 and 1.66.0 tested). The browser is the installed Google Chrome.
+- **One entry point** (`src/index.mjs`), exporting only `watchPage`, `settle`, `stateOf`, `reloadCheck`, `undoRedo`, `cancelCheck` and `checkApp`. What a version upgrade keeps stable is this list and the rules for app parts (top of `src/app.mjs`). Add to it when something is missing. (2026-12-16)
+- **`trials/` holds development examples** (Actual Budget, Grocy), not the form for real use. The parts and goals for testing field_plan live in field_plan's repository (`tests/detour/`), and field_plan owns them. (2026-12-16)
+
+## TypeSafe and what is sent
+
+- **Each user runs Jev with their own key and contract.** Distributing a public tool used this way is not explicitly forbidden by TypeSafe's Master Customer Agreement, and tools of the same shape (jev-lint and others) are public. TypeSafe was not asked; if TypeSafe states a different view, follow it. (2026-12-16)
+- **The docs say what is sent, and leave the choice to the user.** `scenario` and `chaos` send the screen's content; the tool does not choose it and does not tell real data from made-up data; which app, account and data to run on is for the user to decide against their agreements and their TypeSafe contract. Changed on 2026-12-16 from "use it on made-up data only", which could be mistaken for a feature of the tool.
+
+## Languages
+
+- **English is the main language.** `README.md`, `docs/getting-started.md`, `docs/decisions.md`, `AGENTS.md` and `CLAUDE.md` are in English. The Japanese docs are `README.ja.md` and `docs/getting-started.ja.md`; each points to its English counterpart, and the two pairs are changed together. (2026-12-17)
+- **Development records stay in Japanese**: `docs/history.md`, `docs/roadmap.md`, `docs/report-*.md`, `trials/*/README.md`, and the comments in the code. Comments point to sections of `README.ja.md`. (2026-12-17)
+- **Output is English or Japanese** (`--lang`, then `DETOUR_LANG`, then the OS language), from the catalogs `src/messages/en.mjs` and `ja.mjs`. The prompts to Jev are always English. (2026-12-16)
+- **Findings are called anomalies (異常) and notes (記録だけ).** What is planted, or the real defect, is a fault (不具合). In code the class is still `"break"` (`KINDS`, `isBreak`); records keep only the finding kind, not the class, so renaming it would not affect records. (2026-12-17; the Japanese word was 壊れ until 2026-12-16, and dated documents keep it.)

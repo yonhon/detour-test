@@ -296,6 +296,8 @@ node patterns/check.mjs date,range   # 選んだページだけ
 ## 文書
 
 - [docs/getting-started.ja.md](docs/getting-started.ja.md): 初めて使う人向けの導入と使い方。
+- [docs/decisions.md](docs/decisions.md): 決めたことと、その理由（ライセンス、第三者のコード、TypeSafe、言語、用語。英語）。
+- [AGENTS.md](AGENTS.md): detour-test を直すときの実装のきまり（英語）。
 - [docs/history.md](docs/history.md): 開発の経過（済んだもの、道具の側を直したこと、画面の作りの確かめの結果）。
 - [docs/roadmap.md](docs/roadmap.md): 公開までの工程。
 - `docs/report-*.md`: 試しの記録（e2e から取り入れたもの、field_plan での試し）。
