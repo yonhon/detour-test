@@ -85,7 +85,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 - [x] `tests/random/`、`tests/compare-core.test.mjs` を消す（field_plan 233651a）
 - [x] field_plan の文書と決まりを直す（AGENTS.md、development.md、jev-runs.md、ui-brushup.md、decisions.md、perf-check.md）
 - [x] 通しテストのコメントは、日付と経緯を残し、パスを外す
-- [ ] グローバルの `CLAUDE.md` の TypeSafe のキーの決まり（`strip-compare.mjs` などを名指ししている）を直す案を出し、本人が直す
+- [x] グローバルの `CLAUDE.md` の TypeSafe のキーの決まりを、field_plan の `tests/detour/` の `scenario`・`chaos` を名指しする形に直す（2026-12-16。本人の OK を得て直した）
 - [x] detour-test 側: `trials/field_plan/` を片付ける。経過の記録は `docs/report-2026-12-15-field_plan-trial-log.md`、結果は `docs/report-2026-12-16-field_plan-trials.md` に移し、部品と `bombadil/serve.mjs` は消した。手元の `runs/` はごみ箱へ
 
 ### 段 3: 出力の言語の切り替え（D）
@@ -129,3 +129,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 1 | 最初の試し `trials/actual/trial.cjs` を外した。段 1 を終えた |
 | 2026-12-16 | 2 | 段 2 の作り（置き場所、通しテストの fuzz、目的、記録の移し先）を決め、始めた |
 | 2026-12-16 | 2 | field_plan に `tests/detour/` を入れ、`tests/random/` を置き換えた（field_plan 233651a）。基準を取り、field_plan の不具合を Issue にした（#15 に追記、#20）。`trials/field_plan/` を片付けた |
+| 2026-12-16 | 2 | グローバルの CLAUDE.md のキーの決まりを直し、段 2 を終えた |
