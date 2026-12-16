@@ -350,8 +350,14 @@ export async function readScreen(page, retries = 2) {
   tree = framed.tree;
   const path = new URL(page.url()).pathname;
   const parsed = parseTree(tree);
+  screenRead(page, tree, modal);
   return { root, modal, path, tree, hash: screenHash(path, tree), unreadFrames: framed.unread, ...parsed, statuses: [...parsed.statuses, ...(notes.get(page) ?? [])] };
 }
+
+// 画面を読むたびに流す見張り。page → (tree, modal) => void（src/invariants.mjs の watchFailures が置く）
+const readHooks = new WeakMap();
+export const onScreenRead = (page, hook) => readHooks.set(page, hook);
+export const screenRead = (page, tree, modal) => readHooks.get(page)?.(tree, modal);
 
 // iframe の中の部品の入れ物。frame は parseTree が付ける印（"0"、"0.1"）。なければ root のまま
 export function rootOf(root, frame) {

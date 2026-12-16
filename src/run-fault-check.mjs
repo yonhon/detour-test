@@ -3,6 +3,7 @@
 //   仕込まないとき（対照）: 壊れの種類を指摘しない
 // かを見る（README.md の「壊れないかを見る」）。Jev は呼ばない（キーは要らない）。確かめの部品を変えたときに流す。
 // コマンドは verify faults（detour.mjs。前の check-faults）。指摘があれば、コマンドの終了コードを 1 にする。
+import { openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { faultFindings, faultReport } from "./fault-check.mjs";
 
@@ -13,7 +14,7 @@ const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split(
 
 // 新しい文脈で手順を流し、出た指摘の種類の並びを返す（流し始めまでに出たコンソールのエラーなども入れる）
 async function observe(app, browser, name, fault) {
-  const { context, page, watcher } = await app.fresh(browser, { fault });
+  const { context, page, watcher } = await openFor(app, browser, null, { fault });
   page.setDefaultTimeout(10000);
   try {
     if (app.faultsReady && !(await app.faultsReady(page))) {

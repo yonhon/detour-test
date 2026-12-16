@@ -4,13 +4,11 @@
 // replace に書き換えて配る（Actual の patches/faults.patch と localStorage の切り替えの代わり）。find がファイルに 1 か所だけ
 // ないとき（field_plan のコードが変わったとき）は、faultsReady が false になり、確かめを止める。
 // 足す行は、品目（crops）の 1 行目の写し。データの写し（app.mjs の snapshot）に入る表で、画面を壊さない。
-// アプリが拾って画面で知らせる保存の失敗（#17 の形）は、今の確かめ（src/invariants.mjs）では見ないので、ここには入れていない
-// （記録の保存を失敗させると、記録の窓に「入力できませんでした」と出るが、指摘は出ない。generalized-tests.md の 3.10）。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cancelCheck, reloadCheck, stateOf, undoRedo } from "../../src/detour.mjs";
 import { settle } from "../../src/screen.mjs";
-import { addBeds, openRecords } from "./goals.mjs";
+import { addBeds, addRecord, openRecords } from "./goals.mjs";
 import { DB, FIELD_PLAN, LOCAL_KEY } from "./store.mjs";
 
 // localStorage の保存に、品目の行を 1 つ足す（アプリの画面の中の状態は変えない）
@@ -75,6 +73,22 @@ export const FAULTS = {
         throw new Error("記録を足す窓が開かなかった");
       }
       return r.findings;
+    },
+  },
+  // 作業の記録の保存が失敗する。アプリは失敗を拾い、記録の窓の中に「入力できませんでした: …」と出す（#17 と同じく、拾われない
+  // 例外にはならない）。app.mjs の failureText で見る
+  "save-failed": {
+    expect: "app-error",
+    file: "store.js",
+    find: "async saveLog({ targets, inputs, ...log }) {\n      const id = log.id || crypto.randomUUID();",
+    replace: `async saveLog({ targets, inputs, ...log }) {\n      throw new Error("detour fault: save-failed");\n      const id = log.id || crypto.randomUUID();`,
+    run: async (page, watcher) => {
+      await addRecord(page, { kind: "weed", date: "2026-11-09", on: [0], commit: false });
+      watcher.drain();
+      await page.locator('dialog.log-dialog[open] [data-act="save"]').click();
+      await settle(page);
+      await page.waitForTimeout(500);
+      return watcher.drain();
     },
   },
 };

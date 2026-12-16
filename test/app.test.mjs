@@ -24,6 +24,8 @@ test("checkApp は、足りない部品と形の違う部品をまとめて言�
   assert.doesNotThrow(() => checkApp({ ...base, goals: { g1: { ...goal, values: ["50"] } } }));
   assert.throws(() => checkApp({ ...base, goals: { g1: { ...goal, start: "today" } } }), /goals\.g1 の start は関数/);
   assert.doesNotThrow(() => checkApp({ ...base, goals: { g1: { ...goal, start: async () => {} } } }));
+  assert.throws(() => checkApp({ ...base, failureText: "保存できませんでした" }), /failureText は正規表現/);
+  assert.doesNotThrow(() => checkApp({ ...base, failureText: /保存できませんでした/ }));
 });
 
 test("openFor は、fresh のあとに目的の start を流す。start が失敗したら文脈を閉じて投げる", async () => {

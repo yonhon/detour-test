@@ -7,8 +7,9 @@
 //   元に戻してやり直す: 戻すと変更の前のデータに、やり直すと変更の後のデータに戻る
 //   窓を開いてキャンセル: データは変わらず、画面は開く前に戻る
 //   入力欄に入れる: 通信が落ち着いたあとも、入れた値のまま（src/act.mjs の perform が見る）
+//   画面を読むたび: アプリが失敗を知らせる文（アプリの failureText）が新しく出ない（watchFailures）
 
-import { addNote } from "./screen.mjs";
+import { addNote, onScreenRead } from "./screen.mjs";
 
 // 指摘の種類。break は壊れ（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
 export const KINDS = {
@@ -23,6 +24,7 @@ export const KINDS = {
   "cancel-data": "break", // 窓をキャンセルしたのにデータが変わった
   "cancel-screen": "note", // 窓をキャンセルしても、開く前の画面に戻らない
   "input-changed": "break", // 入れた値が、そのあと黙って書き換わった（裏の読み込みが返ってきて書き換えた、など）
+  "app-error": "break", // アプリが、失敗を知らせる文（アプリの failureText）を画面に出した（保存できませんでした、など）
   // 返事の時期の確かめ（src/run-timing.mjs）
   "input-changed-notified": "note", // 入れた値が書き換わったが、同時に知らせ（読み上げの通知）が出た
   "input-recreated": "note", // 返事を受けて欄が作り直され、入れた値が消えた（上書きとは分ける）
@@ -62,6 +64,34 @@ export function sameInput(typed, now) {
 // ページの見張り（watchPage）。手を行う部品（src/act.mjs）が、見つけた指摘を見張りに渡すため
 const watchers = new WeakMap();
 export const report = (page, finding) => watchers.get(page)?.push(finding);
+
+// 画面の木のうち、失敗を知らせる文（pattern）に合う行（字下げと先頭の「- 」を除く）
+export function failureLines(tree, pattern) {
+  return (tree ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*-\s*/, "").trim())
+    .filter((line) => pattern.test(line));
+}
+
+// アプリが拾って画面で知らせる失敗を、壊れ（app-error）として見張りに渡す。拾われない例外にならないので、ほかの確かめでは
+// 見えない（2026-12-16、field_plan の #17 と、仕込んだ保存の失敗。trials/field_plan/generalized-tests.md の 3.10・3.11）。
+// 画面を読むたびに（src/screen.mjs の readScreen）、合う行が前に読んだときになければ渡す。窓が開いているときは窓の中だけを
+// 読むので、窓の後ろに出ていた行は、窓のない画面を読んで消えていたときにだけ忘れる（窓を閉じるたびに数え直さない）
+export function watchFailures(page, pattern) {
+  if (!pattern) {
+    return;
+  }
+  let shown = new Set();
+  onScreenRead(page, (tree, modal) => {
+    const now = failureLines(tree, pattern);
+    for (const line of now) {
+      if (!shown.has(line)) {
+        report(page, { kind: "app-error", detail: line.slice(0, 300) });
+      }
+    }
+    shown = modal ? new Set([...shown, ...now]) : new Set(now);
+  });
+}
 
 // 写しを、表ごとに id で並べた文字に直す（行の並びの違いは比べない）
 export function normalize(snapshot) {

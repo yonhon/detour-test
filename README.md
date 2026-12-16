@@ -62,6 +62,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 | `snapshot(page)` | なくてよい | データの写し（`{ 表: 行の並び }`、読めなければ `null`）。ないと、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）をせず、まとめにそう出す |
 | `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |
 | `version()` | なくてよい | アプリの版。記録に残し、再生で版が違えば知らせる |
+| `failureText` | なくてよい | アプリが失敗を知らせる文に合う正規表現。画面に新しく出たら壊れ（`app-error`）に数える。アプリの外の都合で毎回出る文は入れない |
 | `resets` | なくてよい | `true` なら、`fresh` が開くたびにデータを初めの状態に戻す。このときだけ、`scenario`・`chaos` が既定で見回す（始めの画面の部品を全部押すので、戻せないアプリでは本当のデータを変えるおそれがある）。ないアプリで `--look-around` を付けると止まる |
 | `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（Node のグローバルの playwright-core と、インストール済みの Chrome を自動で探す。環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME` で上書き） |
 | `apiOrigins()` | なくてよい | 画面と別の出どころにある、アプリの API の出どころの並び。`replay --late` は、これらへの問い合わせも止めて数える（field_plan の Supabase は別のポート） |
@@ -207,6 +208,7 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 |---|---|---|
 | どの手でも（どの動かし手でも） | 拾われない例外、5xx の応答 | 壊れ（`exception`、`http`） |
 | どの手でも | コンソールのエラー | 記録だけ（`console`。アプリの外の都合のものも出る） |
+| 画面を読むたび（どの動かし手でも。アプリに `failureText` があるとき） | アプリが失敗を知らせる文（`failureText` に合う行）が新しく出ない | 壊れ（`app-error`。アプリが失敗を拾って画面で知らせた。拾われない例外にならないので、ほかの確かめでは見えない） |
 | 入力欄に入れる手（どの動かし手でも） | 打ち終えた直後の欄の値が、通信が落ち着いたあとも残っている（書き方の違いは同じとみる） | 壊れ（`input-changed`。裏の読み込みが返ってきて、入れた値を黙って書き換えた） |
 | 寄り道「読み直し」（窓が開いていないとき） | データが変わらない | 壊れ（`reload-data`） |
 | 同じ | 画面が変わらない | 記録だけ（`reload-screen`。開いていたメニューや絞り込みは消えてよい） |
@@ -243,8 +245,8 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 - 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。差分が当たっていなければ止まる。
 - 寄り道つき Jev が壊れに行き当たるかは、`node detour.mjs chaos --app <アプリ> --fault 名前` で見る。
 - 5xx は、Actual のデモが自分のサーバーを使わないので、仕込めていない（確かめていない）。
-- field_plan は、差分を当てずに、`trials/field_plan/app.mjs` が配るファイルを壊れを仕込む回だけ書き換える（`trials/field_plan/faults.mjs`。`node detour.mjs verify faults --app trials/field_plan/app.mjs`）。4 つとも指摘された（`trials/field_plan/generalized-tests.md` の 3.10）。
-- アプリが失敗を拾って画面で知らせるだけのとき（保存できませんでした、など）は、どの確かめも指摘しない。scenario と chaos では、Jev が failed と答えた回の一覧に出る。
+- field_plan は、差分を当てずに、`trials/field_plan/app.mjs` が配るファイルを壊れを仕込む回だけ書き換える（`trials/field_plan/faults.mjs`。`node detour.mjs verify faults --app trials/field_plan/app.mjs`）。5 つとも指摘された（`trials/field_plan/generalized-tests.md` の 3.10・3.11）。
+- アプリが失敗を拾って画面で知らせるだけのとき（保存できませんでした、など）は、アプリに `failureText` を書くと `app-error` として指摘する。書かないアプリでは、どの確かめも指摘せず、scenario と chaos で Jev が failed と答えた回の一覧にだけ出る。field_plan では、記録の保存の失敗を仕込んで確かめた（`save-failed`。3.11）。
 
 ## 下見
 

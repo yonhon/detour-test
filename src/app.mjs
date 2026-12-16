@@ -26,9 +26,14 @@
 //                     あると、広く探す（src/run-explore.mjs）の速い区切りが、データを初めに戻さず次の区切りへ持ち越す
 //     faults          壊れの確かめの感度を見る手順（src/run-fault-check.mjs）。なければ、そのコマンドは使えない
 //     faultsReady(page)  壊れを仕込む差分が当たっているか。当たっていなければ、壊れの確かめを止める
+//     failureText     アプリが失敗を知らせる文に合う正規表現（/保存できませんでした/ など）。画面に新しく出たら、壊れ（app-error）に
+//                     数える（src/invariants.mjs の watchFailures）。アプリが失敗を拾って画面で知らせるだけのときは、ほかの確かめでは
+//                     見えない。アプリの外の都合で毎回出る文（止めている外の通信の読み込みの失敗など）は入れない
 //     resets          true なら、fresh が開くたびにデータを初めの状態に戻す（作り物のデータを入れ直す、DB を書き戻す）。
 //                     scenario と chaos は、これがあるアプリでだけ、既定で始める前に見回す（src/places.mjs の lookAround。
 //                     始めの画面の部品を全部押すので、データを戻せないアプリでは、削除などで本当のデータを変えるおそれがある）
+
+import { watchFailures } from "./invariants.mjs";
 
 const REQUIRED = {
   name: "string",
@@ -47,6 +52,7 @@ const OPTIONAL = {
   faultsReady: "function",
   dump: "function",
   resets: "boolean",
+  failureText: "object",
 };
 
 // 部品の形を確かめる。足りない・形の違う部品があれば、まとめて投げる
@@ -64,6 +70,9 @@ export function checkApp(app) {
     if (app[key] !== undefined && (typeof app[key] !== type || app[key] === null)) {
       problems.push(`${key} の形が違う（${type}）`);
     }
+  }
+  if (app.failureText !== undefined && !(app.failureText instanceof RegExp)) {
+    problems.push("failureText は正規表現（/保存できませんでした/ など）");
   }
   if (app.undo && (typeof app.undo.undo !== "string" || typeof app.undo.redo !== "string")) {
     problems.push("undo は { undo: キー, redo: キー }");
@@ -97,6 +106,7 @@ export function checkApp(app) {
 // 目的の始めの画面を開く。fresh で開き、目的に start があれば流して、画面が出そろうまで待つ。start が失敗したら文脈を閉じて投げる
 export async function openFor(app, browser, goal, options = {}) {
   const opened = await app.fresh(browser, options);
+  watchFailures(opened.page, app.failureText);
   if (goal?.start) {
     try {
       await goal.start(opened.page);

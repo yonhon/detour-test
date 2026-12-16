@@ -164,6 +164,10 @@ export default {
   version,
   // fresh が開くたびに作り物のデータを入れ直す（ブラウザーの保存は localStorage に、手元の Supabase は db.seed で表を入れ替える）
   resets: true,
+  // アプリが拾って画面で知らせる、書く操作の失敗（保存・入力・削除・消す・戻す・動かす・直す、など。app/ の notify、setStatus、
+  // 窓の中の showError の文）。読み込みの失敗（予報を読めませんでした、など）は入れない。試しでは外への通信を止めているので、
+  // アプリの外の都合で出る
+  failureText: /(保存|入力|削除|取りやめに)できませんでした|保存に失敗しました|(消|戻|動か|直|並べ直)せませんでした/,
   faults: FAULTS,
   faultsReady,
   ...(DB ? { apiOrigins } : { dump }),

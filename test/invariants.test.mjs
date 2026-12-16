@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakReport, breakTally, cancelFindings, diffSnapshots, isExternal, reloadFindings, sameInput, stackOf, treeDiff, undoFindings } from "../src/invariants.mjs";
+import { breakReport, breakTally, cancelFindings, diffSnapshots, failureLines, isExternal, reloadFindings, sameInput, stackOf, treeDiff, undoFindings, watchFailures, watchPage } from "../src/invariants.mjs";
+import { screenRead } from "../src/screen.mjs";
 
 const base = { accounts: [{ id: "a", name: "Cash" }, { id: "b", name: "Bank" }] };
 const added = { accounts: [...base.accounts, { id: "c", name: "Trial Wallet" }] };
@@ -90,4 +91,39 @@ test("入れた値と欄の値: 書き方の違いは同じとみて、ほかの
   assert.equal(sameInput("2", "25"), false);
   assert.equal(sameInput("2", ""), false);
   assert.equal(sameInput("Farm", "Food"), false);
+});
+
+test("failureLines: 失敗を知らせる文に合う行を、字下げと先頭の「- 」を除いて返す", () => {
+  const tree = '- dialog:\n  - paragraph: "保存できませんでした。画面を戻します。"\n  - button "OK"\n- text: 保存しました';
+  assert.deepEqual(failureLines(tree, /できませんでした/), ['paragraph: "保存できませんでした。画面を戻します。"']);
+  assert.deepEqual(failureLines("", /できませんでした/), []);
+});
+
+test("watchFailures: 新しく出た失敗の文だけを app-error にする。窓の中だけを読んだときは、後ろの文を忘れない", () => {
+  const page = { on() {} };
+  const watcher = watchPage(page);
+  watchFailures(page, /失敗しました/);
+  const kinds = () => watcher.drain().map((f) => `${f.kind} ${f.detail}`);
+  screenRead(page, "- text: 開きました", false);
+  assert.deepEqual(kinds(), []);
+  screenRead(page, "- text: 保存に失敗しました", false);
+  assert.deepEqual(kinds(), ["app-error text: 保存に失敗しました"]);
+  screenRead(page, "- text: 保存に失敗しました", false);
+  assert.deepEqual(kinds(), []);
+  // 窓を開いて窓の中だけを読み、閉じてまた後ろの文が見えても、数え直さない
+  screenRead(page, '- dialog "設定"', true);
+  screenRead(page, "- text: 保存に失敗しました", false);
+  assert.deepEqual(kinds(), []);
+  // 窓のない画面で消えたら忘れ、また出たら数える
+  screenRead(page, "- text: 保存しました", false);
+  screenRead(page, "- text: 保存に失敗しました", false);
+  assert.deepEqual(kinds(), ["app-error text: 保存に失敗しました"]);
+});
+
+test("watchFailures: 文の決まりがないアプリでは何もしない", () => {
+  const page = { on() {} };
+  const watcher = watchPage(page);
+  watchFailures(page, undefined);
+  screenRead(page, "- text: 保存に失敗しました", false);
+  assert.deepEqual(watcher.drain(), []);
 });
