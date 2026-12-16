@@ -21,7 +21,8 @@ test("replay に --late を付けると、返事の時期の確かめになる",
 });
 
 test("scenario は Jev とでたらめ、chaos は寄り道つきを流す", () => {
-  assert.equal(r("scenario --app actual").args.drivers, "jev,random");
+  assert.equal(r("scenario --app actual").args.drivers, "jev");
+  assert.equal(r("scenario --app actual --drivers jev,random").args.drivers, "jev,random");
   assert.equal(r("scenario --app actual --drivers random").args.drivers, "random");
   assert.throws(() => r("scenario --app actual --drivers detour"), /寄り道つきは chaos/);
   const chaos = r("chaos --app actual --detour-rate 0.5");

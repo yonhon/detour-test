@@ -52,7 +52,9 @@ export function route(argv, parse) {
   }
   // scenario と chaos は、試しの本体（src/run-trial.mjs）の動かし手を決めて流す
   if (run === "scenario") {
-    const drivers = String(args.drivers ?? "jev,random").split(",");
+    // 既定は Jev だけ。でたらめは、Actual・Grocy・field_plan の 58 回で 1 回しか届かず、易しい目的や、Jev がでたらめより届かない
+    // 目的を見分ける役目に出番がなかった（2026-12-16）。比べたいときは --drivers jev,random
+    const drivers = String(args.drivers ?? "jev").split(",");
     const bad = drivers.filter((d) => d !== "jev" && d !== "random");
     if (bad.length) {
       throw new Error(`scenario の --drivers は jev か random です: ${bad.join("、")}（寄り道つきは chaos）`);

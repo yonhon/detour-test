@@ -33,7 +33,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 
 アプリを試す 3 つは、目的に向かう道に混ぜる乱れの量で並ぶ（なし → 少し → すべて）。
 
-- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）と、比べる相手のでたらめ（`random`）を流し、迷い方を数えて比べる（分かりにくさを見る）。人が通る道の奥まで進むので、アプリが「できなかった・保存できなかった」と知らせる失敗も拾う（Jev の `failed`。終わりに、その回の直前の手と画面の文を並べる。アプリが例外を受け止めて窓に出す失敗は、例外・コンソール・5xx の見張りには出ない）。動かし手の既定は両方で、`--drivers` で片方だけにできる。`--baseline-runs` はでたらめの回数（既定は `--runs`）。`jev` は `TYPESAFE_API_KEY` が要る。データを戻せるアプリ（`resets: true`）では、始める前に始めの画面の部品を 1 つずつ押して、別の場所へ移る部品を覚えてから始める（見回し。`src/places.mjs`）。タブやメニューを 1 度ずつ開いてみる利用者に当たる。`--no-look-around` で見回さず、初めて画面を見る利用者として、場所の見つけにくさを測る。本体は `src/run-trial.mjs`。
+- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）を流し、迷い方を数える（分かりにくさを見る）。人が通る道の奥まで進むので、アプリが「できなかった・保存できなかった」と知らせる失敗も拾う（Jev の `failed`。終わりに、その回の直前の手と画面の文を並べる。アプリが例外を受け止めて窓に出す失敗は、例外・コンソール・5xx の見張りには出ない）。動かし手の既定は Jev だけ。`--drivers jev,random` で、比べる相手のでたらめ（`random`）も流す（`--baseline-runs` はその回数。既定は `--runs`）。でたらめは、Actual・Grocy・field_plan の 58 回で 1 回しか届かず、易しい目的や、Jev がでたらめより届かない目的を見分ける役目に出番がなかったので、既定から外した（2026-12-16）。`jev` は `TYPESAFE_API_KEY` が要る。データを戻せるアプリ（`resets: true`）では、始める前に始めの画面の部品を 1 つずつ押して、別の場所へ移る部品を覚えてから始める（見回し。`src/places.mjs`）。タブやメニューを 1 度ずつ開いてみる利用者に当たる。`--no-look-around` で見回さず、初めて画面を見る利用者として、場所の見つけにくさを測る。見回す回と見回さない回を並べると、場所を探す迷いと、場所の中の迷いを分けて読める。本体は `src/run-trial.mjs`。
 - `chaos`: 目的に向かう Jev の途中に、寄り道（読み直し、元に戻してやり直す、窓を開いてキャンセルなど）を `--detour-rate` の割合で混ぜ、アプリを知らなくても使える確かめで照らす（下の「壊れないかを見る」）。`TYPESAFE_API_KEY` が要る。本体は `src/run-trial.mjs`（動かし手 `detour`）。
 - `fuzz`: 目的を持たずに、決めた時間のあいだ、でたらめな手を速く押し続けて壊れを探す（下の「広く探す」）。Jev は呼ばない。記録は `replay` と `replay --late` に渡せる。本体は `src/run-explore.mjs`。
 
@@ -262,7 +262,7 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 
 目的を持たずに、決めた時間のあいだ、でたらめな手を速く続けて壊れを探す（`node detour.mjs fuzz --app <アプリ>`。Jev は呼ばない）。
 field_plan で Bombadil が、detour のでたらめ（12 回、約 250 手）の見つけなかった例外を 5 種類見つけたのを受けて、Bombadil の
-やり方に倣った（`src/run-explore.mjs`、`src/explore.mjs`）。`scenario` のでたらめは、Jev と比べる基準として残す。
+やり方に倣った（`src/run-explore.mjs`、`src/explore.mjs`）。`scenario` のでたらめは、`--drivers jev,random` で Jev と比べるときに使う。
 
 ```
 node detour.mjs fuzz --app <アプリ> [--minutes 10] [--steps 上限] [--settled-minutes 2] [--settled-steps 上限]
