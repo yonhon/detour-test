@@ -17,7 +17,7 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
    PORT=3001 REACT_APP_BACKEND_WORKER_HASH=dev node ../../.yarn/releases/yarn-4.19.0.cjs vite --mode=browser --port 3001
    ```
 
-2. 試しを流す（リポジトリの一番上から。コマンドは README.md の「動かし方」）。`trial.cjs` は最初の試しで、field_plan の `jev.mjs` を読む。`--drivers random` と `chaos --detour-rate 1` は Jev を呼ばない（道具を確かめるとき）。
+2. 試しを流す（リポジトリの一番上から。コマンドは README.md の「動かし方」）。`--drivers random` と `chaos --detour-rate 1` は Jev を呼ばない（道具を確かめるとき）。
 
    ```
    node detour.mjs chaos --app actual --detour-rate 1 --steps 15
@@ -34,6 +34,8 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
    `runs/` に、手ごとの記録（候補の数、選んだ手、Jev の確率の上位 3 つ）と、終わりの画面の写しを残す。
 
 ## 最初の試し（trial.cjs）の作り
+
+`trial.cjs` は今の `scenario` に置き換わったので、2026-12-16 にリポジトリから外した（git の履歴にある）。
 
 - 候補: 読み上げの木の、押せる・入れられる部品（button、link、textbox、checkbox など）すべて。入力欄には、目的に出てくる値を入れる手（Enter を押す・押さない）を足す。名前のない部品は「unnamed button (line n)」と出す。ほかに Escape と Enter。
 - 窓（モーダル）が開いて後ろの画面が inert のときは、いちばん上の窓の中だけを読む。`ariaSnapshot()` は inert の部品も出すので、そのままだと押せない後ろの部品まで候補になった。

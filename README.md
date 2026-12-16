@@ -99,7 +99,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/run-timing.mjs`、`src/timing.mjs`: 返事の時期の確かめの本体と、返事を止める仕組み・どの手で試すかの決め事（下の「返事の時期を確かめる」）。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
-- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`。最初の試し（`trial.cjs`。候補を 1 問に並べ、木をそのまま渡した）は、今の `scenario` に置き換わったので、2026-12-16 に外した。
 - `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
 - `trials/field_plan/`: field_plan（畑の計画と作業の記録）のローカルの保存での試し。field_plan の `app/` を配り、field_plan のテストの作り物のデータで開く。目的は g1〜g4（`goals.mjs`。`trials/field_plan/README.md`）。
 

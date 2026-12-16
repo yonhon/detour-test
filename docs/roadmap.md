@@ -66,7 +66,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - [x] `trials/` の固定のパスをなくした。既定は detour-test と同じ階層（`../field_plan`、`../third_party/actual`）、ほかの所なら環境変数 `FIELD_PLAN`・`ACTUAL_CLONE`（2026-12-16）
 - [x] `npm pack` で固め、別のフォルダーに入れて、field_plan の部品の写しで `npx detour verify faults` が動くのを確かめた（33 ファイル、124 kB。`playwright-core` は npm から 1.66.0 が入り、それで動いた）（2026-12-16）
 - [x] 全体のテストを流す（160/160）
-- [ ] `trials/actual/trial.cjs`（最初の試し）の扱いを決める。この PC のグローバルの `playwright-core` と、field_plan の `tests/random/jev.mjs` を固定のパスで読む。段 2 で field_plan の `tests/random/` を消すと動かなくなる
+- [x] `trials/actual/trial.cjs`（最初の試し）を外した（2026-12-16）。この PC のグローバルの `playwright-core` と、field_plan の `tests/random/jev.mjs` を固定のパスで読んでいて、段 2 のあとは動かなくなるため。今の `scenario` に置き換わっている
 
 ### 段 2: field_plan の乱数のテストを置き換える（B。field_plan のリポジトリでの作業）
 
@@ -122,3 +122,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 1 | 入口（`src/index.mjs`、7 つ）を作り、`trials/` の部品を入口から読む形にした |
 | 2026-12-16 | 1 | `LICENSE`（MIT、yonhon）を置き、`THIRD_PARTY_NOTICES.md` を英語だけにした |
 | 2026-12-16 | 1 | `bin`・`files`・`engines`（`>=24`）・`peerDependencies` を整え、`trials/` の固定のパスをなくし、`npm pack` で固めたものが別のフォルダーで動くのを確かめた |
+| 2026-12-16 | 1 | 最初の試し `trials/actual/trial.cjs` を外した。段 1 を終えた |
