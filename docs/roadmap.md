@@ -19,7 +19,8 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
   - B には、field_plan から detour-test を部品として入れる手段（段 1）が要る。
   - C は、固まった A を訳す。
 - **公開する**。GitHub のリポジトリ（今は private）と npm。
-- **ライセンスは MIT**。`trials/actual/patches/` の差分には Actual（MIT）のコードの行が入るので、Actual の著作権表示を添える。
+- **ライセンスは MIT**。
+- **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の壊れの仕込みもなくした（壊れの確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
 - **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的（今の `trials/field_plan/`）は、field_plan のリポジトリに移し、field_plan が持つ。
@@ -58,7 +59,8 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 ### 段 1: npm の部品の作り（E の前半。公開はしない）
 
-- [ ] `LICENSE`（MIT）を置く。`trials/actual/patches/` に Actual の著作権表示を添える
+- [x] Actual のコードを含む差分を外し、`THIRD_PARTY_NOTICES.md` を置く（2026-12-16）
+- [ ] `LICENSE`（MIT）を置き、README から `LICENSE` と `THIRD_PARTY_NOTICES.md` を指す
 - [ ] `package.json`: `private` を外す準備、`bin`（`detour`）、`exports`（部品が読む入口）、`files`（`trials/`・`test/`・`runs/` を入れない）、`engines`、`peerDependencies`（`playwright-core`）
 - [ ] 部品が道具の中のパス（`../../src/...`）ではなく、入口から読む形にする（`trials/` の 3 つとも）
 - [ ] `trials/` の固定のパス（`C:/Users/...`）を、環境変数か、決まった探し方にする（`trials/actual/app.mjs`、`trials/field_plan/store.mjs`）
@@ -104,7 +106,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 
 ### 段 6: 公開（E の後半）
 
-- [ ] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）
+- [ ] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）。履歴は残して公開する（Actual の差分は `THIRD_PARTY_NOTICES.md` で表示する）
 - [ ] GitHub のリポジトリを公開にする
 - [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する
 - [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
@@ -115,3 +117,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 日付 | 段 | 中身 |
 |---|---|---|
 | 2026-12-16 | 0 | 順序、公開、MIT、npm の名前 `detour-test`、TypeSafe の利用条件の扱い、B の範囲を決めた |
+| 2026-12-16 | 1 | Actual のコードを含む差分と Actual の壊れの仕込みを外し（6dd97ed）、`THIRD_PARTY_NOTICES.md` を置いた。履歴は残して公開すると決めた |
