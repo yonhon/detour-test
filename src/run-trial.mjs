@@ -44,7 +44,7 @@ export async function runTrial(app, args, { out }) {
   const RANDOM_RUNS = Number(args["baseline-runs"] ?? RUNS);
   const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
   const SEED = Number(args.seed ?? 1);
-  const FAULT = args.fault; // 壊れを仕込む差分（patches/faults.patch）の壊れの名前。寄り道つき Jev が壊れに行き当たるかを見る
+  const FAULT = args.fault; // 仕込む壊れの名前（アプリの faults。fresh に渡す）。寄り道つき Jev が壊れに行き当たるかを見る
   const DETOUR = Number(args["detour-rate"] ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
   // 始める前に見回す（src/places.mjs の lookAround）。データを戻せるアプリ（resets）では既定で見回し、--no-look-around で
   // 見回さない（初めて画面を見る利用者として、場所の見つけにくさを測る）。src/app.mjs の lookAroundOf

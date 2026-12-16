@@ -97,7 +97,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/run-timing.mjs`、`src/timing.mjs`: 返事の時期の確かめの本体と、返事を止める仕組み・どの手で試すかの決め事（下の「返事の時期を確かめる」）。
 - `src/judge-check.mjs`: 目的の判定を確かめた結果（下の「目的の判定を確かめる」）を、指摘と表にまとめる。
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
-- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`、壊れを仕込む手順は `faults.mjs`（差分は `patches/faults.patch`）。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
+- `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`。`trial.cjs` は最初の試し（候補を 1 問に並べ、木をそのまま渡した。`third_party/jev-trial` から写した）。
 - `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
 - `trials/field_plan/`: field_plan（畑の計画と作業の記録）のローカルの保存での試し。field_plan の `app/` を配り、field_plan のテストの作り物のデータで開く。目的は g1〜g4（`goals.mjs`。`trials/field_plan/README.md`）。
 
@@ -121,7 +121,7 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 9. ~~lostness（Smith 1996）を物差しに足す。~~（2026-12-12。並べ表の「lostness（届いた回）」。g2 の判定の誤りも見つかり、読み取りを直した。「結果 6」）
 10. ~~判定を確かめるコマンド。~~（2026-12-12。`verify goals`。g4・g5 の判定の甘さが見つかり、直した。「結果 7」）
 11. ~~壊れないかを見るほう: 寄り道をわざと混ぜ、汎用の確かめで照らす。~~（2026-12-12。今の `chaos`。`src/invariants.mjs`。下の「壊れないかを見る」と `trials/actual/README.md` の「結果 8」）
-12. ~~壊れの確かめの感度。~~（2026-12-12。`verify faults` と `patches/faults.patch`。4 つの壊れとも、決まった手順でも寄り道つき Jev でも指摘された。「結果 9」）
+12. ~~壊れの確かめの感度。~~（2026-12-12。`verify faults` と、Actual に壊れを仕込む差分。4 つの壊れとも、決まった手順でも寄り道つき Jev でも指摘された。「結果 9」。差分は 2026-12-16 に外し、今は field_plan の仕込みで見る）
 13. ~~押せない部品を候補から外す。~~（2026-12-12。`src/screen.mjs` の `hitTest`。でたらめの押し損ねが 11.2% → 3.3%。「結果 10」）
 14. ~~要素を指せない手（tool-miss）を減らす。~~（2026-12-12。木で引用符に包まれた行を読む。でたらめの 15 回で 3〜19 手 → 0。「結果 11」）
 15. ~~案内のツアーのような画面全体の覆いの下で、スクロールされて隠れた部品を見分ける。~~（2026-12-12。画面の 2 つの隅を覆うものを覆いとみる。でたらめの 15 回で押し損ねが 13 手 → 4 手。「結果 12」）
@@ -227,25 +227,24 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 
 ### 確かめの感度
 
-確かめが本当に壊れを指摘するかは、壊れを仕込んだアプリで見る（判定の確かめの惜しい手順に当たる）。Actual では、差分 `trials/actual/patches/faults.patch` を当てると、`localStorage` の `detour-fault` に名前を入れたときだけ壊れが起きる。
+確かめが本当に壊れを指摘するかは、壊れを仕込んだアプリで見る（判定の確かめの惜しい手順に当たる）。field_plan では、アプリのソースに差分を当てず、`trials/field_plan/app.mjs` が配るファイルを、壊れを仕込む回だけ書き換える（`trials/field_plan/faults.mjs`）。
 
 | 壊れ | 仕込み | 指摘されるはずの種類 |
 |---|---|---|
-| `exception` | 「Enable privacy mode」を押すと、拾われない例外 | `exception` |
-| `reload-data` | 家計簿を開くたびに、支払先を 1 つ足す | `reload-data` |
-| `undo-wrong` | 元に戻すたびに、支払先を 1 つ足す | `undo-wrong` |
-| `cancel-data` | 窓で Escape を押すと、支払先を 1 つ足す | `cancel-data` |
+| `exception` | 日程のタブを押すと、拾われない例外 | `exception` |
+| `reload-data` | 開くたびに、品目を 1 つ足す | `reload-data` |
+| `undo-wrong` | 元に戻すたびに、品目を 1 つ足す | `undo-wrong` |
+| `cancel-data` | 記録の窓で Escape を押すと、品目を 1 つ足す | `cancel-data` |
+| `save-failed` | 作業の記録の保存が失敗する（アプリは拾って窓に出す） | `app-error` |
 
 ```
-cd ../third_party/actual && git apply ../../detour-test/trials/actual/patches/faults.patch   # 立ち上げる前に
-node detour.mjs verify faults --app actual [--faults reload-data,undo-wrong]
-cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches/faults.patch  # 終わったら
+node detour.mjs verify faults --app trials/field_plan/app.mjs [--faults reload-data,undo-wrong]
 ```
 
-- 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。差分が当たっていなければ止まる。
+- 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。仕込む所が見つからなければ（アプリのコードが変わったとき）止まる。5 つとも指摘された（`trials/field_plan/generalized-tests.md` の 3.10・3.11）。
 - 寄り道つき Jev が壊れに行き当たるかは、`node detour.mjs chaos --app <アプリ> --fault 名前` で見る。
-- 5xx は、Actual のデモが自分のサーバーを使わないので、仕込めていない（確かめていない）。
-- field_plan は、差分を当てずに、`trials/field_plan/app.mjs` が配るファイルを壊れを仕込む回だけ書き換える（`trials/field_plan/faults.mjs`。`node detour.mjs verify faults --app trials/field_plan/app.mjs`）。5 つとも指摘された（`trials/field_plan/generalized-tests.md` の 3.10・3.11）。
+- 5xx は、まだ仕込めていない（確かめていない）。
+- 2026-12-12 から 2026-12-16 までは、Actual のソースに差分を当てて仕込んでいた（`trials/actual/README.md` の「結果 9」）。差分は Actual のコードを含むので、リポジトリから外した（`THIRD_PARTY_NOTICES.md`）。
 - アプリが失敗を拾って画面で知らせるだけのとき（保存できませんでした、など）は、アプリに `failureText` を書くと `app-error` として指摘する。書かないアプリでは、どの確かめも指摘せず、scenario と chaos で Jev が failed と答えた回の一覧にだけ出る。field_plan では、記録の保存の失敗を仕込んで確かめた（`save-failed`。3.11）。
 
 ## 下見

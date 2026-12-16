@@ -1,4 +1,4 @@
-// Grocy の、名前を補った版（Actual の patches/name-controls.patch に当たる）。Grocy は Docker のイメージなので、ファイルに
+// Grocy の、名前を補った版（Actual で試した、名前を補う差分に当たる）。Grocy は Docker のイメージなので、ファイルに
 // 差分を当てる代わりに、ページ（と iframe）を開くたびに、アプリの前にスクリプトを流して名前を足す。
 // 足すのは、アプリがすでに持っている文字だけ:
 //   品目・家事・レシピを選ぶ欄（id が *_text_input の入力）: その欄を指すはずだった <label for="*">（*_text_input の * の部分） の文字（Product など）。

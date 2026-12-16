@@ -419,7 +419,7 @@ TYPESAFE_API_KEY=... node detour.mjs chaos --app trials/field_plan/app.mjs --run
 
 - 置き換えた版: `runs/chaos-2026-12-16T08-09-22-571Z.json`（Jev 528 回、$0.1105）。
 - 対照（同じ条件で、置き換える前の手）: `runs/chaos-2026-12-16T08-28-08-113Z.json`（Jev 570 回、$0.1070）。前の chaos の記録（`runs/chaos-2026-12-15T13-36-45-145Z.json`）は 1 回ずつで、見回しも問いの文も今と違うので、比べるのには使わない。
-- 寄り道の手を使わない `verify faults`（Actual、`patches/faults.patch` を当てて流し、終わったら外した）は、4 つの壊れとも前と同じに、仕込むと指摘され、対照では出なかった。
+- 寄り道の手を使わない `verify faults`（Actual、壊れを仕込む差分を当てて流し、終わったら外した）は、4 つの壊れとも前と同じに、仕込むと指摘され、対照では出なかった。
 
 #### 結果
 

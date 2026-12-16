@@ -69,13 +69,7 @@ g4 と g5 は、Jev を呼ぶ前に読み上げの木を読んで見込んだ「
 
 ## 2026-12-12 の結果 3（読めない所を直すと、迷いが消えるか。g4・g5 を 3 回ずつ）
 
-`patches/name-controls.patch` は、g4 と g5 で読めなかった所を直す差分（Actual の 4 つのファイル、27 行）。クローンには流すときだけ当て、終わったら戻す。
-
-```
-cd /c/Users/kyonh/Project/third_party/actual
-git apply /c/Users/kyonh/Project/detour-test/trials/actual/patches/name-controls.patch     # 当てる
-git apply -R /c/Users/kyonh/Project/detour-test/trials/actual/patches/name-controls.patch  # 戻す
-```
+g4 と g5 で読めなかった所を直す差分（名前を補う差分。Actual の 4 つのファイル、27 行）を作り、クローンに流すときだけ当て、終わったら戻した。差分は Actual のコードを含むので、2026-12-16 にリポジトリから外した（`THIRD_PARTY_NOTICES.md`）。
 
 - g4: 名前を変えるメニューのボタン（`SidebarCategory.tsx`）は `display: none` で、マウスを載せるまで読み上げの木にもキーボードの移動先にも出ない。木に出ていた名前のないボタンは、予算額のメニュー（名前を変える項目はない）だった。差分では、予算額のセルと同じく `opacity: 0` で見えなくするだけにして、名前（「Open menu for Gift category」）を付けた。予算額のメニューにも名前を付けた。
 - g5: 取引の入力の行の支払先・メモ・金額のセル（`table.tsx` の `Cell`）は、押すまで役割のない `div`。差分では、押す前をボタン、押したあとの入力欄を同じ名前（Payee、Notes、Payment、Deposit、Date）にした。
@@ -91,7 +85,7 @@ git apply -R /c/Users/kyonh/Project/detour-test/trials/actual/patches/name-contr
 
 ## 2026-12-12 の結果 4（tap の説明から「field」を外す。3 回ずつ）
 
-e2e は、tap の説明に入力欄を挙げると、文字を入れる欄を押す手が増えたと Jev で測っている。`src/decide.mjs` の tap の説明から「field」を外し、前の説明と比べた（g2 は差分なし、g4・g5 は `name-controls.patch` を当てた版。前の説明の g4・g5 は「結果 3」の 3 回）。
+e2e は、tap の説明に入力欄を挙げると、文字を入れる欄を押す手が増えたと Jev で測っている。`src/decide.mjs` の tap の説明から「field」を外し、前の説明と比べた（g2 は差分なし、g4・g5 は名前を補う差分を当てた版。前の説明の g4・g5 は「結果 3」の 3 回）。
 
 | 目的 | 前の説明 | 外した説明 | 入力欄の tap（前 / 外した） | 操作の問いの最小確率（前 / 外した） |
 |---|---|---|---|---|
@@ -193,7 +187,7 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 | g4 | 惜しい手順「別のカテゴリ（Food）を Gifts にする」で届いたと言う。木に Gifts の文字があるかだけを見ていた | 表のカテゴリの名前（`data-testid="category-name"`）に Gifts があり、Gift がないこと |
 | g5 | 惜しい手順「別の口座（Ally Savings）に入れる」で届いたと言う。開いている口座の行だけを見ていた | 開いている口座の名前（`data-testid="account-name"`）が Capital One Checking であることも見る |
 
-- 直したあと、差分（`patches/name-controls.patch`）を当てた Actual でも、当てない Actual でも、g4・g5 の指摘はなくなった。
+- 直したあと、名前を補う差分を当てた Actual でも、当てない Actual でも、g4・g5 の指摘はなくなった。
 - 前の結果で「届いた」とした g4・g5 の回（結果 3、4 の差分あり）は、記録を見ると、どれも Gift の名前を変え、Capital One Checking に入れていた。直した判定でも届いた回で、結果は変わらない。
 - g5 の判定は、開いている口座の画面を見るので、正しく入れたあとに別の画面へ移ると「まだ」に戻る。試しでは 1 手ごとに判定を見るので、入れた手の直後に「届いた」になる。
 
@@ -234,7 +228,7 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 
 ## 2026-12-12 の結果 9（壊れの確かめの感度）
 
-壊れを仕込む差分 `patches/faults.patch`（`index.tsx` に 48 行。`localStorage` の `detour-fault` で切り替える）を作った。壊れは 4 つ（README.md の「確かめの感度」）。寄り道の確かめを `src/detour.mjs` に移し、`chaos` と `verify faults` で同じ部品を使う。
+壊れを仕込む差分（`index.tsx` に 48 行。`localStorage` の `detour-fault` で切り替える）を作った。この差分も Actual のコードを含むので、2026-12-16 にリポジトリから外し、Actual の `faults` もなくした（壊れの確かめの感度は、field_plan の仕込みで見る。`trials/field_plan/generalized-tests.md` の 3.10）。壊れは 4 つ（README.md の「確かめの感度」）。寄り道の確かめを `src/detour.mjs` に移し、`chaos` と `verify faults` で同じ部品を使う。
 
 ### 決まった手順（`verify faults`、約 1 分）
 
@@ -335,7 +329,7 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 - 直し（`src/screen.mjs` の `hitAll`）: 点の一番上が部品の祖先なら外す。負の z-index の祖先の中にあり、その親が重なりの基準（stacking context）を作っていなければ、スクロールで隠れていても外す。確かめ: レポートの画面のボタンを全部試し押しすると、並べ替えのとき 153 個のうち 123 個を外し、外したのに押せたのは「Unpin sidebar」1 つ、残したのに押せないのは 0。通常のときは 152 個のうち 1 個（「Unpin sidebar」）を外し、残したのに押せないのは 0。
 - 「Unpin sidebar」は、予算の画面では本当に押しても押せず（上の小さな `div` に阻まれる）、レポートの画面では押せた。画面によってサイドバーのボタンの見え方が違う。下見の試し押しでは、予算の画面で確かめて押せなかった。
 - 直したあと（3 回目）: 画面 43 種類。押し損ねは 2 / 75 手（2.7%）で、どちらもツアーの吹き出しの下の「View notes」（結果 12 と同じ形）。指せない部品は 0。覆われたと見て外した部品を 11 個試し押しし、どれも押せなかった。
-- 名前を補う差分（`patches/name-controls.patch`）を当てた Actual（4 回目。記録の版は「5c5dc04+変更あり」）: 名前のない部品は 3 種類（1.3%）に減り、残りは月の送りボタン 3 つ。押し損ねは 1 / 75 手。差分は終わったあと外した。
+- 名前を補う名前を補う差分を当てた Actual（4 回目。記録の版は「5c5dc04+変更あり」）: 名前のない部品は 3 種類（1.3%）に減り、残りは月の送りボタン 3 つ。押し損ねは 1 / 75 手。差分は終わったあと外した。
 - デモのデータが回ごとに違うので、同じ種でも回る画面は回ごとに変わる（並べ替えの画面に入ったのは 2 回目だけ）。下見の数は回ごとにばらつく。
 
 ## 2026-12-13 の結果 16（導入マニュアルをたどる）

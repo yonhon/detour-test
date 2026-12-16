@@ -1,7 +1,7 @@
 // field_plan に仕込む壊れと、壊れごとの決まった手順。src/run-fault-check.mjs が、仕込んだときと仕込まないときで流す
 // （README.md の「確かめの感度」）。
 // field_plan のリポジトリは変えない。app.mjs の fresh が、fault を渡されたときだけ、配るファイル（file）の中の 1 か所（find）を
-// replace に書き換えて配る（Actual の patches/faults.patch と localStorage の切り替えの代わり）。find がファイルに 1 か所だけ
+// replace に書き換えて配る（アプリのソースに差分を当てずに済む）。find がファイルに 1 か所だけ
 // ないとき（field_plan のコードが変わったとき）は、faultsReady が false になり、確かめを止める。
 // 足す行は、品目（crops）の 1 行目の写し。データの写し（app.mjs の snapshot）に入る表で、画面を壊さない。
 import { readFileSync } from "node:fs";

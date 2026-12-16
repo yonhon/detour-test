@@ -2,8 +2,8 @@
 // checks は、判定を確かめる決まった手順（node detour.mjs verify goals --app actual で流す。Jev は呼ばない）。
 //   reach: 目的を果たす手順。判定は、手順の前に false、後に true でなければならない
 //   misses: 惜しい手順（条件を 1 つ外す、確定しない、別の場所で行う）。どれも、判定は false でなければならない
-// 手順は、Jev と違って名前のない部品にも届いてよい（CSS、マウスを載せて出るボタン）。差分（patches/name-controls.patch）を
-// 当てていない Actual で動くように書く。
+// 手順は、Jev と違って名前のない部品にも届いてよい（CSS、マウスを載せて出るボタン）。手を加えていない
+// Actual で動くように書く。
 const bodyTree = (page) => page.locator("body").ariaSnapshot({ timeout: 10000 });
 
 // 予算の表の、カテゴリの名前の右のボタン（マウスを載せたときだけ出る）から、メニューの Rename で名前を変える
@@ -129,7 +129,7 @@ export const GOALS = {
     text: 'In the account "Capital One Checking", add a new transaction: payee "Farm stand", payment 12.50.',
     values: ["Farm stand", "12.50"],
     // Capital One Checking の口座の画面で、入力の行（new-transaction）の外に、支払先と金額が合う行があれば届いた。
-    // 読み上げの木の形は、名前を付ける差分（patches/name-controls.patch）で変わるので、data-testid で見る。
+    // 読み上げの木の形は、名前を付ける差分（2026-12-12 の試し。今はリポジトリにない）で変わるので、data-testid で見る。
     // 2026-12-12 までは口座を見ていなくて、別の口座（Ally Savings）に入れても届いたと言っていた（verify goals の
     // 惜しい手順「別の口座に入れる」で見つけた）
     reached: (page) =>

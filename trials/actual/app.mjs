@@ -2,7 +2,6 @@
 // 作り物の家計簿として開く。コマンドは detour.mjs の --app actual（README.md の「動かし方」）。
 import { execFileSync } from "node:child_process";
 import { watchPage } from "../../src/invariants.mjs";
-import { FAULTS } from "./faults.mjs";
 import { GOALS } from "./goals.mjs";
 
 export const APP_URL = "http://localhost:3001";
@@ -91,13 +90,9 @@ async function load(page, data) {
 
 // 新しい文脈で、デモの家計簿を開いた最初の画面にする。回ごとに作り直すので、前の回の変更は残らない。
 // watcher は、開く前から例外・コンソールのエラー・5xx を拾う（src/invariants.mjs の watchPage）。
-// fault を渡すと、壊れを仕込む差分（patches/faults.patch）の壊れを起こす（localStorage の detour-fault）。
 // data（dump の文字列）を渡すと、デモの代わりに、それを読み込んで開く
-export async function fresh(browser, { fault, data } = {}) {
+export async function fresh(browser, { data } = {}) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "en-US", timezoneId: "Asia/Tokyo" });
-  if (fault) {
-    await context.addInitScript((name) => localStorage.setItem("detour-fault", name), fault);
-  }
   const page = await context.newPage();
   const watcher = watchPage(page);
   await page.goto(APP_URL, { waitUntil: "load", timeout: 120000 });
@@ -113,14 +108,11 @@ export async function fresh(browser, { fault, data } = {}) {
   return { context, page, watcher };
 }
 
-// クローンのコミット。差分（patches/ の name-controls.patch や faults.patch）を当てていれば「+変更あり」を付ける
+// クローンのコミット。クローンに変更があれば「+変更あり」を付ける
 function version() {
   const git = (...args) => execFileSync("git", ["-C", CLONE, ...args], { encoding: "utf8" }).trim();
   return `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "--untracked-files=no") ? "+変更あり" : ""}`;
 }
-
-// 壊れを仕込む差分（patches/faults.patch）が当たっているか
-const faultsReady = (page) => page.evaluate(() => Array.isArray(window.__detourFaults));
 
 export default {
   name: "actual",
@@ -132,8 +124,6 @@ export default {
   dump,
   undo: UNDO,
   version,
-  faults: FAULTS,
-  faultsReady,
   // fresh は新しい文脈でデモを開き、デモがデータを作り直す
   resets: true,
 };
