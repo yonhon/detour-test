@@ -1,12 +1,12 @@
 // 試しの本体。アプリの部品（src/app.mjs）を受け取り、動かし手（jev、random、detour）で目的に向かわせる。
 // 画面の読み上げの木から作った要素の表・画面の文・通知を Jev に渡し、2 段の問い（操作、対象）で選ばせる（src/screen.mjs、
 // src/decide.mjs）。寄り道つき（detour）は、寄り道を混ぜて壊れないかも確かめる（src/detour.mjs、src/invariants.mjs）。
-// コマンドは scenario（jev と random。既定は両方）と chaos（detour.mjs、src/cli.mjs。README.md の「動かし方」）。
+// コマンドは scenario（jev と random。既定は両方）と chaos（detour.mjs、src/cli.mjs。README.ja.md の「動かし方」）。
 //   --drivers は、流す動かし手（jev、random、chaos）。ここでの既定は random（コマンドの既定は src/cli.mjs）
 //   chaos は、寄り道つきの Jev（--detour-rate の割合、既定 0.3 で寄り道し、壊れないかを確かめる）。2026-12-15 までの記録では detour
 //   どの動かし手でも、例外・コンソールのエラー・5xx は毎手拾う
 //   --baseline-runs は、でたらめ（比べる相手）の回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
-//   --fault は、不具合を仕込む差分を当てたときに、起こす不具合（README.md の「寄り道を混ぜる」）
+//   --fault は、不具合を仕込む差分を当てたときに、起こす不具合（README.ja.md の「寄り道を混ぜる」）
 //   --latency は、アプリを開いたあとの通信の遅れ（ミリ秒。既定 0）。記録に残し、再生でも同じ遅れで流す
 //   （src/browser.mjs の slowNetwork）。裏の読み込みが入れた値を書き換える形（src/act.mjs の入れた値の確かめ）は、
 //   次の手が読み込みの返る前に行われたときだけ起きる。手のあとに画面が落ち着くのを待つので、Jev の流れで起こすには、

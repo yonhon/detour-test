@@ -1,4 +1,4 @@
-// 目的の判定（reached）を、決まった手順で確かめた結果を、指摘にまとめる（README.md の「目的と判定」）。
+// 目的の判定（reached）を、決まった手順で確かめた結果を、指摘にまとめる（README.ja.md の「目的と判定」）。
 // 1 つの目的の結果の形:
 //   { goal, start: true|false|{error}, reach: true|false|{error}, misses: [{ name, reached: true|false|{error} }] }
 //   start は最初の画面での判定、reach は届く手順の後の判定、misses は惜しい手順ごとの判定。{error} は手順や判定が動かなかったとき
@@ -51,7 +51,7 @@ const mark = (value, want) => (failed(value) ? t("common.broken") : value === wa
 // 目的ごとの表と、指摘の一覧。○ は判定が期待どおり（最初と惜しい手順は false、届く手順は true）
 export function judgeReport(results) {
   const rows = results.map(({ goal, start, reach, misses }) => {
-    const missCells = misses.map((m) => `${m.name} ${mark(m.reached, false)}`).join("、");
+    const missCells = misses.map((m) => `${m.name} ${mark(m.reached, false)}`).join(t("common.listSep"));
     return `| ${goal} | ${mark(start, false)} | ${mark(reach, true)} | ${missCells || t("judgeCheck.noMisses")} |`;
   });
   const findings = judgeFindings(results);

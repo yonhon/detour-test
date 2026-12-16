@@ -1,5 +1,5 @@
 // 画面の作りの確かめ（patterns/check.mjs）を、テストとして流す。直したページは通り続け、直さないと決めたページは同じ所で
-// 止まり続けるかを見る（止まり方が変われば、道具の読み方が変わった印）。README.md の「道具にできないこと」と docs/history.md の「画面の作りの確かめの結果」。
+// 止まり続けるかを見る（止まり方が変われば、道具の読み方が変わった印）。README.ja.md の「道具にできないこと」と docs/history.md の「画面の作りの確かめの結果」。
 // Chrome を起動するので、playwright-core か Chrome が見つからなければ飛ばす
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

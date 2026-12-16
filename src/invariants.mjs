@@ -1,4 +1,4 @@
-// 壊れないかを見る、アプリを知らなくても使える確かめ（README.md の「寄り道を混ぜる」）。
+// 壊れないかを見る、アプリを知らなくても使える確かめ（README.ja.md の「寄り道を混ぜる」）。
 // 比べるのは、アプリが渡すデータの写し（snapshot。表の名前 → 行の配列）と、画面のハッシュ（src/screen.mjs）。
 // field_plan の tests/random/ は、アプリの見本（model）で操作の後のデータを見込んで比べる。ここでは見本を持たないので、
 // 見込みの要らない決まりだけを見る:
@@ -246,7 +246,7 @@ export function watchPage(page) {
       // アプリとは別のサーバー（Actual の更新の知らせが問い合わせる GitHub の API）のエラーは、外の都合（回数の上限）で
       // 出たり出なかったりする。記録の再生で比べるときに除けるように、印を付ける（src/replay.mjs）
       const external = isExternal(where, page.url());
-      found.push({ kind: "console", detail: `${message.text().split("\n")[0].slice(0, 300)}${where ? ` （${where.slice(0, 120)}）` : ""}`, ...(external ? { external } : {}) });
+      found.push({ kind: "console", detail: `${message.text().split("\n")[0].slice(0, 300)}${where ? t("common.paren", { text: where.slice(0, 120) }) : ""}`, ...(external ? { external } : {}) });
     }
   });
   page.on("response", (response) => {

@@ -1,4 +1,4 @@
-// 寄り道の確かめを、ブラウザーで行う部品（README.md の「寄り道を混ぜる」）。指摘の作り方は src/invariants.mjs。
+// 寄り道の確かめを、ブラウザーで行う部品（README.ja.md の「寄り道を混ぜる」）。指摘の作り方は src/invariants.mjs。
 // app はアプリの部品（src/app.mjs）。使うのは ready と、あれば snapshot（データの写し）と undo（元に戻すキー）。
 // snapshot がなければデータは比べず、画面だけを比べる。src/run-trial.mjs（寄り道つき Jev）、src/run-replay.mjs（記録の再生）、
 // src/run-fault-check.mjs（不具合を仕込んだアプリでの確かめ）で使う。

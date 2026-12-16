@@ -41,7 +41,7 @@ const go = (page, path) => page.goto(new URL(path, page.url()).href, { waitUntil
 
 // 名前のない選ぶ欄に打って、Tab で候補に決める
 // 決めたあと、品目の情報（単位、置き場所、既定の数）を読み込み終えるまで待つ。待たずに数を入れると、読み込みが返ってきて
-// 数を 1 に戻す。これはアプリのバグ（README.md の「目的」）。ここでは判定を見るために待つ
+// 数を 1 に戻す。これはアプリのバグ（trials/grocy/README.md の「目的」）。ここでは判定を見るために待つ
 async function pick(page, id, text) {
   const box = page.locator(`#${id}`);
   await box.click();

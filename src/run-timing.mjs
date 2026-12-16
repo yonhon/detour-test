@@ -1,7 +1,7 @@
 // 返事の時期の確かめの本体（部品は src/timing.mjs）。src/run-trial.mjs の記録（runs/*.json）の回の手を道筋として借り、
 // アプリの返事がブラウザーに届く時期と順番を道具が決めて、人の速さや遅い回線で起きる競り合いを毎回起こす。Jev もでたらめも
 // 呼ばない（キーは要らない）。コマンドは replay <記録.json> --late（detour.mjs。前の check-timing）。--late を付けない再生
-// （src/run-replay.mjs）は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて、新しい異常を探す。README.md の
+// （src/run-replay.mjs）は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて、新しい異常を探す。README.ja.md の
 // 「返事の時期を確かめる」。
 //   --forms       試す形（既定は全部）。late-response、reversed、double-action、navigate-away
 //   --goals、--only（回の番号）、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない。

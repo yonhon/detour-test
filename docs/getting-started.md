@@ -1,47 +1,51 @@
-# はじめての方へ: detour-test の導入と使い方
+# Getting started with detour-test
 
-このマニュアルは、detour-test を初めて使う人向けです。前半で、field_plan（畑の計画と作業の記録のアプリ。公開のリポジトリー）を作り物のデータで動かして一通り試し、後半で、自分のアプリで試すための書き方を説明します。
+[日本語](getting-started.ja.md)
 
-仕組みの詳しい説明は [README.md](../README.md) にあります。
+This guide is for people using detour-test for the first time. The first half walks through a run of field_plan (an app for farm field plans and work records; a public repository) on made-up data. The second half explains how to write what is needed to test your own app.
 
-## 1. この道具でできること
+The workings are explained in detail in the [README](../README.md).
 
-ウェブアプリの不具合を、利用者のように操作して見つける道具です。AI（TypeSafe の Jev）に、ブラウザーの画面だけを見せてアプリを操作させ、決めた目的（「畝1 に除草の記録を入れる」など）へ向かわせます。人の代わりに、初めて画面を見る利用者として使ってもらい、道の奥で起きる失敗を拾い、届くまでの迷い方も数えます。
+field_plan's screens are in Japanese, so its goals, the text on its screens and some lines of the examples below are in Japanese. The tool works the same way on an app in any language.
 
-道具の指摘は「異常」と「記録だけ」に分かれます。異常は不具合の疑いが強いもので、人が確かめて不具合と決めます。
+## 1. What the tool does
 
-- **道の奥まで進む**（`scenario`）: 人が通る道の奥まで進むので、でたらめでは届かない所で、アプリが「できなかった・保存できなかった」と知らせる失敗や、例外などの異常に当たります。同時に、届いたか、何手かかったか、同じ画面を行き来したか（lostness）、画面の変わらない手、合う部品がないと答えた回数を数えて、分かりにくさを見ます。始める前に画面をひととおり見回した回（既定）と、見回さない回を並べて、場所を探す迷いと、場所の中の迷いを分けて読みます。
-- **壊れないかを見る**（`chaos`）: 寄り道（読み直す、元に戻してやり直す、窓を開いて Escape で閉じる、でたらめの手）を混ぜて動かし、例外・コンソールのエラー・サーバーの 5xx・データの食い違い・入れた値の書き換わりを拾います。アプリの作りを知らなくても使える確かめです。
-- **異常を広く探す**（`fuzz`）: 目的を持たずに、でたらめな手を速く押し続けて、例外・5xx などを探します。Jev を呼ばないので、API キーも目的の判定も要りません。見つけた異常は、出るのに要る手だけに縮め、人の速さでも出るかを分けます。目的に向かう操作をなぞる Jev の試しが土台で、`fuzz` は、人がめったにしない順番や値で起きる異常を拾う網です。
-- **返事が遅れて届いても壊れないかを見る**（`replay --late`）: 記録の道筋をたどりながら、アプリの返事がブラウザーに届く時期と順番を道具が決め、速い人や遅い回線で起きる競り合い（入れた値が返事で上書きされる、保存が二重になる、など）を毎回起こします。Jev は呼びません。
+It finds bugs in web apps by using them the way a person does. It lets an AI (TypeSafe's Jev) operate the app while seeing only the browser screen, and sends it toward a set goal ("enter a weeding record for bed 1", for example). Standing in for a person seeing the screens for the first time, it catches failures deep along the path, and also counts how it gets lost on the way.
 
-できないこと:
+The tool's findings are either anomalies or notes. An anomaly is a strong suspicion of a bug; a person checks it and decides that it is a bug.
 
-- 送る中身は選べません。`scenario`・`chaos` は画面の中身をそのまま Jev に送り、道具は、それが本物のデータかを見分けません（下の「8. 流す前に決めること」）。
-- 画面の読み上げ（アクセシビリティ）の木を読むので、読み上げに出ない部品（名前のないアイコンのボタンなど）は、Jev には分かりません。下見（`verify fit`）で先に数えます。
-- ブラウザーで動くウェブアプリだけが対象です。
+- **Going deep along the path** (`scenario`): it goes deep along the path a person takes, so where random steps do not reach, it hits failures the app reports as "could not do / could not save", and anomalies such as exceptions. At the same time, it counts whether it reached the goal, how many steps it took, how much it revisited the same screens (lostness), steps with no change on screen, and how many times it answered that no element matches, to see how confusing the UI is. Runs that first look around the screens (the default) and runs that do not are put side by side, to separate getting lost finding a place from getting lost inside it.
+- **Mixing in detours** (`chaos`): mixes in detours (reload, undo then redo, open a dialog and close it with Escape, random steps) and catches exceptions, console errors, server 5xx, data mismatches and typed values being rewritten. These checks need no knowledge of how the app is built.
+- **Searching widely for anomalies** (`fuzz`): clicks random steps fast, without a goal, looking for exceptions, 5xx and the like. It does not call Jev, so it needs neither an API key nor goal judges. Each anomaly found is shrunk to the steps it needs, and sorted by whether it also happens at human speed. Jev's runs, which follow steps toward a goal, are the base; `fuzz` is a net for anomalies that come from orders and values people rarely use.
+- **Checking late responses** (`replay --late`): while following a recorded path, the tool decides when and in what order the app's responses reach the browser, so races of fast users or slow connections (a typed value overwritten by a response, a double save, and so on) happen every time. It does not call Jev.
 
-## 2. 用意するもの
+What it cannot do:
 
-| もの | 確かめた版 | メモ |
+- It cannot choose what is sent. `scenario` and `chaos` send the screen's content to Jev as it is, and the tool does not tell whether it is real data ("8. Decide before running" below).
+- It reads the screen's accessibility tree, so elements missing from it (icon buttons without a name, for example) are unknown to Jev. The survey (`verify fit`) counts them first.
+- Only web apps that run in a browser.
+
+## 2. What you need
+
+| What | Versions tested | Notes |
 |---|---|---|
-| Node.js | 24.16.0 | 24 以上（`package.json` の `engines`） |
-| playwright-core（npm のパッケージ） | 1.65.0、1.66.0 | ブラウザーを落とさない版。detour-test と同じ所に入れるか、`npm install -g playwright-core` |
-| Google Chrome | 159 | インストール済みのものを使う |
-| Git | | 試すアプリの取得と、記録に残すアプリの版 |
-| TypeSafe の API キー | | Jev を呼ぶとき（`scenario`・`chaos`）だけ要る |
+| Node.js | 24.16.0 | 24 or later (`engines` in `package.json`) |
+| playwright-core (npm package) | 1.65.0, 1.66.0 | The version that does not download browsers. Install it where detour-test is, or `npm install -g playwright-core` |
+| Google Chrome | 159 | The installed one is used |
+| Git | | To get the app to test, and for the app version kept in records |
+| TypeSafe API key | | Only for calling Jev (`scenario`, `chaos`) |
 
-- `playwright install`（ブラウザーのダウンロード）は要りません。インストール済みの Chrome を使います。
-- playwright-core は、detour-test から import できるもの、Node のグローバルのフォルダーのもの、の順に探します。別の場所に入れたときは、環境変数 `DETOUR_PLAYWRIGHT` にそのフォルダーを入れます。
-- Chrome は、OS の決まった場所から自動で探します。見つからないときは、環境変数 `DETOUR_CHROME` に実行ファイルのパスを入れます。
-- 出力は、OS の言語が日本語なら日本語、ほかは英語です。`--lang ja`（または環境変数 `DETOUR_LANG=ja`）で日本語、`--lang en` で英語に決められます。このマニュアルの出力の例は日本語です。
-- コマンドの例は bash の書き方です（Windows では Git Bash）。PowerShell では、`TYPESAFE_API_KEY=... npx ...` のような 1 回だけの環境変数を `$env:TYPESAFE_API_KEY = "..."` に読み替えます。
+- `playwright install` (downloading browsers) is not needed. The installed Chrome is used.
+- playwright-core is looked for first where detour-test can import it, then in Node's global folder. If it is installed elsewhere, put its folder in the environment variable `DETOUR_PLAYWRIGHT`.
+- Chrome is found automatically in the OS's usual places. If it is not found, put the path of its executable in the environment variable `DETOUR_CHROME`.
+- Output is in Japanese if the OS language is Japanese, and in English otherwise. `--lang en` (or the environment variable `DETOUR_LANG=en`) makes it English, `--lang ja` Japanese. The output examples in this guide are in English.
+- The command examples are written for bash (Git Bash on Windows). In PowerShell, read a one-off environment variable like `TYPESAFE_API_KEY=... npx ...` as `$env:TYPESAFE_API_KEY = "..."`.
 
-## 3. field_plan で一通り試す
+## 3. A walk-through on field_plan
 
-field_plan の `tests/detour/` には、detour-test に渡す部品が揃っています。アプリの開き方（`app.mjs`）、目的と判定（`goals.mjs`）、作り物の始めのデータ（`seed.mjs`）、わざと入れる異常（`faults.mjs`）です。部品は、リポジトリーの `app/` を自分で小さなサーバーで配り、ブラウザーの中の保存（localStorage）で開くので、DB もサーバーも立ち上げる必要がありません。開くたびに作り物のデータを入れ直すので、前の回の操作は残りません。
+field_plan's `tests/detour/` has everything detour-test needs: how to open the app (`app.mjs`), goals and judges (`goals.mjs`), made-up starting data (`seed.mjs`) and faults to plant on purpose (`faults.mjs`). These parts serve the repository's `app/` with their own small server and open it with the browser's storage (localStorage), so there is no database or server to start. Made-up data is loaded again on every open, so nothing is left over from the previous run.
 
-### 3.1 field_plan を取って入れる
+### 3.1 Get field_plan and install
 
 ```bash
 git clone https://github.com/yonhon/field_plan.git
@@ -49,40 +53,40 @@ cd field_plan
 npm install --prefix tests/detour
 ```
 
-- field_plan は一番上に `package.json` を置かないので、detour-test は部品と同じ `tests/detour/` に入ります。以下のコマンドは、どれも field_plan のフォルダーで、`npx --prefix tests/detour detour …` の形で打ちます。
-- playwright-core をグローバルに入れていないときは、`npm install --prefix tests/detour playwright-core` も流します。
+- field_plan has no `package.json` at its top, so detour-test goes in `tests/detour/` with the parts. Every command below is typed in the field_plan folder, in the form `npx --prefix tests/detour detour …`.
+- If playwright-core is not installed globally, also run `npm install --prefix tests/detour playwright-core`.
 
-### 3.2 下見をする（Jev は呼ばない）
+### 3.2 Run the survey (no Jev)
 
 ```bash
-npx --prefix tests/detour detour verify fit --app tests/detour/app.mjs --runs 2
+npx --prefix tests/detour detour verify fit --app tests/detour/app.mjs --runs 2 --lang en
 ```
 
-でたらめに押して画面を回り、この道具の試しがそのアプリで成り立つかを見ます。`--runs 2` で 2 回 × 15 手、1 分ほどです（既定は 5 回）。最後に、次のような見立てが出ます。
+It clicks around the screens at random and sees whether this tool's runs work on the app. `--runs 2` is 2 runs of 15 steps, about a minute (the default is 5 runs). At the end comes an assessment like this:
 
 ```
-下見: field_plan（de22985 2026-12-16）、30 手（手を行ったのは 30）。Jev は呼んでいない
-画面: 15 種類（/index.html 15）。押せる・入れられる部品は 1 手あたり平均 20.6 個
-覆われた部品は 1 手あたり平均 0.0 個、見えない部品は 0.0 個（どちらも候補から外した）
+Survey: field_plan (de22985 2026-12-16), 30 steps (30 with an action). Jev was not called
+Screens: 15 kinds (/index.html 15). On average 20.6 clickable or editable elements per step
+On average 0.0 covered and 0.0 invisible elements per step (both excluded from the choices)
 
-値が欄に合わなかった手: 2（押し損ねには数えない）
+Actions whose value did not fit the field: 2 (not counted as failures)
   submit [e9] combobox "全体か区画か畝" <- "収穫"
   type [e6] combobox "見込みを記録する作付" <- "2026-11-20"
 
-見立て:
-  ○ 画面を 15 種類回れた
-  ○ 名前のない部品はなかった
-  ○ 押し損ねは 0 / 30 手（0.0%）で、目安（5.0%）以内
-  ○ 指せない部品はなかった
-  ○ 覆われたと見て外した部品はなかった
-  ○ 中を読めない iframe はなかった
+Assessment:
+  ○ Visited 15 kinds of screen
+  ○ No element without a name
+  ○ 0 / 30 actions failed (0.0%), within the limit (5.0%)
+  ○ No element that could not be located
+  ○ No element was excluded as covered
+  ○ No iframe whose content could not be read
 ```
 
-△ が出たら「Jev を流す前に見ること」で、流せないという意味ではありません。読み方は「6. 結果の読み方」の「下見の見立て」にあります。「値が欄に合わなかった手」は、下見が目的の値を手当たり次第に入れるせいで起きるもので、見立てには響きません。
+A △ means "look at this before running Jev", not that Jev cannot run. How to read it is under "Survey assessment" in "6. Reading the results". "Actions whose value did not fit the field" come from the survey typing goal values at random, and do not affect the assessment.
 
-### 3.3 目的の判定を確かめる（Jev は呼ばない）
+### 3.3 Check the goal judges (no Jev)
 
-目的は、部品の `goals` に書きます。Jev に渡す文と、Jev には見せない「届いたか」の判定と、判定を確かめる手順でできています。field_plan の目的 g1（[`tests/detour/goals.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/detour/goals.mjs)）は次のとおりです。
+Goals are written in the parts' `goals`. A goal is the text given to Jev, a "reached" judge not shown to Jev, and steps that check the judge. field_plan's goal g1 ([`tests/detour/goals.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/detour/goals.mjs)) is:
 
 ```js
 g1: {
@@ -102,143 +106,143 @@ g1: {
 },
 ```
 
-- `text`: Jev に渡す目的の文。画面と同じ言葉（field_plan は日本語）で、何をすれば終わりかを書き、操作の手順は書きません。
-- `values`: 入力欄に入れる候補の値。Jev は、ここにある値だけを入力欄に入れます。
-- `reached`: 届いたかの判定。Jev には見せません。g1 は、保存した作業の記録を読み（`records` は部品の中の関数）、目的の文の 3 つの条件（除草、11 月 9 日、畝1 だけ）を全部見ます。
-- `milestones`: 途中の目印。届かない回でも、どこまで進んだかが分かります。
-- `checks`: 判定を確かめる手順。`reach` は目的を果たす手順、`misses` は条件を 1 つだけ外した惜しい手順です（日が違う、畝が違う、両方の畝、保存しない）。`addRecord` は、部品の中で書いた、記録の窓を操作する Playwright の手順です。
+- `text`: the goal's text given to Jev. It is in the screen's language (Japanese for field_plan) and says what counts as done, not the steps to get there. Here: "I weeded the test greens on bed 1 on 9 November 2026. Enter the record of that work (as done)."
+- `values`: candidate values for input fields. Jev types only the values listed here.
+- `reached`: the judge of whether the goal was reached, not shown to Jev. g1 reads the saved work records (`records` is a function in the parts) and checks all three conditions of the goal's text (weeding, 9 November, bed 1 only).
+- `milestones`: milestones on the way. Even in runs that do not reach, they show how far it got.
+- `checks`: steps that check the judge. `reach` achieves the goal; `misses` are near misses that each miss exactly one condition (wrong date, wrong bed, both beds, not saved). `addRecord` is Playwright steps, written in the parts, that operate the record dialog.
 
-書き方の詳しい説明は 4.4 にあります。次のコマンドで、この手順を流して判定を確かめます。
-
-```bash
-npx --prefix tests/detour detour verify goals --app tests/detour/app.mjs
-```
-
-目的ごとに、決まった手順で「届いたか」の判定を確かめます。最初の画面で「届いていない」、目的を果たす手順のあとで「届いた」、惜しい手順（日付が違う、保存しない、違う畝を選ぶ、など）のあとで「届いていない」になれば合っています。field_plan の 14 の目的で 2 分半ほどです。目的ごとに、途中の目印を手順ごとに満たしたか（○）の表が出て、最後に次の行が出れば、Jev を流してよい状態です。
-
-```
-指摘なし: どの判定も、最初の画面と惜しい手順で false、届く手順で true でした。
-```
-
-判定がずれていると、届いた割合も手数も、全部が一緒にずれます。目的を足したとき、判定を直したとき、アプリの画面を変えたときに流します。
-
-### 3.4 Jev を流す
+Section 4.4 explains how to write goals. This command runs those steps and checks the judges:
 
 ```bash
-TYPESAFE_API_KEY="<キー>" npx --prefix tests/detour detour scenario --app tests/detour/app.mjs --goals g1,g4 --runs 1
+npx --prefix tests/detour detour verify goals --app tests/detour/app.mjs --lang en
 ```
 
-- field_plan の部品は開くたびにデータを入れ直すので（`resets: true`）、始める前に、始めの画面の部品を 1 つずつ押して、どの画面にどの部品があるかを見回してから始めます。見回さないときは `--no-look-around` を付けます。
-- 費用の目安: field_plan の 14 の目的を 3 回ずつ（42 回）流して、$0.13〜$0.15、14〜19 分でした。最後に、呼んだ回数と、入力のトークンから見積もった額が `Jev: 〈回数〉 回、入力 〈トークン〉 トークン、$〈額〉` の形で出ます。
-- キーは、コマンドの行で 1 回だけ渡します。ファイルやリポジトリーに書かないでください。
-
-回ごとに 1 行出て、最後に結果の分け方、目的ごとの並べ表、アプリが知らせた失敗、途中の目印の表が出ます。次は、14 の目的を 3 回ずつ流したときのものの一部です。
+For each goal, it checks the "reached" judge with fixed steps. The judge is right if it says "not reached" on the first screen, "reached" after the steps that achieve the goal, and "not reached" after the near misses (wrong date, not saved, wrong bed and so on). For field_plan's 14 goals it takes about two and a half minutes. Each goal gets a table of whether each milestone was met (○) after each set of steps, and when this line comes last, Jev can be run:
 
 ```
-Jev g1 run1: reached、7 手、手の候補 20〜59 個、画面の変わらない手 0、できなかった手 0、合う対象なし 0、届く前の done 0、確率 0.4 未満の問いを含む手 0、迷った手（上位 2 つの差 0.1 未満） 0、異常 0、記録だけ 6
-Jev g3 run1: failed、10 手、手の候補 5〜71 個、画面の変わらない手 3、できなかった手 1、合う対象なし 0、届く前の done 0、確率 0.4 未満の問いを含む手 2、迷った手（上位 2 つの差 0.1 未満） 1、異常 1、記録だけ 6
+No findings: every judge was false on the start screen and after near-miss steps, and true after the reaching steps.
+```
 
-| 目的 | 動かし手 | 届いた | 届いた回の手数 | lostness（届いた回） | 画面の変わらない手（1 回あたり） | 合う対象なし（1 回あたり） | 数えない回 |
+When a judge is off, the reach rate, the steps and everything else are off with it. Run this when adding goals, fixing judges, or changing the app's screens.
+
+### 3.4 Run Jev
+
+```bash
+TYPESAFE_API_KEY="<key>" npx --prefix tests/detour detour scenario --app tests/detour/app.mjs --goals g1,g4 --runs 1 --lang en
+```
+
+- field_plan's parts load the data again on every open (`resets: true`), so before starting, it presses each element on the first screen once to see which screen has which elements. Add `--no-look-around` to skip this.
+- Cost guide: running field_plan's 14 goals 3 times each (42 runs) cost $0.13–$0.15 and took 14–19 minutes. At the end, the number of calls and an estimate from the input tokens are shown as `Jev: <calls> calls, <tokens> input tokens, $<amount>`.
+- Pass the key once, on the command line. Do not write it into a file or a repository.
+
+There is one line per run, and at the end a breakdown of outcomes, a table per goal, failures the app reported, and the milestone table. Below is part of a run of the 14 goals, 3 times each (the screen text and milestone names come from field_plan, so they are in Japanese):
+
+```
+Jev g1 run1: reached, 7 steps, 20–59 choices per step, steps with no change on screen 0, failed actions 0, no matching element 0, done before reaching 0, steps with an answer below 0.4 0, close calls (top two within 0.1) 0, anomalies 0, notes 6
+Jev g3 run1: failed, 10 steps, 5–71 choices per step, steps with no change on screen 3, failed actions 1, no matching element 0, done before reaching 0, steps with an answer below 0.4 2, close calls (top two within 0.1) 1, anomalies 1, notes 6
+
+| Goal | Driver | Reached | Steps when reached | Lostness (reached runs) | Steps with no change (per run) | No matching element (per run) | Runs not counted |
 |---|---|---|---|---|---|---|---|
-| g1 | Jev | 3/3 | 7.0 | 0.00（0.00〜0.00） | 0.0 | 0.0 |  |
+| g1 | Jev | 3/3 | 7.0 | 0.00 (0.00–0.00) | 0.0 | 0.0 |  |
 | g3 | Jev | 0/3 | — | — | 2.3 | 0.0 |  |
 | g6 | Jev | 0/3 | — | — | 7.0 | 7.0 |  |
 
-アプリが知らせた失敗（Jev が failed と答えた回。人が確かめてから issue にする）: 5
-- g3#1 10 手目: 直前の手 tap [e17] button "保存する"。画面: 保存できませんでした。画面を、保存されている内容に戻します。 Cannot read properties of null (reading 'split')
+Failures shown by the app (runs where Jev answered failed; check them before filing an issue): 5
+- g3#1 step 10: previous action tap [e17] button "保存する". Screen: 保存できませんでした。画面を、保存されている内容に戻します。 Cannot read properties of null (reading 'split')
 
-| 目的 | 動かし手 | 目印 | 同時に満たした数 |
+| Goal | Driver | Milestones | Met together |
 |---|---|---|---|
 | g1 | Jev | 実績の記録の窓を開いた 3/3、除草を選んだ 3/3、畝1 だけを選んだ 3/3、日付を 2026-11-09 にした 3/3、除草の記録を保存した 3/3 | 4.0 / 5 |
 ```
 
-g3 は、Jev が道の奥まで進んで、アプリの不具合（終わりの日だけを持つ作業で、保存のあとの画面が落ちる）に当たった回です。g6 は、合う部品がないと 7 回答えて行き詰まっています。
+In g3, Jev went deep along the path and hit a bug in the app (with work that has only an end date, the screen after saving breaks; the screen says "could not save; the screen goes back to what is saved"). In g6, it answered 7 times that no element matches, and got stuck.
 
-記録（手ごとの候補の数、選んだ手、Jev の確率の上位）と、終わりの画面のスクリーンショットが `tests/detour/runs/` に残ります。`runs/` は git に入れません。
+The record (the number of choices per step, the step chosen, Jev's top probabilities) and a screenshot of the last screen are kept in `tests/detour/runs/`. `runs/` is not committed to git.
 
-`chaos` は、目的へ向かう Jev の途中に、寄り道（読み直す、元に戻してやり直す、窓を開いてキャンセル、でたらめの手）を 3 割混ぜます（割合は `--detour-rate`）。`scenario` がまっすぐ進む道では通らない順番になり、寄り道のあとのデータの食い違い（読み直すとデータが変わる、元に戻すが合わない、など）も確かめます。`scenario` と同じ目的と記録の形で、費用も同じくらいです（4.6）。
+`chaos` mixes detours (reload, undo then redo, open a dialog and cancel, random steps) into 3 in 10 of Jev's steps toward the goal (the share is `--detour-rate`). This produces orders the straight path of `scenario` never takes, and it also checks for data mismatches after detours (data changing on reload, undo not matching, and so on). It uses the same goals and record format as `scenario`, and costs about the same (4.6).
 
-### 3.5 記録を再生する（Jev は呼ばない）
-
-```bash
-npx --prefix tests/detour detour replay --app tests/detour/app.mjs tests/detour/runs/<記録>.json --goals g1 --only 1
-```
-
-記録した回を、Jev を呼ばずに同じ手でくり返します。迷いや異常を見つけた回を、費用をかけずに何度でも起こし直せます。アプリを直したあとに、同じ手で確かめるのにも使います。始めの画面・手の数・届いたか・指摘の種類が記録と同じなら「記録どおりに起きた」と出ます。
-
-Jev の回（目的 g1 の 1 回目）を再生すると、次のように出ました（15 秒ほど）。
-
-```
-再生 jev g1 run1: アプリの版が記録（c8008b1 2026-12-12）と違う（いま de22985 2026-12-16）。違いが出たら、版の違いも疑う
-再生 jev g1 run1: 7 / 7 手、手のあとの画面が記録と同じ 7、手のできが違う 0、reached（記録 reached）、指摘の種類は記録と同じ（console）
-
-記録どおりに起きた回（始めの画面・手の数・届いたか・指摘の種類が同じ）: 1 / 1
-```
-
-記録を取ったときとアプリの版が違っても、手の対象は役割と名前で探すので、画面が大きく変わっていなければ再生できます。画面の見せ方を変えたときは、Jev を流す前に、基準の記録を再生して、道筋がどの手でずれるかを見ます。
-
-### 3.6 異常を広く探す（Jev は呼ばない）
+### 3.5 Replay a record (no Jev)
 
 ```bash
-npx --prefix tests/detour detour fuzz --app tests/detour/app.mjs --seed 1
+npx --prefix tests/detour detour replay --app tests/detour/app.mjs tests/detour/runs/<record>.json --goals g1 --only 1 --lang en
 ```
 
-目的を持たずに、でたらめな手を速く押し続けて異常を探します。先に、画面が落ち着くのを待たない速い段を 10 分、そのあと、落ち着くのを待つふつうの段を 2 分流します（異常が出ると、それを縮める時間が足されます）。短く試すときは `--minutes 1 --settled-minutes 0.5` のように縮めます。
+Repeats a recorded run with the same steps, without calling Jev. A run that got lost or found an anomaly can be reproduced any number of times at no cost. It is also used to check with the same steps after fixing the app. If the first screen, the number of steps, reaching and the finding kinds are the same as the record, it says the run happened as recorded.
 
-`--minutes 1 --settled-minutes 0.5 --seed 1` で流すと、2 分半ほどで次のように出ました（縮める時間を含む。行は一部）。
+Replaying a Jev run (goal g1, run 1) gave this (about 15 seconds):
 
 ```
-12 区切り、1163 手、90 秒。速い区切り 1099 手（1 秒に 20.2 手）、ほかの区切り 64 手（1 秒に 2.3 手）。手のあとの画面の形 503 種
-新しい書き込みを含む区切り（replay --late が使う）: 0
-異常: app-error 3
-記録だけ: console 126、browser-dialog 5、new-tab 1
-  console 51 回: Failed to load resource: net::ERR_FAILED （https://www.jma.go.jp/bosai/amedas/const/amedastable.json）
+Replay jev g1 run1: the app version differs from the record (c8008b1 2026-12-12; now de22985 2026-12-16). If results differ, suspect the version too
+Replay jev g1 run1: 7 / 7 steps, screen after the action same as the record 7, different action outcome 0, reached (recorded reached), same finding kinds as the record (console)
+
+Runs that happened as recorded (same first screen, steps, result and finding kinds): 1 / 1
+```
+
+Even when the app version differs from the one recorded, the targets of steps are found by role and name, so a replay works as long as the screens have not changed much. When changing how the screens are presented, replay a baseline record before running Jev, to see at which step the path drifts.
+
+### 3.6 Search widely for anomalies (no Jev)
+
+```bash
+npx --prefix tests/detour detour fuzz --app tests/detour/app.mjs --seed 1 --lang en
+```
+
+Searches for anomalies by clicking random steps fast, without a goal. First a fast stage that does not wait for the screen to settle, for 10 minutes, then a normal stage that does wait, for 2 minutes (when an anomaly appears, time to shrink it is added). For a short try, shorten it like `--minutes 1 --settled-minutes 0.5`.
+
+With `--minutes 1 --settled-minutes 0.5 --seed 1 --shrink 5` it printed this in about two and a half minutes (including the shrinking; some lines left out):
+
+```
+12 segments, 1163 steps, 90 s. Fast segments 1099 steps (20.2 per second), other segments 64 steps (2.3 per second). 503 screen shapes after actions
+Segments with new writes (used by replay --late): 0
+Anomalies: app-error 3
+Notes: console 126, browser-dialog 5, new-tab 1
+  console 51x: Failed to load resource: net::ERR_FAILED (https://www.jma.go.jp/bosai/amedas/const/amedastable.json)
 …
-縮めた異常:
-- app-error: text: 元に戻せませんでした: 区切り 8（速い）の 180 手目。同じ 180 手を流し直しても出なかった（その回だけ。縮めない）
-- app-error: paragraph: 元に戻せませんでした ほかの画面や端末で、あとから変わっているので、戻せません: 区切り 9（速い）の 41 手目 → 41 手に縮めた（8 回流した）。速いときだけ（replay --late が流れなかった: 対照の回で、19 手目の対象が見つからない（button "直す" の 3 個目））。記録の回 9m
+Shrunk anomalies:
+- app-error: text: 元に戻せませんでした: segment 8 (fast) step 180. Rerunning the same 180 steps did not bring it back (that run only; not shrunk)
+- app-error: paragraph: 元に戻せませんでした ほかの画面や端末で、あとから変わっているので、戻せません: segment 9 (fast) step 41 → shrunk to 41 steps (8 runs). only when fast (replay --late did not run: in the control run, the target of step 19 was not found (button "直す" number 3)). Recorded as run 9m
     1. tap [e15] button "全体を表示"
     …
 ```
 
-- `app-error` は、部品の `failureText` に合う知らせが画面に出たことです。ここでは、速く押し続けると元に戻すが断られる、field_plan の開いている不具合に当たりました。縮めた 41 手を人の速さで流すと出なかったので「速いときだけ」です。ただ、訳が「replay --late が流れなかった」なので、返事が遅れたときに出るかは確かめられていません（「6. 結果の読み方」の「広く探した結果」）。
-- `console` の行は、部品が外への通信（天気、フォント）を止めているせいで出るもので、異常ではありません。
-- 終了コードは、異常があると 1 になります。
+- `app-error` means a notice matching the parts' `failureText` appeared on screen. Here it hit an open bug in field_plan: clicking fast makes undo get refused (元に戻せませんでした, "could not undo"; it was changed later on another screen or device). Run at human speed, the 41 shrunk steps did not bring it back, so it is "only when fast". But the reason is that replay --late did not run, so whether it happens when responses are late was not checked ("Wide search results" in "6. Reading the results").
+- The `console` lines come from the parts blocking outside traffic (weather, fonts), and are not anomalies.
+- The exit code is 1 when there are anomalies.
 
-異常が出ると、そのあとに、出るのに要る手だけに縮めた並びと、人の速さでも出るかが続きます（読み方は「6. 結果の読み方」の「広く探した結果」）。field_plan では、開いたままの不具合に、何回かに 1 回当たります。
+After an anomaly come the steps shrunk to what it needs, and whether it also happens at human speed (how to read them is under "Wide search results" in "6. Reading the results"). On field_plan, it hits the bug that is still open once in a few runs.
 
-- 種（`--seed`）を変えると、別の手順を回ります。種ごとに見つかる異常が違い、何も見つからない種もあります。異常を多く探すときは、種を変えて何回か流します（増えるのは時間だけです）。
-- field_plan は、ふだんの通しテストで、種を毎回変えて 20 秒ほどの `fuzz` を流しています（[`tests/e2e/fuzz.test.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/e2e/fuzz.test.mjs)）。異常があれば終了コードが 1 になるので、テストに入れられます。
+- A different seed (`--seed`) takes different steps. Each seed finds different anomalies, and some find none. To find many, run a few times with different seeds (only the time grows).
+- field_plan runs a `fuzz` of about 20 seconds in its regular end-to-end tests, with a new seed each time ([`tests/e2e/fuzz.test.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/e2e/fuzz.test.mjs)). The exit code is 1 when there are anomalies, so it fits in a test.
 
-### 3.7 返事の時期を確かめる（Jev は呼ばない）
-
-```bash
-npx --prefix tests/detour detour replay --app tests/detour/app.mjs tests/detour/runs/<記録>.json --late
-```
-
-記録の届いた回の手を道筋として借り、アプリの返事を止めたり順番を入れ替えたりして、壊れないかを見ます（読み方は「6. 結果の読み方」の「返事の時期の確かめ」）。サーバーとやりとりするアプリで効きます。field_plan の部品のふだんの開き方（ブラウザーの中の保存）では、サーバーへの問い合わせがないので、どの形も試す手がありません。手元に field_plan の Supabase を立てたときは、環境変数 `DETOUR_FIELD_PLAN_DB=local-supabase` で、そこにつないで開き、Supabase の API への問い合わせを止めて試せます（field_plan の `docs/development.md`）。
-
-### 3.8 異常の確かめの感度を見る（Jev は呼ばない）
+### 3.7 Check response timing (no Jev)
 
 ```bash
-npx --prefix tests/detour detour verify faults --app tests/detour/app.mjs
+npx --prefix tests/detour detour replay --app tests/detour/app.mjs tests/detour/runs/<record>.json --late --lang en
 ```
 
-field_plan の部品は、不具合を 5 つ仕込めます（例外、読み直すとデータが違う、元に戻すが違う、キャンセルでデータが変わる、保存の失敗の知らせ）。異常ごとに、仕込んだときと仕込まないときで決まった手順を流し、道具の確かめが異常を指摘するかを見ます。30 秒ほどです。最後に、異常ごとに、仕込んだときと仕込まないとき（対照）の指摘の表が出ます。
+Borrows the steps of the reaching runs in a record as paths, and holds back or reorders the app's responses to look for anomalies (how to read it is under "Response timing check" in "6. Reading the results"). It works on apps that talk to a server. The way field_plan's parts usually open the app (browser storage) makes no requests to a server, so no form has steps to try. With field_plan's Supabase running locally, the environment variable `DETOUR_FIELD_PLAN_DB=local-supabase` opens the app connected to it, and requests to Supabase's API can be held (field_plan's `docs/development.md`).
 
-## 4. 自分のアプリで試す
+### 3.8 Check the sensitivity of the anomaly checks (no Jev)
 
-### 4.1 始める前に確かめること
+```bash
+npx --prefix tests/detour detour verify faults --app tests/detour/app.mjs --lang en
+```
 
-- **どのアプリ・アカウント・データで流すか**: どのコマンドもアプリを実際に操作し、でたらめの手や寄り道は削除のボタンも押すので、データが変わります。`scenario`・`chaos` は、画面の中身を Jev に送ります。何で流すかを、8 章を見て決めます。field_plan の部品は、作り物のデータを入れ直して開いています。
-- **回ごとに同じ状態から始められるか**: 前の回の操作が残ると、回ごとの比べと再生が成り立ちません。種のデータを入れ直す、回ごとに新しい試し用のアカウントを使う、DB を書き戻す、などの方法を決めておきます。field_plan の部品は、開くたびに作り物のデータをブラウザーの保存に入れ直しています。
-- **戻すたびに外へ取りに行かないか**: デモのデータを作るたびに外のサーバーから写真などを取ってくるアプリでは、回ごとにアプリを作り直すと、そのたびに外のサーバーへ負担をかけます。作り直さずに済む戻し方を選びます。
-- **手元などで立ち上げられるか**: 何度も開くので、手元か試し用の環境で動かします。
-- **外への通信を止められるか**: field_plan の部品は、本番の DB、天気、フォントなど、画面の外への通信をすべて止めています。試しが本番に触れず、外の都合で結果が揺れないようにするためです。
+field_plan's parts can plant 5 faults (an exception, data differing after reload, undo going wrong, data changing on cancel, a notice of a failed save). For each, fixed steps run with the fault planted and without it, to see whether the tool's checks report the anomaly. It takes about 30 seconds. At the end comes a table of the findings for each fault, planted and not planted (the control).
 
-### 4.2 アプリの部品を書く
+## 4. Testing your own app
 
-試すアプリのリポジトリーに detour-test を入れ（`npm install --save-dev detour-test playwright-core`）、部品を置くフォルダー（`tests/detour/` など）に `app.mjs` を作り、部品を 1 つのオブジェクトにして `export default` で出します。最小の形は次のとおりです（タスクの一覧のアプリを例にしています）。
+### 4.1 Check before starting
+
+- **Which app, account and data to run on**: every command really operates the app, and random steps and detours also press delete buttons, so data changes. `scenario` and `chaos` send the screen's content to Jev. Decide what to run on after reading chapter 8. field_plan's parts open the app with made-up data loaded again.
+- **Whether each run can start from the same state**: if a previous run's actions remain, runs cannot be compared or replayed. Decide how: reload seed data, use a new test account per run, restore the database, and so on. field_plan's parts load made-up data into the browser's storage on every open.
+- **Whether a reset fetches from outside every time**: in an app that fetches photos and the like from outside servers each time it builds demo data, rebuilding the app for every run puts load on those servers every time. Choose a way to reset that does not rebuild.
+- **Whether you can start it locally or similar**: it is opened many times, so run it locally or in a test environment.
+- **Whether outside traffic can be blocked**: field_plan's parts block all traffic to outside the screen: the production database, weather, fonts. This keeps the runs away from production and keeps results from swaying with outside conditions.
+
+### 4.2 Write the app's parts
+
+Install detour-test in the repository of the app to test (`npm install --save-dev detour-test playwright-core`), create `app.mjs` in the folder for the parts (`tests/detour/` or similar), and export the parts as one object with `export default`. The smallest form is this (a task list app as the example):
 
 ```js
 // tests/detour/app.mjs
@@ -246,7 +250,7 @@ import { watchPage } from "detour-test";
 
 const URL = "http://localhost:8080";
 
-// 画面が出そろうまで待つ。soft なら、待ち切れても投げない（読み直しのあとに使う）
+// Wait until the screen is complete. With soft, do not throw if the wait runs out (used after a reload)
 async function ready(page, { timeout = 30000, soft = false } = {}) {
   try {
     await page.getByRole("heading", { name: "Tasks" }).waitFor({ timeout });
@@ -255,7 +259,7 @@ async function ready(page, { timeout = 30000, soft = false } = {}) {
   }
 }
 
-// 新しい文脈で、目的の始めの画面を開く。watcher はページを作った直後に作る（開く途中のエラーも拾う）
+// Open the goal's first screen in a new context. Create the watcher right after the page (it also catches errors while opening)
 async function fresh(browser) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "en-US" });
   const page = await context.newPage();
@@ -283,8 +287,8 @@ export default {
           await page.keyboard.press("Enter");
         },
         misses: {
-          "確定しない": (page) => page.getByRole("textbox", { name: "New task" }).fill("Buy seeds"),
-          "名前が違う": async (page) => {
+          "not committed": (page) => page.getByRole("textbox", { name: "New task" }).fill("Buy seeds"),
+          "wrong name": async (page) => {
             await page.getByRole("textbox", { name: "New task" }).fill("Buy seed");
             await page.keyboard.press("Enter");
           },
@@ -295,261 +299,261 @@ export default {
 };
 ```
 
-最初は、目的（`goals`）を仮の 1 つにしておけば十分です。目的は、下見（4.3）で画面と部品を見てから書きます（4.4）。仮の目的でも、`values` には入力欄に入れてよい値を書きます（下見と `fuzz` は、全部の目的の `values` を入力欄に入れて回ります）。`checks` はあとで足します。上の例は、目的を書き終えた（4.4）あとの形です。
+At first, one provisional goal in `goals` is enough. Write the goals after the survey (4.3) has shown the screens and elements (4.4). Even for a provisional goal, put values that may be typed into input fields in `values` (the survey and `fuzz` go around typing the `values` of all goals). `checks` can be added later. The example above is the form after the goals are written (4.4).
 
-部品の一覧は [README.md](../README.md) の「アプリの部品」にあります。形が違うと、コマンドが足りない部品を挙げて止まります。全部の部品を書いた例は、field_plan の [`tests/detour/app.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/detour/app.mjs) です。データの写し（`snapshot`）、元に戻すキー（`undo`）、データの持ち越し（`dump`）、失敗の知らせの文（`failureText`）、不具合の仕込み（`faults`）まで書いてあります。
+The list of parts is in "The app's parts" in the [README](../README.md). If the shape is wrong, the command lists the missing parts and stops. field_plan's [`tests/detour/app.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/detour/app.mjs) is an example with every part, down to the data copy (`snapshot`), the undo keys (`undo`), carrying data over (`dump`), the failure notice text (`failureText`) and planting faults (`faults`).
 
-部品を書くときの注意:
+Notes on writing the parts:
 
-- `ready` は、決まった秒数ではなく、出そろったときに出る部品を待ちます。
-- `snapshot` は、API や DB、ブラウザーの保存から読みます。あると、寄り道でデータが変わらないかも見ます。足すだけの履歴の表（変更の記録など）は、元に戻しても行が残るので、写しに入れません。
-- `failureText` は、アプリが失敗を知らせる文の頭に合わせます。文の途中に合わせると、更新の一覧のように、失敗の文を引いているだけの画面も拾います（field_plan で、「変更の履歴」の文に引かれた「保存に失敗しました」を拾ったことがあります）。試しで外への通信を止めているせいで毎回出る文（天気を読めませんでした、など）は入れません。
-- ログインが要るなら `fresh` で行います。パスワードはリポジトリーに書かず、リポジトリーの外のファイルか環境変数から読みます。
+- `ready` waits for an element that appears when the screen is complete, not for a fixed number of seconds.
+- `snapshot` reads from the API, the database or browser storage. With it, the detours also check that data does not change. Leave out append-only history tables (change logs and the like): their rows stay after an undo.
+- Match `failureText` to the start of the text the app uses to report a failure. Matching the middle of the text also catches screens that merely quote failure text, such as an update list (field_plan once caught "保存に失敗しました" ("failed to save") quoted in its change history). Leave out text that appears every time because the run blocks outside traffic ("could not load the weather" and the like).
+- If login is needed, do it in `fresh`. Keep passwords out of the repository; read them from a file outside it or from an environment variable.
 
-### 4.3 下見をする（Jev は呼ばない）
+### 4.3 Run the survey (no Jev)
 
 ```bash
 npx detour verify fit --app tests/detour/app.mjs
 ```
 
-部品が書けたら、目的を書く前に下見をします。目的を書いて判定を確かめるのには手間がかかり、Jev を流すと費用もかかります。その前に、この道具の試しがそのアプリで成り立つかを、Jev を呼ばずに見ておきます。下見で見ようとしているのは、次の 4 つです。
+Once the parts are written, run the survey before writing goals. Writing goals and checking judges takes work, and running Jev costs money. Before that, see without calling Jev whether this tool's runs work on the app. The survey is meant to show four things:
 
-- **部品が合っているか**: 画面を 1 種類しか回れなければ、`fresh` か `ready` が合っていません。目的より先に直します。
-- **道具がそのアプリに合っているか**: 押し損ね、指せない部品、覆われたと見て外しすぎた部品は、道具の側の見分けがそのアプリの作りに合っていない印です。合わないまま Jev を流すと、迷いの数がアプリではなく道具のせいでゆがみます。道具の側を直したことのある作りは [docs/history.md](history.md) の「これまでの手当て」にあります。
-- **どの目的を Jev で試せるか**: Jev は名前で部品を選ぶので、名前のない部品を通る目的は、そのままでは測れません。アプリに名前を足すか、その目的を避けるか、その目的の結果は名前がないせいの迷いを含むものとして読む（ほかの目的と同じ物差しで比べない）かを、目的を書く前に決められます。
-- **目的の材料**: どんな画面があり、部品がどう呼ばれているかが分かります。目的の文と判定は、この画面の言葉で書きます。
+- **Whether the parts fit**: if it gets around only one kind of screen, `fresh` or `ready` does not fit. Fix that before the goals.
+- **Whether the tool fits the app**: failed actions, elements that cannot be located, and too many elements excluded as covered are signs that the tool's way of telling elements apart does not fit how the app is built. Running Jev without fixing that skews the lost counts by the tool rather than the app. Structures the tool has been fixed for are listed in "これまでの手当て" in [docs/history.md](history.md) (in Japanese).
+- **Which goals Jev can test**: Jev chooses elements by name, so a goal that goes through unnamed elements cannot be measured as it is. Before writing goals, you can decide whether to add names to the app, avoid the goal, or read that goal's results as including confusion from the missing names (not comparing it with the other goals on the same scale).
+- **Material for goals**: you see which screens there are and what the elements are called. Write the goals' text and judges in the words of these screens.
 
-見立ての読み方は「6. 結果の読み方」の「下見の見立て」にあります。アプリか道具を直したときは、もう一度流して、△ が消えたかを見ます。
+How to read the assessment is under "Survey assessment" in "6. Reading the results". After fixing the app or the tool, run it again to see whether the △ are gone.
 
-下見のあとは、目的を書く前でも、異常を広く探せます（`fuzz`、3.6）。Jev も目的の判定も要りません（仮の目的の `values` は、打つ値の候補に使います）。下見で、押し損ねが多いなど道具が合わないと出たときは、先にそこを直してから流します。合わないままだと、手が空振りして、回れる画面が減ります。
+After the survey, you can search widely for anomalies even before writing goals (`fuzz`, 3.6). It needs neither Jev nor goal judges (the provisional goal's `values` are used as values to type). If the survey says the tool does not fit (many failed actions, for example), fix that first. Otherwise the steps miss, and fewer screens are reached.
 
-名前のない部品が多く、アプリをすぐには直せないときは、**名前を補った版**を作って比べられます。アプリはそのままにして、ページを開くたびに、アプリがすでに持っている文字（入力欄のラベル、ボタンのツールチップ）を `aria-label` として足すスクリプトを、`fresh` の中で `context.addInitScript` に渡します（例は detour-test の [trials/grocy/named.mjs](../trials/grocy/named.mjs)）。記録の版（`version()`）に、補った版だと分かる印を付けます。
+If many elements have no name and the app cannot be fixed right away, you can make a **named version** to compare. Leave the app as it is, and in `fresh` pass `context.addInitScript` a script that, on every page open, adds text the app already has (input field labels, button tooltips) as `aria-label` (an example is detour-test's [trials/grocy/named.mjs](../trials/grocy/named.mjs)). Mark the record's version (`version()`) so the named version can be told apart.
 
-- 足すのは、アプリが画面のどこかにすでに持っている文字だけです。道具の側で名前を作ると、アプリの分かりにくさを測れなくなります。
-- 先にそのままの版で Jev を流し、次に名前を補った版で同じ目的を流して比べます（4.5）。届き方が変われば、その目的の迷いは名前のなさから来ています。変わらなければ、ほかに分かりにくい所があります。
+- Add only text the app already has somewhere on screen. If the tool makes names up, the app's confusingness can no longer be measured.
+- Run Jev on the app as it is first, then run the same goals on the named version and compare (4.5). If reaching changes, the confusion in that goal comes from the missing names. If not, something else is confusing.
 
-### 4.4 目的を書く
+### 4.4 Write the goals
 
-仮の目的を、本当の目的に置き換えます。目的は 1 つずつ、次のものでできています。
+Replace the provisional goal with real ones. Each goal is made of:
 
-- `text`: Jev に渡す目的の文。画面と同じ言葉（field_plan は日本語）で、何をすれば終わりかが分かるように書きます。操作の手順は書きません（手順を書くと、迷い方が測れません）。
-- `values`: 入力欄に入れる候補の値。Jev とでたらめは、この値だけを入力欄に入れます。`<select>` も値を打って選ぶので、選ばせたい項目の表示も入れます。
-- `reached(page)`: 届いたかの判定。Jev には見せません。画面やデータを調べて true / false を返します。
-- `start(page)`（なくてよい）: 始めの画面から、目的の始めの場所へ移る手順。画面の行き方を測らず、その場所の中の分かりにくさだけを見たいときに使います（field_plan の g1s〜g4s は、g1〜g4 を目的の操作がある画面から始める版です）。
-- `checks`: 判定を確かめる手順。`reach` は目的を果たす手順、`misses` は惜しい手順（名前が違う、確定しない、別の場所で行う、など）。`verify goals` で流します。手順は Jev と違い、名前のない部品にも届いてかまいません。
-- `milestones`（なくてよい）: 途中の目印（`[{ name, check(page) }]`）。届かない回でも、どこまで進んだかで比べられます（README.md の「途中の目印」）。
+- `text`: the goal's text given to Jev. Write it in the screen's language (Japanese for field_plan), so that it is clear what counts as done. Do not write the steps (with steps written out, getting lost cannot be measured).
+- `values`: candidate values for input fields. Jev and random steps type only these values into input fields. A `<select>` is also chosen by typing a value, so include the labels of the options it should choose.
+- `reached(page)`: the judge of whether the goal was reached, not shown to Jev. It inspects the screen or the data and returns true / false.
+- `start(page)` (optional): steps from the first screen to where the goal starts. Use it to look only at how confusing that place is, without measuring how to get there (field_plan's g1s–g4s are versions of g1–g4 that start on the screen where the goal's work is).
+- `checks`: steps that check the judge. `reach` achieves the goal; `misses` are near misses (wrong name, not committed, done in another place, and so on). `verify goals` runs them. Unlike Jev, the steps may reach unnamed elements.
+- `milestones` (optional): milestones on the way (`[{ name, check(page) }]`). Even runs that do not reach can be compared by how far they got ("Milestones" in the [README](../README.md)).
 
-書くときの注意:
+Notes on writing them:
 
-- 判定は、目的の文の条件を全部見ます。名前だけを見て、ほかの条件（金額、種類、日付、対象の畝など）を見ないと、甘すぎる判定になります。
-- 判定は、届いたあとの画面の形の違いにも耐えるようにします。厳しすぎると、届いても「まだ」になります。
-- 難しさの違う目的を 3〜5 個から始めると、読みやすくなります。field_plan の目的は、1 つの窓で済む記録（g1〜g3）、画面の図の操作（g4）、計画の操作（g5〜g8）、計画と記録をまたぐもの（g9〜g10）と、難しさの違うものを揃えています（[`tests/detour/goals.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/detour/goals.mjs)）。
+- A judge checks every condition in the goal's text. A judge that looks only at the name and not at the other conditions (amount, kind, date, target bed and so on) is too loose.
+- Make the judge tolerate differences in the shape of the screen after reaching. If it is too strict, it says "not yet" even when the goal was reached.
+- Starting with 3–5 goals of different difficulty makes the results easier to read. field_plan's goals mix difficulties: records done in one dialog (g1–g3), operations on the screen's diagram (g4), plan operations (g5–g8), and goals that span plans and records (g9–g10) ([`tests/detour/goals.mjs`](https://github.com/yonhon/field_plan/blob/main/tests/detour/goals.mjs)).
 
-### 4.5 目的を書いたあとの流す順番
+### 4.5 The order of runs after writing goals
 
-1. `verify goals`: 判定の確かめ。「指摘なし」になるまで、判定か手順を直します。
-2. `scenario --runs 1`: まず 1 回ずつ流して、記録とスクリーンショットを見ます。止まった目的は、記録の手ごとの選んだ手と、Jev に渡した要素の表（`state.screen.elements`）を見て、どこで何が見えていなかったかを確かめます。
-3. 名前を補った版を作ったなら（4.3）、同じく 1 回ずつ流して、2 と比べます。
-4. 回数を増やす（`--runs 3` など）。見回さない回（`--no-look-around`）と `chaos` も同じ回数流し、基準の記録として残します。
-5. 気になる回は `replay` で起こし直します。
-6. `replay <記録.json> --late`: 届いた回の道筋で、返事の時期の確かめをします（Jev は呼びません）。アプリがサーバーとやりとりするときに効きます。同じ道筋の回は 1 回だけ流すので、回数を増やした記録を渡しても、かかる時間は道筋の数で決まります（1 つの道筋で 1 分ほど）。
+1. `verify goals`: check the judges. Fix judges or steps until it says "No findings".
+2. `scenario --runs 1`: first run each goal once and look at the records and screenshots. For goals that stopped, look at the step chosen at each step in the record and the table of elements given to Jev (`state.screen.elements`), to see where something was not visible.
+3. If you made a named version (4.3), run it once per goal too, and compare with 2.
+4. Run more times (`--runs 3` or similar). Run the same number without look-around (`--no-look-around`) and with `chaos`, and keep them as baseline records.
+5. Reproduce runs of interest with `replay`.
+6. `replay <record.json> --late`: check response timing on the paths of the reaching runs (Jev is not called). It works when the app talks to a server. Runs with the same path are run only once, so even with a record of many runs, the time depends on the number of paths (about a minute per path).
 
-ここまでの全体の順番は、部品と仮の目的（4.2）→ 下見（4.3）→ 目的（4.4）→ 判定の確かめ → Jev → 返事の時期の確かめです。Jev を呼ぶのは Jev の段だけです。異常を広く探す `fuzz`（3.6）は、下見のあとなら、どの段の前でも後でも流せます。
+The whole order up to here is: parts and a provisional goal (4.2) → survey (4.3) → goals (4.4) → judge check → Jev → response timing check. Jev is called only in the Jev step. `fuzz` (3.6), which searches widely for anomalies, can run before or after any step once the survey is done.
 
-### 4.6 いつ、どの構成で流すか
+### 4.6 When to run what
 
-コマンドごとに、かかる時間と費用と、得られるものが違います。下に、field_plan（目的 14、作り物のデータ、ブラウザーの中の保存）で計った値と、おすすめの構成を挙げます。自分のアプリでは、目的の数、1 回の手数、画面の大きさで時間と費用が変わるので、下の「数え方」で見積もって、構成を変えてください。
+Each command differs in time, cost and what it gives. Below are values measured on field_plan (14 goals, made-up data, browser storage) and the recommended runs. On your own app, time and cost change with the number of goals, the steps per run and the size of the screens, so estimate with "How to estimate" below and adjust.
 
-時間は、コマンドどうしの比べの目安にする参考値です。計った PC は Intel Core Ultra 5 225H（14 スレッド）、メモリー 32 GB、Windows 11 です。アプリの重さ、PC、Jev の返事の速さで変わります。
+The times are reference values for comparing commands with each other. They were measured on an Intel Core Ultra 5 225H (14 threads) with 32 GB of memory, on Windows 11. They change with the app's weight, the PC and how fast Jev answers.
 
-| コマンドと構成 | 時間 | Jev の費用 | 得られるもの |
+| Command and options | Time | Jev cost | What it gives |
 |---|---|---|---|
-| `verify fit --runs 2` | 1 分 | なし | 道具がアプリに合っているか |
-| `verify goals` | 2 分半 | なし | 判定と手順の誤り |
-| `verify faults` | 30 秒 | なし | 異常の確かめが、そのアプリで効くか |
-| `scenario --runs 3`（見回しあり） | 19 分 | $0.15 | どこで止まるか、手ごとの記録、アプリが知らせた失敗 |
-| `scenario --runs 3 --no-look-around` | 14 分 | $0.13 | 場所の見つけにくさ |
-| `chaos --runs 3` | 24 分 | $0.14 | 寄り道のあとの異常 |
-| `fuzz`（既定。速い段 10 分とふつうの段 2 分） | 12 分ほど（＋縮める時間） | なし | 人がしない順番や値で起きる異常 |
-| `fuzz --minutes 0.1 --settled-minutes 0.2` | 20 秒ほど | なし | 通しテストに入れる短い網 |
-| `replay`（1 回） | 10 秒ほど | なし | 見つけた異常の起こし直しと、直したあとの確かめ |
+| `verify fit --runs 2` | 1 min | none | Whether the tool fits the app |
+| `verify goals` | 2.5 min | none | Mistakes in judges and steps |
+| `verify faults` | 30 s | none | Whether the anomaly checks work on the app |
+| `scenario --runs 3` (with look-around) | 19 min | $0.15 | Where it stops, a record of every step, failures the app reported |
+| `scenario --runs 3 --no-look-around` | 14 min | $0.13 | How hard places are to find |
+| `chaos --runs 3` | 24 min | $0.14 | Anomalies after detours |
+| `fuzz` (default: 10 min fast stage and 2 min normal stage) | about 12 min (+ shrinking) | none | Anomalies from orders and values people do not use |
+| `fuzz --minutes 0.1 --settled-minutes 0.2` | about 20 s | none | A short net for end-to-end tests |
+| `replay` (1 run) | about 10 s | none | Reproducing anomalies found, and checking after a fix |
 
-おすすめの構成:
+Recommended runs:
 
-| いつ | 流すもの | 根拠 |
+| When | What to run | Why |
 |---|---|---|
-| **新しいアプリを始めるとき（1 度だけ）** | `verify fit` → 目的を書く → `verify goals` → `scenario --runs 1` →（名前のない部品で止まったら）名前を補った版で `--runs 1` → 基準の記録として `scenario --runs 3`、`--no-look-around` と `chaos` を 3 回ずつ → 届いた回の記録で `replay --late` | 道具の合わない所と判定の誤りを先に直す。基準の記録は、あとの比べに使う |
-| **ふだんのテスト** | 短い `fuzz`（種を毎回変える） | 費用なしで、変更が入れた異常に当たる。落ちたら同じ種で流し直し、再現すれば不具合 |
-| **アプリの画面を変えたとき** | 基準の記録を `replay` で流して、道筋がどこでずれるかを見る → `verify goals` → 変えた所に関わる目的で `scenario` か `chaos` を `--goals` で絞って流す。保存や読み込みの作りを変えたときは `replay --late` も | 再生は費用なしで、ずれた手が分かる。Jev は変えた所だけに使う |
-| **異常を探すとき（時々）** | `fuzz`（種を変えて何回か）→ その記録で `replay --late` | 種ごとに見つかる異常が違う |
-| **道具の版を上げたとき** | `verify fit --runs 2`、`verify goals`、基準の記録を何回か `replay` | 道具の変わりが、迷いの数をゆがめていないかを確かめる |
+| **Starting on a new app (once)** | `verify fit` → write goals → `verify goals` → `scenario --runs 1` → (if it stopped at unnamed elements) `--runs 1` on a named version → as baseline records, `scenario --runs 3` and 3 runs each with `--no-look-around` and `chaos` → `replay --late` on the records of the reaching runs | Fix where the tool does not fit and mistakes in judges first. The baseline records are for later comparison |
+| **Regular tests** | A short `fuzz` (a new seed each time) | Hits anomalies a change brought in, at no cost. If it fails, rerun with the same seed; if it reproduces, it is a bug |
+| **After changing the app's screens** | `replay` the baseline records to see where the paths drift → `verify goals` → `scenario` or `chaos` on the goals related to the change, narrowed with `--goals`. After changing how data is saved or loaded, `replay --late` too | Replays cost nothing and show the step that drifted. Jev is used only where things changed |
+| **Looking for anomalies (now and then)** | `fuzz` (a few times with different seeds) → `replay --late` on its record | Each seed finds different anomalies |
+| **After upgrading the tool** | `verify fit --runs 2`, `verify goals`, a few `replay` runs of the baseline records | Check that changes in the tool do not skew the lost counts |
 
-field_plan が、変えたものごとに何を流しているかは、field_plan の `docs/development.md` の「detour-test で流す」にあります。
+What field_plan runs for each kind of change is in "detour-test で流す" in field_plan's `docs/development.md` (in Japanese).
 
-見回し（`resets: true` のアプリで既定）のある回と、ない回（`--no-look-around`）は、測るものが違います。見回すと、Jev はどの画面にどの部品があるかを知って始めるので、場所の中の迷いと、道の奥の失敗が見えます。見回さないと、場所の見つけにくさが見えます。field_plan では、見回すと 42 回のうち 19 回、見回さないと 7 回届きました。
+Runs with look-around (the default in apps with `resets: true`) and runs without it (`--no-look-around`) measure different things. With look-around, Jev starts knowing which screen has which elements, so getting lost inside a place and failures deep along the path show. Without it, how hard places are to find shows. On field_plan, 19 of 42 runs reached with look-around, and 7 without.
 
-#### 数え方（自分のアプリで見積もる）
+#### How to estimate (for your own app)
 
-- **1 手の時間**: 手のたびに、画面が 0.75 秒変わらなくなるまで待つのが時間のほとんどです。Jev は考えるのに 1〜3 秒かかります。時間はおおよそ「回数 × 目的の数 × 手数 × 3〜4 秒」に、回ごとの開き直しと見回しが足されます。
-- **Jev の費用**: Jev は 1 手で 2 問（操作と対象）答えます。1 問の入力のトークンは、画面の大きさで決まります。費用はおおよそ「Jev の手の数 × 2 × 1 問の費用」です。最後に出る `Jev: …` の行で、自分のアプリの 1 回あたりを確かめて見積もります。
-- **`replay --late` の時間**: 道筋 1 つで 1 分ほど（返事を止めずに 2 回流し、形ごとに試すので、道筋 1 つを何回も流します）。かかる時間は、記録の回数ではなく道筋の数で決まります。
-- **アプリによって変わること**: サーバーとやりとりしないアプリでは、`replay --late` に試せる手がほとんどありません。元に戻すキーのないアプリでは、元に戻してやり直す確かめが動きません。データの写し（`snapshot`）がないアプリでは、データの確かめが動きません。
+- **Time per step**: most of the time is waiting after each step until the screen has not changed for 0.75 seconds. Jev takes 1–3 seconds to think. Time is roughly "runs × goals × steps × 3–4 seconds", plus reopening and the look-around for each run.
+- **Jev cost**: Jev answers 2 questions per step (the action and the target). The input tokens per question depend on the size of the screen. Cost is roughly "Jev's steps × 2 × cost per question". Use the `Jev: …` line at the end to see the cost per run on your app, and estimate from that.
+- **Time for `replay --late`**: about a minute per path (it runs twice without holding responses and tries each form, so one path is run many times). The time depends on the number of paths, not the number of runs in the record.
+- **What depends on the app**: in an app that does not talk to a server, `replay --late` has almost no steps to try. In an app without undo keys, the undo then redo check does not work. In an app without a data copy (`snapshot`), the data checks do not work.
 
-構成を変えるときの目安:
+Guides for changing the runs:
 
-- 回によって結果が分かれる目的があれば、その目的だけ `--goals` で絞って回数を増やす。結果が揃う目的は 1 回で足ります。
-- 費用を抑えたければ、`--goals` で目的を絞る。`verify`・`replay`・`fuzz`・でたらめは Jev を呼ばない。
-- 異常を多く探したければ、`fuzz` の時間と種を増やす（時間だけ増える）。
+- If a goal's results vary between runs, narrow to that goal with `--goals` and run more times. A goal whose results agree needs only one run.
+- To keep cost down, narrow the goals with `--goals`. `verify`, `replay`, `fuzz` and random steps do not call Jev.
+- To find more anomalies, give `fuzz` more time and more seeds (only the time grows).
 
-## 5. コマンドの一覧
+## 5. Commands
 
-| コマンド | Jev | 中身 | 主なオプション |
+| Command | Jev | What it does | Main options |
 |---|---|---|---|
-| `verify fit` | 呼ばない | 下見（道具がアプリに合っているか） | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
-| `verify goals` | 呼ばない | 目的の判定の確かめ | `--goals g1,g2` |
-| `verify faults` | 呼ばない | 異常の確かめの感度（不具合を仕込んだアプリで） | `--faults` |
-| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev。`--drivers jev,random` で、比べる相手のでたらめも）。迷い方を数え、アプリが知らせた失敗（`failed`）を拾う | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` |
-| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` |
-| `fuzz` | 呼ばない | 目的を持たずに速く押し続けて異常を探す（速い段のあと、ふつうの段）。区切りごとに記録し、異常は手を縮めて、人の速さでも出るか、返事が遅れると出るか、速いときだけかに分ける | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
-| `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
-| `replay --late` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
+| `verify fit` | no | Survey (whether the tool fits the app) | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
+| `verify goals` | no | Checks the goal judges | `--goals g1,g2` |
+| `verify faults` | no | Sensitivity of the anomaly checks (on an app with planted faults) | `--faults` |
+| `scenario` | with `jev` | Goes straight toward the goal (Jev; with `--drivers jev,random`, random steps too for comparison). Counts how it gets lost, and catches failures the app reports (`failed`) | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` |
+| `chaos` | yes | Mixes detours into Jev's way to the goal, and checks for anomalies | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` |
+| `fuzz` | no | Clicks fast without a goal to search for anomalies (a fast stage, then a normal stage). Records each segment; anomalies are shrunk and sorted into also at human speed, when responses are late, or only when fast | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
+| `replay` | no | Replays a record | `<record.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
+| `replay --late` | no | Checks response timing (on the record's paths) | `<record.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
 
-どれも `npx detour <コマンド> --app <app.mjs> [オプション]` の形です（field_plan のように別のフォルダーに入れたときは `npx --prefix <フォルダー> detour …`）。どのコマンドにも `--lang en|ja` を付けられます。`replay` で回を選ぶのは `--only`（回の番号）・`--goals`・`--drivers` です。コマンドで使わない引数を渡すと、使えるものを挙げて止まります。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`replay --late` は、既定では届いた回だけを使い（`--all` で届かなかった回も）、同じ道筋の回は 1 回だけ流します（`--each` でそれぞれ流します）。`fuzz` の記録を渡すと、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使います。
+All take the form `npx detour <command> --app <app.mjs> [options]` (when installed in another folder, as in field_plan, `npx --prefix <folder> detour …`). Every command takes `--lang en|ja`. In `replay`, runs are chosen with `--only` (the run number), `--goals` and `--drivers`. An option the command does not use stops it with a list of the ones it takes. `--latency` adds delay (milliseconds) to the network (kept in the record; a replay uses the same delay). By default `replay --late` uses only the reaching runs (`--all` adds those that did not reach), and runs a path only once (`--each` runs each). Given a `fuzz` record, it uses only the segments that contain a writing step not seen in earlier segments, cut after that step.
 
-## 6. 結果の読み方
+## 6. Reading the results
 
-### 回ごとの結果
+### Outcome of each run
 
-| 結果 | 意味 |
+| Outcome | Meaning |
 |---|---|
-| `reached` | 目的に届いた |
-| `stuck` | 行き詰まった（画面の変わらない手が 5 回続いた、同じ画面に 5 回来た、など） |
-| `limit` | 手の上限（`--steps`）まで届かなかった |
-| `blocked` | Jev が「進めない」と答えた |
-| `failed` | Jev が「アプリが、できなかった・保存できなかったと知らせた（か、落ちた）」と答えた。終わりに、その回の直前の手と画面の文が並ぶ。アプリが例外を受け止めて窓に出す失敗は、異常の指摘には出ないので、ここで見つかる。Jev の申告なので、確かめてから issue にする |
-| `jev:種類` | Jev の都合（通信など）で止まった。迷いには数えない |
-| `tool-error` | 道具の誤り（待ち切れ、読み取りの失敗）で止まった。数えない |
+| `reached` | Reached the goal |
+| `stuck` | Got stuck (5 steps in a row with no change on screen, the same screen 5 times, and so on) |
+| `limit` | Did not reach within the step limit (`--steps`) |
+| `blocked` | Jev answered that it cannot go on |
+| `failed` | Jev answered that the app reported it could not do or save something (or broke). At the end, the step before and the screen's text are listed for that run. A failure that the app catches and shows in a dialog does not show among the anomalies, so it is found here. It is Jev's report, so check it before filing an issue |
+| `jev:kind` | Stopped by trouble on Jev's side (network and the like). Not counted as lost |
+| `tool-error` | Stopped by a fault of this tool (a wait running out, a reading failure). Not counted |
 
-### 並べ表
+### The table per goal
 
-目的ごとに、届いた回数、届いた回の手数、lostness、画面の変わらない手、合う対象なしの回数が出ます。
+For each goal: runs that reached, steps in reaching runs, lostness, steps with no change on screen, and the number of times no element matched.
 
-- **lostness** は、同じ画面を行き来した度合いです。0 なら迷いなし、1 に近いほど迷っています。
-- **合う対象なし**が多い目的は、Jev が探している部品が、画面にその名前で出ていません（field_plan の g6 では、作付を消す部品を、Jev が作業を入力する窓と結び付けられませんでした）。
-- **見回す回と見回さない回で差の大きい目的**は、場所が見つけにくい目的です。見回しても届かない目的は、場所の中（窓の中の部品、知らせ）に分かりにくい所があるか、アプリが失敗しています（終わりの「アプリが知らせた失敗」と、途中の目印の表を見ます）。
-- 途中の目印の表は、届かない回でも、どの条件まで満たしたかを目的ごとに出します。版や直しの前と後は、届いた数より、この表で比べます。
+- **Lostness** is how much the same screens were revisited. 0 is not lost; closer to 1 is more lost.
+- A goal with many **no matching element** means the element Jev is looking for is not on screen under that name (in field_plan's g6, Jev could not connect the element that deletes a planting with the dialog for entering work).
+- A **goal with a large gap between runs with and without look-around** is one whose place is hard to find. A goal not reached even with look-around has something confusing inside the place (elements in a dialog, notices), or the app failed (see "Failures shown by the app" at the end, and the milestone table).
+- The milestone table shows, per goal, which conditions were met even in runs that did not reach. Compare before and after a version or a fix with this table rather than with the number of runs that reached.
 
-でたらめも流したとき（`--drivers jev,random`）は、次の読み方も出ます。
+When random steps were run too (`--drivers jev,random`), these readings are also shown:
 
-- **でたらめでも半分以上届く目的**は易しい目的です。Jev の数を、ほかの目的と同じ重みで比べません。
-- **Jev のほうがよく届く目的**は、画面の読み取りが効いています。
-- **どちらも届かない目的**は、読み上げに出ない所があるか、目的が難しいかです。下見の名前のない部品と、スクリーンショットを見ます。
-- **Jev がでたらめより届かない目的**は、部品の名前や並びが、Jev を誤った方へ引いています。分かりにくさの手がかりとして、いちばん見る価値があります。
+- A **goal reached more than half the time even at random** is easy. Do not weigh Jev's numbers for it the same as for other goals.
+- A **goal Jev reaches more often** is one where reading the screen helps.
+- A **goal neither reaches** has something missing from the accessibility tree, or is hard. Look at unnamed elements in the survey, and at the screenshots.
+- A **goal Jev reaches less often than random steps** has element names or ordering that lead Jev the wrong way. As a clue to confusing UI, this is the most worth looking at.
 
-### 異常の指摘
+### Anomaly findings
 
-| 種類 | 扱い | 意味 |
+| Kind | Class | Meaning |
 |---|---|---|
-| `exception` | 異常 | ページで拾われない例外が出た |
-| `http` | 異常 | サーバーが 5xx を返した |
-| `app-error` | 異常 | アプリが失敗を知らせる文（部品の `failureText`）が新しく出た |
-| `reload-data` | 異常 | 読み直すと、データが変わった |
-| `undo-wrong`、`redo-wrong` | 異常 | 元に戻す・やり直すで、データが前後と合わない |
-| `cancel-data` | 異常 | 窓を Escape で閉じたのに、データが変わった |
-| `input-changed` | 異常 | 入れた値が、通信のあとで黙って書き換わった（裏の読み込みの返事が上書きした、など） |
-| `console` | 記録だけ | コンソールのエラー |
-| `browser-dialog` | 記録だけ | ブラウザーの窓（alert・confirm）が開いた。道具は OK を押し、窓の文を次の画面の通知として Jev に渡す |
-| `new-tab` | 記録だけ | 新しいタブが開いた。アプリと同じ出どころなら、道具は同じタブで開き直す（元のタブには戻れない） |
-| `reload-screen`、`cancel-screen` | 記録だけ | 読み直す・Escape のあとで、画面が前と違う（開いていたものが閉じた、などのことが多い） |
-| `undo-none` | 記録だけ | 元に戻しても、データが変わらなかった |
+| `exception` | anomaly | An uncaught exception on the page |
+| `http` | anomaly | The server returned 5xx |
+| `app-error` | anomaly | New text reporting an app failure appeared (the parts' `failureText`) |
+| `reload-data` | anomaly | Data changed on reload |
+| `undo-wrong`, `redo-wrong` | anomaly | After undo or redo, the data does not match before or after |
+| `cancel-data` | anomaly | Data changed although the dialog was closed with Escape |
+| `input-changed` | anomaly | A typed value was silently rewritten after network traffic (a background response overwrote it, for example) |
+| `console` | note | A console error |
+| `browser-dialog` | note | A browser dialog (alert, confirm) opened. The tool presses OK and passes the dialog's text to Jev as a notice on the next screen |
+| `new-tab` | note | A new tab opened. If it is the app's origin, the tool reopens it in the same tab (it cannot go back to the original tab) |
+| `reload-screen`, `cancel-screen` | note | After reload or Escape, the screen differs from before (often something that was open has closed) |
+| `undo-none` | note | Undo did not change the data |
 
-「異常」は、アプリの不具合の疑いが強いものです。「記録だけ」は、不具合とは限らないので、記録を見て判断します。`snapshot` がないアプリでは、データの指摘（`reload-data`、`undo-*`、`cancel-data`）は出ません。
+An anomaly is a strong suspicion of a bug in the app. A note is not necessarily a bug, so look at the record and judge. In an app without `snapshot`, the data findings (`reload-data`, `undo-*`, `cancel-data`) do not appear.
 
-### 広く探した結果
+### Wide search results
 
-`fuzz` は、最後に異常の一覧と、「縮めた異常」を出します。縮めた異常は、異常 1 つごとに、見出しの行、呼び出しの行（例外のとき）、出るのに要る手の並びの順です。
+At the end, `fuzz` shows the list of anomalies and "Shrunk anomalies". Each shrunk anomaly has a heading line, a calls line (for exceptions), and the steps it needs, in that order.
 
 ```
-縮めた異常:
-- exception: Cannot read properties of null (reading 'split'): 区切り 55（速い）の 16 手目 → 12 手に縮めた（23 回流した）。人の速さでも出る。記録の回 55m
-    呼び出し: formatDay log-view.js:97 ← log-view.js:1340 ← Array.map (<anonymous>) ← linkSection log-view.js:1339 ← renderDialog log-view.js:890 ← …
+Shrunk anomalies:
+- exception: Cannot read properties of null (reading 'split'): segment 55 (fast) step 16 → shrunk to 12 steps (23 runs). occurs at human pace too. Recorded as run 55m
+    calls: formatDay log-view.js:97 ← log-view.js:1340 ← Array.map (<anonymous>) ← linkSection log-view.js:1339 ← renderDialog log-view.js:890 ← …
     1. tap [e5] button "日記"
     2. tap [e4] button "日程"
     …
 ```
 
-見出しの行の終わりで、直す順の目安が分かります。
+The end of the heading line suggests the order to fix in.
 
-| 見出しの行 | 意味 | 直す順の目安 |
+| Heading line | Meaning | Order to fix |
 |---|---|---|
-| 人の速さでも出る | 縮めた手を、人の速さ（手のたびに、画面が 750 ミリ秒変わらなくなるまで待つ）で流しても出た | 先に直す。人がふつうに押して起きうる |
-| 人の速さでは出ないが、返事が遅れると出る（形の名前） | `replay --late` の形（「返事の時期の確かめ」）で出た | 次に直す。遅い回線や、速く押す人で起きる |
-| 速いときだけ（訳） | 人の速さでも、返事を遅らせても出なかった | あと回しでよい。ただし訳が「replay --late が流れなかった」なら、確かめられなかっただけ。手を見て、自分で人の速さで試す |
-| 落ち着くのを待つ時間が短いときだけ | ふつう・確かめる区切りで見つけ、人の速さでは出なかった | 速いときだけと同じ |
-| 同じ N 手を流し直しても出なかった（その回だけ。縮めない） | 見つけた区切りを流し直しても出なかった | 記録の手と呼び出しの行から、自分で手順を作って確かめる。速く押したときの時期に左右される異常に多い |
-| 開いただけで出た | 区切りを開いただけで出た | 前の区切りから持ち越したデータが、すでに壊れていた。前の区切りの手を見る |
+| occurs at human pace too | The shrunk steps also brought it at human pace (waiting after each step until the screen has not changed for 750 milliseconds) | Fix first. A person clicking normally can cause it |
+| does not occur at human pace, but does when responses are late (form names) | It appeared in a form of `replay --late` ("Response timing check") | Fix next. Slow connections and fast clickers can cause it |
+| only when fast (reason) | It appeared neither at human pace nor with late responses | Can wait. But if the reason is that replay --late did not run, it just was not checked. Look at the steps and try them yourself at human pace |
+| only when the wait for the screen to settle is short | Found in normal or checking segments, and not at human pace | Same as only when fast |
+| Rerunning the same N steps did not bring it back (that run only; not shrunk) | Rerunning the segment where it was found did not bring it back | Build steps yourself from the record's steps and the calls line, and check. Common for anomalies that depend on timing when clicking fast |
+| occurred on opening | It appeared just by opening the segment | Data carried over from the previous segment was already broken. Look at the previous segment's steps |
 
-- 呼び出しの行は、例外が出たときに呼ばれていた関数を、内側から 12 段まで並べたものです。1 行目が同じ例外でも、呼び出しの行が違えば、別の道筋で起きています。
-- 1 行目が同じ異常（種類と、数字と ID を伏せた 1 行目が同じ）は、最初の 1 つだけ縮めます。
-- 縮めた回は、記録に、区切りの番号に `m` を付けた回として入ります。`replay <記録.json> --drivers fuzz --only 55m` で、人の速さで再生できます。データを持ち越した区切りは、始めのデータも記録に入っていて、縮める・再生するときは、そのデータで開きます。
-- `記録だけ` の行（コンソールのエラー、新しいタブなど）は、不具合とは限りません（「異常の指摘」の表）。
+- The calls line lists the functions being called when the exception happened, up to 12 frames from the inside. Even exceptions with the same first line happened on different paths if their calls lines differ.
+- Of anomalies with the same signature (the same kind and first line with numbers and IDs masked), only the first is shrunk.
+- A shrunk run goes into the record as a run with `m` after the segment number. `replay <record.json> --drivers fuzz --only 55m` replays it at human pace. A segment with carried-over data also has its starting data in the record, and shrinking and replaying open with that data.
+- The notes lines (console errors, new tabs and the like) are not necessarily bugs (the "Anomaly findings" table).
 
-### 返事の時期の確かめ
+### Response timing check
 
-回ごとに、まず返事を止めずに 2 回流し（対照）、2 回で同じだったものだけを比べます。そのうえで、5 つの形を当てはまる手で試します。形ごとに、試した手と、そこで起きたこと（「返事 2 個を打ったあとに渡した」「押せない」など）が出ます。
+For each run, it first runs twice without holding responses (the controls), and compares only what was the same in both. Then it tries five forms on the steps they fit. For each form, it shows the steps tried and what happened there ("handed over 2 responses after typing", "cannot be pressed" and so on).
 
-| 形 | 種類 | 扱い | 意味 |
+| Form | Kind | Class | Meaning |
 |---|---|---|---|
-| 返事を入力のあとに渡す | `input-changed` | 異常 | 打ったあとに届いた返事が、入れた値を黙って書き換えた |
-| 同じ | `input-changed-notified` | 記録だけ | 書き換えたが、同時に知らせ（読み上げの通知）が出た |
-| 同じ | `input-recreated` | 記録だけ | 返事を受けて欄が作り直され、値が消えた |
-| 返事の順番を入れ替える | `stale-response` | 異常 | 古い返事があとに届くと、手のあとの画面が変わった（古い検索の結果が新しい結果を上書きした、など） |
-| 待つ間にもう一度押す | `double-action` | 異常 | 返事を待つ間にもう一度押すと、データの変わり方が 1 回のときより多い（または、書いた中身が 1 回のときと違う。数を 2 回引いた、など） |
-| 同じ | `repeat-write` | 記録だけ | 待つ間に 2 回押すと 2 回分書いたが、返事を待って 2 回押しても同じだけ書く（足すボタンなど、押すたびに書く手。二重ではない） |
-| 待つ間に画面を移る | `write-mismatch` | 異常 | 保存の返事を待つ間に画面を移ると、データが半端に変わった（行の数が違う、または、行の数は同じで書いた中身が違う） |
-| 同じ（もう一度押すも） | `data-unsteady` | 記録だけ | 中身だけの違いが、確かめ直すと出ないか、対照でも出た（アプリが乱数で書く欄など。比べられない） |
-| 同じ | `write-lost` | 記録だけ | 画面を移ると、何も保存されなかった（取り消しと同じ。データは半端にならない） |
-| 同じ | `late-screen` | 記録だけ | 移った先の画面が、あとから届いた前の画面の返事で変わった |
-| 返事を 1 手遅らせる | `exception` など | 異常 | どの手の返事も次の手のあとに渡すと、対照に出なかった例外・5xx などが出た（返事を待たずに次の手を打つと壊れる） |
+| Hand responses over after typing | `input-changed` | anomaly | A response arriving after typing silently rewrote the typed value |
+| Same | `input-changed-notified` | note | It rewrote it, but a notice (a screen reader announcement) appeared at the same time |
+| Same | `input-recreated` | note | The field was rebuilt on the response, and the value vanished |
+| Reverse the order of responses | `stale-response` | anomaly | When an old response arrived later, the screen after the step changed (an old search result overwrote a newer one, for example) |
+| Press again while waiting | `double-action` | anomaly | Pressing again while waiting for the response changed data more than one press does (or wrote something different from one press: subtracting a count twice, for example) |
+| Same | `repeat-write` | note | Pressing twice while waiting wrote twice, but pressing twice after waiting writes the same (a step that writes on every press, like an add button; not a double) |
+| Move away while waiting | `write-mismatch` | anomaly | Moving to another screen while waiting for a save changed data only partly (a different number of rows, or the same number with different content) |
+| Same (and press again) | `data-unsteady` | note | A content-only difference that did not appear when checked again, or also appeared in the controls (fields an app writes with random values, for example; not comparable) |
+| Same | `write-lost` | note | Moving away saved nothing (the same as a cancel; the data is not left half-done) |
+| Same | `late-screen` | note | The screen moved to changed from a response to the previous screen that arrived later |
+| Delay responses by one step | `exception` and the like | anomaly | With every step's responses handed over after the next step, exceptions, 5xx and the like appeared that did not in the controls (it breaks when the next step comes before the response) |
 
-- 「当てはまる手なし」は、その形を試せる手が道筋になかったという意味です（問い合わせが 2 つ以上ある打つ手がない、など）。異常がないという意味ではありません。
-- 「押せない（押せなくしてある、か隠れた）」は、二重の押しを防いでいるという意味です。
-- 書いた中身は、対照の 2 回で同じだった欄だけを比べます。ID や作った日時のように回ごとに変わる欄は外れます。データを比べるには、部品の `snapshot` が要ります。
-- 対照の 2 回で出なかった例外・5xx なども、指摘に入ります。
+- "No steps fit" means the path had no step on which the form could be tried (no typing step with 2 or more requests, for example). It does not mean there are no anomalies.
+- "Cannot be pressed (disabled or hidden)" means double presses are guarded against.
+- What was written is compared only in fields that were the same in both controls. Fields that change every run, such as IDs and creation times, drop out. Comparing data needs the parts' `snapshot`.
+- Exceptions, 5xx and the like that did not appear in the two controls are also findings.
 
-### 下見の見立て
+### Survey assessment
 
-| 行 | △ のときに見ること |
+| Line | What to look at when it is △ |
 |---|---|
-| 画面の種類 | 1 種類なら、`fresh` か `ready` が合っていない。スクリーンショットで、始めの画面が出ているかを見る |
-| 中を読めない iframe | 道具の誤り。中の部品は Jev に見えない |
-| 名前のない部品 | 目的に要る部品なら、アプリに名前（`aria-label` など）を足すか、その目的の結果は名前がないせいの迷いを含むものとして読む（ほかの目的と同じ物差しで比べない）。添えてある `data-testid`・`title`・近くの文字で、直す所を探す |
-| 押し損ね（目安 5%） | 押せない部品の見分けが、そのアプリの重なり方に合っていない。わけ（重なっていた、見えていなかった）と例を見る |
-| 指せない部品（目安 0） | 道具の誤り。読み上げの木の読み方が、そのアプリに合っていない |
-| 覆われたと見て外した部品 | 試し押しで押せたものがあれば、見分けが外しすぎている（Jev から正しい手を隠す） |
+| Kinds of screen | If only one, `fresh` or `ready` does not fit. Check in the screenshot that the first screen is shown |
+| Unreadable iframes | A tool error. Jev cannot see the elements inside |
+| Elements without a name | If a goal needs the element, add a name to the app (`aria-label` and the like), or read that goal's result as including confusion from the missing name (do not compare it with other goals on the same scale). Use the `data-testid`, `title` and nearby text shown to find where to fix |
+| Failed actions (guide 5%) | The tool's way of telling unclickable elements does not fit how the app layers elements. Look at the reasons (covered, not visible) and examples |
+| Elements that cannot be located (guide 0) | A tool error. The tool's reading of the accessibility tree does not fit the app |
+| Elements excluded as covered | If any could be clicked in the trial click, the check excludes too much (hiding correct steps from Jev) |
 
-「値が欄に合わなかった手」（数の欄に文字を入れた、選ぶ欄の項目にない値を入れた、など）は、下見が目的の値を手当たり次第に入れるせいで起きます。押し損ねには数えず、別に挙げます。見立てには響きません。
+"Actions whose value did not fit the field" (text in a number field, a value not among a select's options, and so on) come from the survey typing goal values at random. They are not counted as failures but listed separately, and do not affect the assessment.
 
-## 7. 困ったとき
+## 7. Troubleshooting
 
-| 起きたこと | 見ること |
+| What happened | What to check |
 |---|---|
-| `playwright-core が見つかりません` | detour-test と同じ所か、グローバルに入れたか。別の場所なら `DETOUR_PLAYWRIGHT`。版を切り替える道具（fnm など）を使っているなら、入れたときと同じ版の Node で流しているか |
-| `Chrome を起動できません` | Google Chrome が入っているか。別の場所なら `DETOUR_CHROME` |
-| `アプリ … の部品が足りません` | 挙げられた部品を `app.mjs` に足す（4.2） |
-| 始めの画面で待ち切れる | アプリが立ち上がっているか。`ready` が待つ部品が、本当に出るか |
-| 再生で「始めの画面が記録と違う」 | 違う行が出るので、通知などが出ていないかを見る。データが毎回変わるアプリでも、数字と ID は伏せて比べている |
-| Jev の都合で止まる（`jev:種類`） | キー、通信。`jev:rejected` はキーか頼みの形の誤りで、残りの目的も流さず止まる |
-| 費用が気になる | `verify`・`replay`・`fuzz`・でたらめは Jev を呼ばない。Jev は `--goals` と `--runs` を絞って流す |
-| `replay --late` で、どの形も「当てはまる手なし」か「返事を待つ問い合わせがない」 | アプリがサーバーとやりとりしていない（ブラウザーの中で処理する）か、道筋が短い。ほかの目的の記録や、`--all` で届かなかった回も使う |
+| `playwright-core not found` | Whether it is installed where detour-test is, or globally. If elsewhere, `DETOUR_PLAYWRIGHT`. If you use a version manager (fnm and the like), whether Node is the same version you installed it with |
+| `Cannot start Chrome` | Whether Google Chrome is installed. If elsewhere, `DETOUR_CHROME` |
+| The command lists missing parts of the app | Add the listed parts to `app.mjs` (4.2) |
+| The wait runs out on the first screen | Whether the app is up. Whether the element `ready` waits for really appears |
+| A replay says the first screen differs from the record | The differing lines are shown; check for notices and the like. Numbers and IDs are masked in the comparison, even for apps whose data changes every time |
+| Stopped by trouble on Jev's side (`jev:kind`) | The key, the network. `jev:rejected` is a mistake in the key or the request, and it stops without running the remaining goals |
+| Worried about cost | `verify`, `replay`, `fuzz` and random steps do not call Jev. Run Jev with narrowed `--goals` and `--runs` |
+| In `replay --late`, every form has "no steps fit" or "no requests waiting for a response" | The app does not talk to a server (it works inside the browser), or the path is short. Use records of other goals too, or runs that did not reach with `--all` |
 
-## 8. 流す前に決めること
+## 8. Decide before running
 
-どのアプリ・アカウント・データで流すかは、使う人が決めます。道具は、送る中身を選ばず、本物のデータかも見分けません。決めるときの材料です。
+Which app, account and data to run on is for the user to decide. The tool does not choose what is sent, and does not tell whether data is real. Things to weigh:
 
-- **Jev に送るもの**: `scenario`・`chaos` は、手のたびに、画面の読み上げの木と画面の文（画面に出ているデータと、入力した値を含む）を Jev（TypeSafe のサービス）に送ります。送ってよいかは、データの持ち主との取り決めと、TypeSafe との契約に照らして決めます。ほかのコマンドは Jev を呼ばず、道具からは何も外へ送りません。
-- **データが変わること**: どのコマンドもアプリを実際に操作します。`fuzz`・`chaos` の寄り道・見回し・下見は、削除のボタンも押します。回ごとに同じ状態から始めるには、データを入れ直せる環境（デモ、試し用のアカウント、種のデータ）が向いています。
-- **Jev のキー**: Jev は、自分のキーと TypeSafe との契約で使います。キーは、コマンドの行で 1 回だけ渡します。リポジトリー、設定ファイル、記録に書きません。
-- ログインが要るアプリのパスワードも、リポジトリーに書きません。
-- 記録（`runs/`）には、画面の名前や入力した値が残ります。外に出すときは中身を見てからにします。
-- でたらめの手と寄り道は、画面にある外部へのリンクも押します。道具はリンクの行き先を選びません。押されて困るリンク（本番の環境、支払い、メールの送信など）がある画面は、部品で画面の外への通信を止めるか、流す画面から外します（4.1）。
+- **What is sent to Jev**: on every step, `scenario` and `chaos` send the screen's accessibility tree and text (including the data shown on screen and the values typed) to Jev (TypeSafe's service). Decide whether that may be sent against your agreements with the data's owners and your contract with TypeSafe. The other commands do not call Jev, and the tool sends nothing out.
+- **Data changes**: every command really operates the app. `fuzz`, the detours of `chaos`, the look-around and the survey also press delete buttons. To start each run from the same state, an environment where data can be loaded again (a demo, a test account, seed data) suits best.
+- **Jev's key**: Jev is used with your own key and your contract with TypeSafe. Pass the key once, on the command line. Do not write it into a repository, a config file or a record.
+- Do not write passwords for apps that need login into the repository either.
+- Records (`runs/`) keep screen names and typed values. Look at their content before sharing them.
+- Random steps and detours also press links on the screen that go outside. The tool does not choose where links go. For screens with links that must not be pressed (production environments, payments, sending email and so on), block outside traffic in the parts, or leave those screens out of the run (4.1).

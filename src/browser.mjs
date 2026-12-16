@@ -1,5 +1,5 @@
 // ブラウザーの起動。Playwright は playwright-core（ブラウザーを落とさない版）を使い、ブラウザーはインストール済みの Google Chrome。
-// どちらも、このリポジトリーや試すアプリのリポジトリーに入れる必要はなく、マシンに入っていればよい（docs/getting-started.md）。
+// どちらも、このリポジトリーや試すアプリのリポジトリーに入れる必要はなく、マシンに入っていればよい（docs/getting-started.ja.md）。
 //   playwright-core: 環境変数 DETOUR_PLAYWRIGHT（フォルダー）があればそれ。なければ、このリポジトリーから import できるもの
 //                    （npm install playwright-core をした場合）、それもなければ、いま動いている Node のグローバルのフォルダー
 //                    （npm install -g playwright-core で入る所）

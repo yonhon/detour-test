@@ -1,7 +1,7 @@
 // 目的の判定（アプリの goals の reached）を、決まった手順で確かめる本体。Jev は呼ばない（キーは要らない）。
 // 目的ごとに、新しい文脈で手順を 1 つずつ流し、
 //   最初の画面で false、届く手順の後に true、惜しい手順の後にどれも false
-// になるかを見る（README.md の「目的と判定」）。目的を足したとき、判定を直したときに流す。
+// になるかを見る（README.ja.md の「目的と判定」）。目的を足したとき、判定を直したときに流す。
 // コマンドは verify goals（detour.mjs。前の check-goals）。指摘があれば、コマンドの終了コードを 1 にする。
 import { goalIdsOf, openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";

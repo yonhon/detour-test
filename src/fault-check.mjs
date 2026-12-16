@@ -1,4 +1,4 @@
-// 異常の確かめの感度を見た結果を、指摘と表にまとめる（README.md の「寄り道を混ぜる」）。
+// 異常の確かめの感度を見た結果を、指摘と表にまとめる（README.ja.md の「寄り道を混ぜる」）。
 // 不具合を仕込んだアプリで決まった手順を流し、確かめがその不具合を指摘するかと、仕込まないとき（対照）に指摘しないかを見る。
 // 1 つの異常の結果の形:
 //   { fault, expect, withFault: [種類...] | {error}, without: [種類...] | {error} }
@@ -42,7 +42,7 @@ export function faultReport(results) {
   } else {
     lines.push(`${t("common.findings", { n: findings.length })}:`);
     for (const f of findings) {
-      lines.push(`- ${f.fault}（${f.side}）: ${f.message}`);
+      lines.push(`- ${f.fault}${t("common.paren", { text: f.side })}: ${f.message}`);
     }
   }
   return lines.join("\n");

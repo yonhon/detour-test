@@ -12,7 +12,7 @@
 // --lang en|ja で出力の言語を選ぶ（なければ環境変数 DETOUR_LANG、それもなければ OS の言語）。
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの引数は src/run-*.mjs の頭と README.md。scenario と chaos で Jev を流すときだけ、TYPESAFE_API_KEY が要る。
-// scenario と chaos は画面の中身を Jev に送る。道具は中身を選ばないので、何で流すかは使う人が決める（README.md の「送るもの」）。
+// scenario と chaos は画面の中身を Jev に送る。道具は中身を選ばないので、何で流すかは使う人が決める（README.ja.md の「送るもの」）。
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

@@ -1,5 +1,5 @@
 // Actual のアプリの部品（src/app.mjs の決まり）。手元のクローン（http://localhost:3001）を、ブラウザーで「Try the demo」の
-// 作り物の家計簿として開く。コマンドは detour.mjs の --app actual（README.md の「動かし方」）。
+// 作り物の家計簿として開く。コマンドは detour.mjs の --app actual（README.ja.md の「動かし方」）。
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { watchPage } from "detour-test";

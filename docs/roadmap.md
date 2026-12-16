@@ -33,6 +33,8 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
   - detour-test の `trials/field_plan/` は、移したあと消す。`trials/field_plan/generalized-tests.md` は `docs/report-2026-12-16-field_plan-trials.md` に移し、以後は更新しない。
   - `app/updates.json` には足さない（アプリの変更ではない）。
 - **入口（`exports`）は 1 つ**（`src/index.mjs`）。出すのは `watchPage`、`settle`、`stateOf`、`reloadCheck`、`undoRedo`、`cancelCheck`、`checkApp` の 7 つだけ。版を上げるときに形を守るのは、これとアプリの部品の決まり（`src/app.mjs` の頭）。足りなければ、そのとき足す。
+- **英語の文書**（2026-12-17）: README とガイドの両方を英語にする。英語を `README.md`・`docs/getting-started.md`、日本語を `README.ja.md`・`docs/getting-started.ja.md` とし、互いを指す。ほかの文書（`docs/history.md`、`docs/roadmap.md`、`docs/report-*.md`、`trials/*/README.md`）とコードのコメントは日本語のまま。コメントは日本語の文書（`README.ja.md` の節の名前）を指す。ガイドを直すときは両方を直す。
+- **「異常」の英語は anomaly**（2026-12-17）。「記録だけ」は note。記録の JSON の値（`invariants.mjs` の `KINDS`）は `"break"` のまま（古い記録も読めるように）。
 - **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
 
 | field_plan のテスト | していること | 置き換え先 |
@@ -51,8 +53,6 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 | いつまでに | 中身 |
 |---|---|
-| 段 5 | 英語にするのは README.md だけか、`docs/getting-started.md` もか |
-| 段 5 | 「異常」（指摘の分類。不具合の疑いが強いもの）の英語。出力は今 `break`。目的の言葉は bug |
 | 段 6 | Linux・Mac で確かめるか（CI を足すか） |
 
 ## 工程
@@ -105,9 +105,10 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 
 ### 段 5: 英語の README（C）
 
-- [ ] README.md を README.ja.md にする
-- [ ] 英語の README.md を作る（段 4 の README.ja.md を訳す）
-- [ ] 2 つの README が互いを指す
+- [x] README.md を README.ja.md にする（2026-12-17）
+- [x] 英語の README.md を作る（段 4 の README.ja.md を訳す）（2026-12-17）
+- [x] 2 つの README が互いを指す（2026-12-17）
+- [x] `docs/getting-started.md` も英語にし、日本語を `docs/getting-started.ja.md` にする（2026-12-17）
 
 ### 段 6: 公開（E の後半）
 
@@ -134,3 +135,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 3 | 出力を英語と日本語で切り替えられるようにした（`--lang`、`DETOUR_LANG`、OS の言語）。field_plan の `verify goals` を英語で流して確かめた。段 3 を終えた |
 | 2026-12-16 | 4 | README.md を今のコードの説明だけにし、経過を `docs/history.md` に移した。`docs/getting-started.md` を field_plan を例に書き直した。段 4 を終えた |
 | 2026-12-16 | 4 | 指摘の分類の名前を「壊れ」から「異常」に替えた（仕込むものは「不具合」）。日付つきの文書は当時の言葉のまま。README の書き出しを、不具合を見つける道具として書き直し、できることの表を「アプリを試す」と「流す前に確かめる」に分けた |
+| 2026-12-17 | 5 | README とガイドを英語にし、日本語を `.ja.md` にした。英語の出力の「異常」を anomaly、「記録だけ」を Notes にそろえ、英語の出力に混じっていた全角のかっこと読点を直した。ガイドの出力の例は、field_plan で `--lang en` を付けて流し直したもの（`fuzz` の例だけは、異常に当たった前の回を英語の形にしたもの）。段 5 を終えた |
