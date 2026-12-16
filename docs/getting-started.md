@@ -25,7 +25,7 @@ AI（TypeSafe の Jev）に、ブラウザーの画面だけを見せてアプ�
 
 | もの | 確かめた版 | メモ |
 |---|---|---|
-| Node.js | 24.16.0 | 22 以上（題材の Actual が 22.18 以上を求める） |
+| Node.js | 24.16.0 | 24 以上（`package.json` の `engines`）。版を切り替える道具（fnm など）は、このリポジトリーの `.node-version` を読む |
 | playwright-core（npm のパッケージ） | 1.65.0 | `npm install -g playwright-core`。ブラウザーを落とさない版 |
 | Google Chrome | 159 | インストール済みのものを使う |
 | Git | | 題材の Actual の取得と、記録に残すアプリの版 |

@@ -487,9 +487,13 @@ showModal（後ろのボタンは候補に出ない）、役割と名前のあ�
 
 ## テスト
 
+detour-test を直すときの、この道具そのもののテスト。このリポジトリーのフォルダーで流す（試すアプリのテストとは別）。
+
 ```
 npm test
 ```
+
+Node の版は `.node-version`（24）にある。版を切り替える道具（fnm など）を使っているときは、その版で流す。Node のグローバルのフォルダーから playwright-core を探すので、別の版の Node で流すと見つからず、ブラウザーを使うテストが飛ばされる。fnm なら `fnm exec npm test`（Windows は `fnm exec npm.cmd test`）。
 
 テストは日本語の文を確かめるので、`npm test` は `test/setup-ja.mjs` で出力を日本語に決めてから流す（OS や `DETOUR_LANG` によらない）。1 つのファイルだけ流すときも `node --import ./test/setup-ja.mjs --test test/screen.test.mjs` とする。英語の一覧は `test/i18n.test.mjs` が確かめる（両方の一覧が同じ名前を持つ、英語の一覧に日本語がない、英語にした報告に日本語が出ない）。
 
