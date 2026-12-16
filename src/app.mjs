@@ -9,7 +9,7 @@
 //                  replay --late・verify goals は、どれも fresh のあとにこれを流してから始める（openFor）。
 //                  milestones はなくてもよい。途中の目印 [{ name, check(page) }]（src/milestones.mjs）。Jev には見せない
 //     fresh(browser, { fault, data })  新しい文脈で、目的の始めの画面を開く。返すのは { context, page, watcher }。
-//                  data は dump が返した文字（あれば、作り物のデータの代わりにそれを入れて開く。dump がなければ渡さない）。
+//                  data は dump が返した文字（あれば、始めのデータの代わりにそれを入れて開く。dump がなければ渡さない）。
 //                  watcher は、ページを作った直後に src/invariants.mjs の watchPage(page) で作る（開く途中のエラーも拾う）。
 //                  ログインが要るなら、ここで行う（パスワードはリポジトリに置かず、外のファイルから読む）
 //     ready(page, { timeout, soft })  読み直したあとに、画面が出そろうまで待つ。soft なら、待ち切れても投げない

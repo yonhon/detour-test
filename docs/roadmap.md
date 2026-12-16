@@ -22,7 +22,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - **ライセンスは MIT**。著作権者は GitHub の名前 `yonhon`。`THIRD_PARTY_NOTICES.md` は英語だけで書く。
 - **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の不具合の仕込みもなくした（異常の確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
-- **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
+- **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身で、道具は中身を選ばないこと、何で流すかは利用者が決めること、利用者が自分のキーと契約で使うことを書く（2026-12-16 に、「作り物のデータでだけ使う」と書く決めを改めた。道具の機能と取り違えるおそれがあるため）。
 - **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的は、field_plan のリポジトリ（`tests/detour/`）に移し、field_plan が持つ（2026-12-16）。
 - **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65.0 と 1.66.0）。
 - **段 2 の作り**（2026-12-16）:

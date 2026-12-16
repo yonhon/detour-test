@@ -1,6 +1,6 @@
 // Jev（TypeSafe）に、候補の中から 1 つを選ばせ、候補ごとの確率を受け取る小さな部品。field_plan の tests/random/jev.mjs から写した。
 // npm の部品は使わず、fetch で https://api.typesafe.ai/v1/systemone を呼ぶ（jev-lint 0.10.0 の dist/jev.js と同じ形）。
-// キーは環境変数 TYPESAFE_API_KEY から読む。キーを出力や記録に書かない。送るのは作り物のデータの画面だけにする。
+// キーは環境変数 TYPESAFE_API_KEY から読む。キーを出力や記録に書かない。送る画面の中身は選ばない（README.md の「送るもの」）。
 //
 // 失敗は JevError の kind で分ける（e2e-inc/e2e の @e2e-dev/decision に倣った）。Jev の都合で止まった回を、UI の迷いに数えないため。
 // - unreachable: つながらない、混んでいる（429）、向こうの誤り（5xx）。送り直しても続いたとき
