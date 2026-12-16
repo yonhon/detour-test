@@ -34,7 +34,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
   - `app/updates.json` には足さない（アプリの変更ではない）。
 - **入口（`exports`）は 1 つ**（`src/index.mjs`）。出すのは `watchPage`、`settle`、`stateOf`、`reloadCheck`、`undoRedo`、`cancelCheck`、`checkApp` の 7 つだけ。版を上げるときに形を守るのは、これとアプリの部品の決まり（`src/app.mjs` の頭）。足りなければ、そのとき足す。
 - **英語の文書**（2026-12-17）: README とガイドの両方を英語にする。英語を `README.md`・`docs/getting-started.md`、日本語を `README.ja.md`・`docs/getting-started.ja.md` とし、互いを指す。ほかの文書（`docs/history.md`、`docs/roadmap.md`、`docs/report-*.md`、`trials/*/README.md`）とコードのコメントは日本語のまま。コメントは日本語の文書（`README.ja.md` の節の名前）を指す。ガイドを直すときは両方を直す。
-- **「異常」の英語は anomaly**（2026-12-17）。「記録だけ」は note。記録の JSON の値（`invariants.mjs` の `KINDS`）は `"break"` のまま（古い記録も読めるように）。
+- **「異常」の英語は anomaly**（2026-12-17）。「記録だけ」は note。コードの中の分類の名前（`KINDS` の `"break"`、`isBreak` など）は替えていない。記録には指摘の種類だけが残り、分類は残らないので、替えても記録には響かない。
 - **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
 
 | field_plan のテスト | していること | 置き換え先 |
