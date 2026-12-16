@@ -1,6 +1,7 @@
 {
   "name": "detour-test",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.mjs",

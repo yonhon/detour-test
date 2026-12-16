@@ -19,7 +19,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
   - B には、field_plan から detour-test を部品として入れる手段（段 1）が要る。
   - C は、固まった A を訳す。
 - **公開する**。GitHub のリポジトリ（今は private）と npm。
-- **ライセンスは MIT**。
+- **ライセンスは MIT**。著作権者は GitHub の名前 `yonhon`。`THIRD_PARTY_NOTICES.md` は英語だけで書く。
 - **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の壊れの仕込みもなくした（壊れの確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
@@ -60,7 +60,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 ### 段 1: npm の部品の作り（E の前半。公開はしない）
 
 - [x] Actual のコードを含む差分を外し、`THIRD_PARTY_NOTICES.md` を置く（2026-12-16）
-- [ ] `LICENSE`（MIT）を置き、README から `LICENSE` と `THIRD_PARTY_NOTICES.md` を指す
+- [x] `LICENSE`（MIT、yonhon）を置き、README から `LICENSE` と `THIRD_PARTY_NOTICES.md` を指す（2026-12-16）
 - [x] `exports`（入口 `src/index.mjs`）と、部品が入口から読む形（`trials/` の 3 つとも。`test/index.test.mjs` が見る）（2026-12-16）
 - [ ] `package.json`: `private` を外す準備、`bin`（`detour`）、`files`（`trials/`・`test/`・`runs/` を入れない）、`engines`、`peerDependencies`（`playwright-core`）
 - [ ] `trials/` の固定のパス（`C:/Users/...`）を、環境変数か、決まった探し方にする（`trials/actual/app.mjs`、`trials/field_plan/store.mjs`）
@@ -119,3 +119,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 0 | 順序、公開、MIT、npm の名前 `detour-test`、TypeSafe の利用条件の扱い、B の範囲を決めた |
 | 2026-12-16 | 1 | Actual のコードを含む差分と Actual の壊れの仕込みを外し（6dd97ed）、`THIRD_PARTY_NOTICES.md` を置いた。履歴は残して公開すると決めた |
 | 2026-12-16 | 1 | 入口（`src/index.mjs`、7 つ）を作り、`trials/` の部品を入口から読む形にした |
+| 2026-12-16 | 1 | `LICENSE`（MIT、yonhon）を置き、`THIRD_PARTY_NOTICES.md` を英語だけにした |

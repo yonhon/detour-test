@@ -2,8 +2,6 @@
 
 Earlier commits of this repository contain patch files under `trials/actual/patches/` (`faults.patch` and `name-controls.patch`). They were used as development samples and include source code from [Actual](https://github.com/actualbudget/actual), used under the MIT License below. The files were removed in commit 6dd97ed and are not part of the current source or of the npm package.
 
-過去のコミットの `trials/actual/patches/` には、開発時のサンプルとして用いた Actual（MIT、Copyright James Long）のコードを含む差分がある。差分はコミット 6dd97ed で外し、今のソースと npm の中身には含まない。
-
 ## Actual
 
 ```

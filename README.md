@@ -495,3 +495,7 @@ node --test "test/*.test.mjs"
 作業の途中は、直しているファイルのテストだけを流す（`node --test test/screen.test.mjs`）。コミットの前には、ブラウザーを使うテストも含めて全部を流す（自動で流れる仕組みはないので、分けると流されなくなる）。
 
 Jev を呼ぶときは `TYPESAFE_API_KEY` が要る（キーはリポジトリに置かない）。
+
+## ライセンス
+
+MIT（[LICENSE](LICENSE)）。第三者のコードについては [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
