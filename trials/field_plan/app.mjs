@@ -151,5 +151,7 @@ export default {
   snapshot,
   undo: { undo: "Control+z", redo: "Control+y" },
   version,
+  // fresh が開くたびに作り物のデータを入れ直す（ブラウザーの保存は localStorage に、手元の Supabase は db.seed で表を入れ替える）
+  resets: true,
   ...(DB ? { apiOrigins } : { dump }),
 };

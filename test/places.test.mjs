@@ -1,6 +1,7 @@
 // 通った場所の覚え書き（src/places.mjs）のテスト。見回し（lookAround）はブラウザーが要るので、field_plan で流して確かめる
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { lookAroundOf } from "../src/app.mjs";
 import { decisionState } from "../src/decide.mjs";
 import { controlsOf, placeMemory, similarity } from "../src/places.mjs";
 import { parseTree } from "../src/screen.mjs";
@@ -34,5 +35,16 @@ test("state: 通った場所があれば placesSeen として渡す", () => {
   assert.equal(decisionState("app", goal, start, []).placesSeen, undefined);
   const state = decisionState("app", goal, start, [], ["p1"]);
   assert.deepEqual(state.placesSeen.places, ["p1"]);
-  assert.match(state.placesSeen.note, /already seen/);
+  assert.match(state.placesSeen.note, /^Screens found by tapping each control of the start screen once/);
+  assert.doesNotMatch(state.placesSeen.note, /Go there/, "そこへ行けとは書かない");
+});
+
+test("見回すか: データを戻せるアプリでは既定で見回し、戻せないアプリで --look-around なら止める", () => {
+  const resets = { name: "a", resets: true };
+  const keeps = { name: "b" };
+  assert.equal(lookAroundOf(resets, {}), true);
+  assert.equal(lookAroundOf(resets, { "no-look-around": undefined }), false);
+  assert.equal(lookAroundOf(keeps, {}), false);
+  assert.equal(lookAroundOf(keeps, { "no-look-around": undefined }), false);
+  assert.throws(() => lookAroundOf(keeps, { "look-around": undefined }), /resets: true/);
 });

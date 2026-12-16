@@ -16,14 +16,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
 import { randomOf } from "./random.mjs";
-import { appInfo, capabilityNote, goalIdsOf, hasUndo, openFor, snapshotOf } from "./app.mjs";
+import { appInfo, capabilityNote, goalIdsOf, hasUndo, lookAroundOf, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, changeNote, chooseWithJev, flatActions } from "./decide.mjs";
 import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
-import { closeCalls, compareTable, milestoneTable, summaryLine, tally } from "./report.mjs";
+import { closeCalls, compareTable, failedReport, milestoneTable, summaryLine, tally } from "./report.mjs";
 import { milestoneTracker } from "./milestones.mjs";
 import { lookAround, placeMemory } from "./places.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
@@ -45,8 +45,10 @@ export async function runTrial(app, args, { out }) {
   const SEED = Number(args.seed ?? 1);
   const FAULT = args.fault; // 壊れを仕込む差分（patches/faults.patch）の壊れの名前。寄り道つき Jev が壊れに行き当たるかを見る
   const DETOUR = Number(args["detour-rate"] ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
-  // 始める前に見回す（src/places.mjs の lookAround）。既定は見回さない（初めて画面を見る利用者として測る）
-  const LOOK = "look-around" in args;
+  // 始める前に見回す（src/places.mjs の lookAround）。データを戻せるアプリ（resets）では既定で見回し、--no-look-around で
+  // 見回さない（初めて画面を見る利用者として、場所の見つけにくさを測る）。src/app.mjs の lookAroundOf
+  // でたらめの動かし手は覚え書きを使わないので、でたらめだけを流すときは見回さない
+  const LOOK = lookAroundOf(app, args) && DRIVERS.some((driver) => driver !== "random");
   // 見回しの結果は、目的の始めの場所（start）ごとに 1 度だけ作る（同じ始めの画面の目的で使い回す）
   const looked = new Map();
 
@@ -73,7 +75,8 @@ export async function runTrial(app, args, { out }) {
     // 30 回開いても起こせず、違う行が分からなかった）
     const startTree = masked(screen.tree);
     let data = checking ? await snapshotOf(app, page) : null;
-    // 通った場所の覚え書き（src/places.mjs）。見回したなら、その場所も入れて始める
+    // 見回しで見つけた場所（src/places.mjs）。その回で通った場所は足さない（直前の操作と重なる。足した版でも、10 手より前の
+    // 場所へ戻ろうとした回はなく、何も変わらなかった。2026-12-16 の field_plan）
     const memory = placeMemory(screen);
     if (LOOK) {
       for (const place of looked.get(goal.start ?? null)?.found ?? []) memory.add(place.screen, place.reachedBy);
@@ -115,7 +118,6 @@ export async function runTrial(app, args, { out }) {
           lastChange = d.lastChange;
           collect(step, d.findings);
           history.push({ action: `(interruption, not chosen by you) ${d.label}`, result: changeNote(shown, screen) });
-          memory.add(screen, `after the interruption ${d.label} at step ${step}`);
           steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: d.label, ...(act ? { act } : {}), asked: [], detour: pick.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
           continue;
         }
@@ -171,7 +173,6 @@ export async function runTrial(app, args, { out }) {
         visits.set(screen.hash, (visits.get(screen.hash) ?? 0) + 1);
         // 何が変わったか（出た知らせ、開いた窓、新しい部品）を書く（src/decide.mjs の changeNote）
         const note = outcome !== "ok" ? `could not do it (${outcome})` : changeNote(shown, screen);
-        if (outcome === "ok") memory.add(screen, `${actionText(choice)} at step ${step}`);
         history.push({ action: actionText(choice), result: note });
         steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
         if (same >= STUCK || Math.max(...visits.values()) >= STUCK) {
@@ -208,7 +209,7 @@ export async function runTrial(app, args, { out }) {
     await context.close();
     const milestones = marks.result();
     const places = memory.lines();
-    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(milestones ? { milestones } : {}), ...(LOOK ? { lookAround: true } : {}), ...(places ? { places } : {}), ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
+    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(milestones ? { milestones } : {}), lookAround: LOOK, ...(places ? { places } : {}), ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
   }
 
   mkdirSync(out, { recursive: true });
@@ -248,6 +249,10 @@ export async function runTrial(app, args, { out }) {
     console.log(`\n${compareTable(results)}`);
     if (DRIVERS.some((driver) => driver !== "random")) {
       console.log(`\n${closeCalls(results)}`);
+    }
+    const failedRuns = failedReport(results);
+    if (failedRuns) {
+      console.log(`\n${failedRuns}`);
     }
     const marked = milestoneTable(results);
     if (marked) {

@@ -24,7 +24,7 @@ AI（TypeSafe の Jev）に、画面だけを見てアプリを操作させ、�
 node detour.mjs verify fit     --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]
 node detour.mjs verify goals   --app actual [--goals g4,g5]
 node detour.mjs verify faults  --app actual [--faults reload-data,undo-wrong]
-node detour.mjs scenario       --app actual [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--baseline-runs 回数] [--seed 1] [--look-around]
+node detour.mjs scenario       --app actual [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--baseline-runs 回数] [--seed 1] [--no-look-around]
 node detour.mjs chaos          --app actual [--goals g1,g2] [--steps 15] [--runs 1] [--detour-rate 0.3] [--fault 名前] [--seed 1]
 node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--steps 上限] [--segment 40] [--seed 1] [--detour-rate 0.2] [--shrink 20]
 node detour.mjs replay         --app actual trials/actual/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
@@ -33,7 +33,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 
 アプリを試す 3 つは、目的に向かう道に混ぜる乱れの量で並ぶ（なし → 少し → すべて）。
 
-- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）と、比べる相手のでたらめ（`random`）を流し、迷い方を数えて比べる（分かりにくさを見る）。既定は両方で、`--drivers` で片方だけにできる。`--baseline-runs` はでたらめの回数（既定は `--runs`）。`jev` は `TYPESAFE_API_KEY` が要る。`--look-around` を付けると、始める前に始めの画面の部品を 1 つずつ押して、別の場所へ移る部品を覚えてから始める（既定は見回さず、初めて画面を見る利用者として測る。`src/places.mjs`）。本体は `src/run-trial.mjs`。
+- `scenario`: 目的に向かって、まっすぐ進む。Jev（`jev`）と、比べる相手のでたらめ（`random`）を流し、迷い方を数えて比べる（分かりにくさを見る）。人が通る道の奥まで進むので、アプリが「できなかった・保存できなかった」と知らせる失敗も拾う（Jev の `failed`。終わりに、その回の直前の手と画面の文を並べる。アプリが例外を受け止めて窓に出す失敗は、例外・コンソール・5xx の見張りには出ない）。動かし手の既定は両方で、`--drivers` で片方だけにできる。`--baseline-runs` はでたらめの回数（既定は `--runs`）。`jev` は `TYPESAFE_API_KEY` が要る。データを戻せるアプリ（`resets: true`）では、始める前に始めの画面の部品を 1 つずつ押して、別の場所へ移る部品を覚えてから始める（見回し。`src/places.mjs`）。タブやメニューを 1 度ずつ開いてみる利用者に当たる。`--no-look-around` で見回さず、初めて画面を見る利用者として、場所の見つけにくさを測る。本体は `src/run-trial.mjs`。
 - `chaos`: 目的に向かう Jev の途中に、寄り道（読み直し、元に戻してやり直す、窓を開いてキャンセルなど）を `--detour-rate` の割合で混ぜ、アプリを知らなくても使える確かめで照らす（下の「壊れないかを見る」）。`TYPESAFE_API_KEY` が要る。本体は `src/run-trial.mjs`（動かし手 `detour`）。
 - `fuzz`: 目的を持たずに、決めた時間のあいだ、でたらめな手を速く押し続けて壊れを探す（下の「広く探す」）。Jev は呼ばない。記録は `replay` と `replay --late` に渡せる。本体は `src/run-explore.mjs`。
 
@@ -62,6 +62,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 | `snapshot(page)` | なくてよい | データの写し（`{ 表: 行の並び }`、読めなければ `null`）。ないと、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）をせず、まとめにそう出す |
 | `undo` | なくてよい | 元に戻す・やり直すのキー。`snapshot` もないと使わない |
 | `version()` | なくてよい | アプリの版。記録に残し、再生で版が違えば知らせる |
+| `resets` | なくてよい | `true` なら、`fresh` が開くたびにデータを初めの状態に戻す。このときだけ、`scenario`・`chaos` が既定で見回す（始めの画面の部品を全部押すので、戻せないアプリでは本当のデータを変えるおそれがある）。ないアプリで `--look-around` を付けると止まる |
 | `launch()` | なくてよい | ブラウザーの起動。なければ `src/browser.mjs`（Node のグローバルの playwright-core と、インストール済みの Chrome を自動で探す。環境変数 `DETOUR_PLAYWRIGHT`・`DETOUR_CHROME` で上書き） |
 | `apiOrigins()` | なくてよい | 画面と別の出どころにある、アプリの API の出どころの並び。`replay --late` は、これらへの問い合わせも止めて数える（field_plan の Supabase は別のポート） |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順と、壊れを仕込む差分が当たっているか（`trials/actual/faults.mjs`） |
@@ -86,7 +87,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `src/decide.mjs`: Jev に 2 段で尋ねる。1 問目は操作（tap、type、submit、Escape、Enter、ブラウザーの戻る）と終わりの答え（done、failed、blocked）、2 問目はその対象と `none`。目的と直前の操作（10 件）は問いの文にも入れる。直前の操作の結果には、手のあとに出た知らせ、開いた窓・閉じた窓、新しく出た部品（8 個まで。多ければ数）を書く（`changeNote`）。
 - `src/report.mjs`: 結果のまとめ。1 回ごとの行、結果の分け方、動かし手（Jev、でたらめ）の並べ表と読み方、lostness、迷った手、途中の目印の表。
 - `src/milestones.mjs`: 目的の途中の目印（`milestones`）を、始めの画面と手のあとの画面ごとに調べる。下の「途中の目印」。
-- `src/places.mjs`: 通った場所の覚え書きと、始める前の見回し。窓の開いていない画面のうち、押せる部品の顔ぶれがそれまでの場所と大きく違う画面を場所として覚え、そこへ来た手と、そこにある部品の名前を Jev に渡す（`placesSeen`）。見回し（`--look-around`）は、始めの画面の部品を 1 つずつ新しい文脈で押し、窓を開かず、データも変えずに別の場所へ移る部品を覚えてから始める。
+- `src/places.mjs`: 始める前の見回し。始めの画面の部品を 1 つずつ新しい文脈で押し、窓を開かず、データも変えずに、押せる部品の顔ぶれが大きく違う画面へ移る部品を、場所として覚える。場所ごとに、行き方と、そこにある部品の名前を Jev に渡す（`placesSeen`。そこへ行けとは書かない）。その回で通った場所は足さない（直前の操作と重なる）。
 - `src/invariants.mjs`: 壊れないかを見る確かめ（例外・コンソールのエラー・5xx を拾う、データの写しの違い、読み直し・元に戻す・窓のキャンセルの指摘）と、そのまとめ。
 - `src/detour.mjs`: 寄り道の確かめ（読み直し、元に戻してやり直す、窓を開いてキャンセル）をブラウザーで行う部品。アプリの部品（データの写し、待ち、元に戻すキー）を受け取る。
 - `src/act.mjs`: 手（押す、入れる、Escape、Enter、ブラウザーの戻る・進む）を行う部品。

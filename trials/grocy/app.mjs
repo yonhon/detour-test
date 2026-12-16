@@ -126,4 +126,6 @@ export default {
   ready,
   snapshot,
   version,
+  // fresh が開くたびに、初めに取っておいた DB を書き戻す（reset）
+  resets: true,
 };

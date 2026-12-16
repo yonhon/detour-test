@@ -1,7 +1,7 @@
 // 結果のまとめ（1 回ごとの行、分け方、動かし手の並べ表）のテスト。結果は手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeCalls, compareTable, lostness, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
+import { closeCalls, compareTable, failedReport, lostness, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
 
 const step = (outcome, changed, p = 0.9) => ({ outcome, changed, actions: 10, asked: [{ top: [{ key: "x", p }] }] });
 const run = (driver, goal, n, result, steps) => ({ driver, goal, run: n, result, steps });
@@ -145,4 +145,22 @@ test("迷った手の一覧: 上位 2 つの差が 0.1 未満の問いを並べ�
   );
   assert.match(summaryLine(close), /迷った手（上位 2 つの差 0\.1 未満） 1$/);
   assert.equal(closeCalls([RESULTS[2]]), "迷った手（上位 2 つの差 0.1 未満）: 0");
+});
+
+test("アプリが知らせた失敗: Jev が failed と答えた回の、直前の手と画面の文を並べる", () => {
+  const failed = {
+    driver: "jev",
+    goal: "g3",
+    run: 2,
+    result: "failed",
+    steps: [
+      { step: 1, act: { op: "tap" }, chosen: 'tap [e17] button "保存する"', outcome: "ok", asked: [] },
+      { step: 2, chosen: "failed", outcome: "failed", asked: [], state: { screen: { statuses: [], text: "保存できませんでした。\n画面を戻します。" } } },
+    ],
+  };
+  assert.equal(
+    failedReport([failed, RESULTS[0], { ...failed, driver: "random" }]),
+    'アプリが知らせた失敗（Jev が failed と答えた回。人が確かめてから issue にする）: 1\n- g3#2 2 手目: 直前の手 tap [e17] button "保存する"。画面: 保存できませんでした。 画面を戻します。'
+  );
+  assert.equal(failedReport(RESULTS), null);
 });

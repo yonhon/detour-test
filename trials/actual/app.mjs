@@ -134,4 +134,6 @@ export default {
   version,
   faults: FAULTS,
   faultsReady,
+  // fresh は新しい文脈でデモを開き、デモがデータを作り直す
+  resets: true,
 };

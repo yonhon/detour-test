@@ -137,7 +137,9 @@ function framed(lead, goal, rules, history) {
   return [lead, `Goal: ${goal.text}`, rules, `Recent actions:\n${recentLines(history)}`].join("\n\n");
 }
 
-// Jev に渡す state。要素の表、画面の文、通知、直前の操作、通った場所（src/places.mjs。あれば）。JSON にそのまま入る値だけ
+// Jev に渡す state。要素の表、画面の文、通知、直前の操作、見回しで見つけた場所（src/places.mjs。あれば）。JSON にそのまま入る値だけ。
+// 場所の文は、そこへ行けとは書かない（マニュアルのように、どの画面にどの部品があるかだけ）。「目的に要るならそこへ行く」と
+// 書いた版では、目の前に記録の入り口があっても 21 回のうち 20 回がまず日程へ移った（2026-12-16 の field_plan）
 export function decisionState(app, goal, screen, history, places = null) {
   return {
     app,
@@ -156,7 +158,7 @@ export function decisionState(app, goal, screen, history, places = null) {
     },
     recentActions: history.slice(-RECENT),
     ...(places?.length
-      ? { placesSeen: { note: "Other screens you have already seen, how to get there, and controls found there. Go there when the goal needs those controls.", places } }
+      ? { placesSeen: { note: "Screens found by tapping each control of the start screen once before you began, and some controls on each.", places } }
       : {}),
   };
 }

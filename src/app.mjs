@@ -26,6 +26,9 @@
 //                     あると、広く探す（src/run-explore.mjs）の速い区切りが、データを初めに戻さず次の区切りへ持ち越す
 //     faults          壊れの確かめの感度を見る手順（src/run-fault-check.mjs）。なければ、そのコマンドは使えない
 //     faultsReady(page)  壊れを仕込む差分が当たっているか。当たっていなければ、壊れの確かめを止める
+//     resets          true なら、fresh が開くたびにデータを初めの状態に戻す（作り物のデータを入れ直す、DB を書き戻す）。
+//                     scenario と chaos は、これがあるアプリでだけ、既定で始める前に見回す（src/places.mjs の lookAround。
+//                     始めの画面の部品を全部押すので、データを戻せないアプリでは、削除などで本当のデータを変えるおそれがある）
 
 const REQUIRED = {
   name: "string",
@@ -43,6 +46,7 @@ const OPTIONAL = {
   faults: "object",
   faultsReady: "function",
   dump: "function",
+  resets: "boolean",
 };
 
 // 部品の形を確かめる。足りない・形の違う部品があれば、まとめて投げる
@@ -138,6 +142,18 @@ export function capabilityNote(app) {
     return "元に戻すキー（undo）がないので、元に戻してやり直す確かめはしていない";
   }
   return null;
+}
+
+// 始める前に見回すか（src/places.mjs）。--no-look-around なら見回さない。データを戻せるアプリ（resets）なら既定で見回す。
+// 戻せないアプリで --look-around を付けたら、見回さずに止める（押した部品が本当のデータを変えるおそれがある）
+export function lookAroundOf(app, args = {}) {
+  if ("no-look-around" in args) {
+    return false;
+  }
+  if ("look-around" in args && app.resets !== true) {
+    throw new Error(`アプリ ${app.name} は、開くたびにデータを戻す印（resets: true）がないので、見回さない（始めの画面の部品を全部押すので、本当のデータを変えるおそれがある）。戻せるなら app.mjs に resets: true を足す`);
+  }
+  return app.resets === true;
 }
 
 // 目的の番号を並べる。--goals があればその順に、知らない番号があれば投げる

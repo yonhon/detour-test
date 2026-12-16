@@ -160,6 +160,26 @@ export function closeCalls(results) {
   return lines.length ? `迷った手（上位 2 つの差 ${CLOSE} 未満）: ${lines.length}\n${lines.join("\n")}` : `迷った手（上位 2 つの差 ${CLOSE} 未満）: 0`;
 }
 
+// アプリが知らせた失敗の一覧。Jev が failed と答えた回の、直前の手と、そのときの画面の知らせと文。
+// failed は「アプリが、できなかった・保存できなかったと知らせたか、落ちた」に絞ってある（src/decide.mjs）。アプリが例外を受け止めて
+// 窓に出す失敗は、例外・コンソール・5xx の見張りには出ないので、ここが手がかりになる（2026-12-15 の field_plan の #17 の窓）。
+// Jev の申告なので、issue にする前に人が確かめる。failed の回がなければ null
+export function failedReport(results) {
+  const failedRuns = results.filter((r) => r.result === "failed" && asksJev(r.driver));
+  if (failedRuns.length === 0) {
+    return null;
+  }
+  const lines = [`アプリが知らせた失敗（Jev が failed と答えた回。人が確かめてから issue にする）: ${failedRuns.length}`];
+  for (const r of failedRuns) {
+    const last = r.steps.at(-1);
+    const before = r.steps.filter((s) => s.act).at(-1);
+    const screen = last?.state?.screen;
+    const text = [...(screen?.statuses ?? []), screen?.text ?? ""].join(" ").replace(/\s+/g, " ").trim();
+    lines.push(`- ${r.goal}#${r.run} ${last?.step ?? "?"} 手目: 直前の手 ${before?.chosen ?? "なし"}。画面: ${text.length > 200 ? `${text.slice(0, 200)}…` : text || "（読めない）"}`);
+  }
+  return lines.join("\n");
+}
+
 // 途中の目印の表（src/milestones.mjs）。目的と動かし手ごとに、目印ごとの「1 度でも満たした回」と、同時に満たした数のいちばん
 // 多い所の平均。数えない回（Jev の都合、道具の誤り）は入れない。目印を持つ回がなければ null
 export function milestoneTable(results) {

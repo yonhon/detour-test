@@ -242,6 +242,7 @@ export default {
 | `launch()` | なくてよい | ブラウザーの起動を変えたいとき |
 | `apiOrigins()` | なくてよい | API が画面と別の出どころにあるとき（Supabase、別のポートの API サーバーなど）。出どころの並びを返す。`replay --late` は、画面の出どころとこれらへの問い合わせを止めて数える。ないと、別の出どころの問い合わせは止まらず、何も試さない |
 | `faults`、`faultsReady(page)` | なくてよい | 壊れの確かめの感度を見る手順（`verify faults`）。`trials/actual/faults.mjs` が例 |
+| `resets` | なくてよい | `true` と書くのは、`fresh` が開くたびにデータを初めの状態に戻すとき（作り物のデータを入れ直す、DB を書き戻す、デモを作り直す）。書くと、`scenario` と `chaos` は始める前に見回します（始めの画面の部品を 1 つずつ押して、どの画面にどの部品があるかを Jev に渡す）。見回しは削除のボタンなども押すので、データを戻せないアプリには書かないでください。書かないアプリでは見回しません |
 
 Actual の部品（[trials/actual/app.mjs](../trials/actual/app.mjs)）が、全部の部品を書いた例です。
 
@@ -339,6 +340,8 @@ node detour.mjs verify fit --app <アプリ>
 
 やめてよいこと: 毎回 `--runs 3` で流すこと（1 回で足ります）。
 
+見回し（`resets: true` のアプリで既定）のある回と、ない回（`--no-look-around`）は、測るものが違います。見回すと、Jev はどの画面にどの部品があるかを知って始めるので、場所の中の迷いと、道の奥の失敗が見えます。見回さないと、場所の見つけにくさが見えます。ふだんは見回す既定で流し、1 月と 7 月の定期の確かめでは、見回さない回も流します。field_plan では、見回すと 24 回のうち 17 回届き、見回さないと 7 回でした（[trials/field_plan/generalized-tests.md](../trials/field_plan/generalized-tests.md) の 3.7）。
+
 #### 数え方（自分のアプリで見積もる）
 
 - **1 手の時間**: Grocy で、Jev もでたらめも 1 手 3〜4 秒でした（`--runs 3 --baseline-runs 5` の 26 分で、Jev 72 手、でたらめ 374 手、回の開き直しが 40 回）。手のたびに、画面が 0.75 秒変わらなくなるまで待つのが時間のほとんどです。でたらめは手の上限（`--steps`、既定 15）まで動くことが多いので、時間はおおよそ「回数 × 目的の数 × 15 手 × 3.5 秒」です。
@@ -359,8 +362,8 @@ node detour.mjs verify fit --app <アプリ>
 | `verify fit` | 呼ばない | 下見（道具がアプリに合っているか） | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
 | `verify goals` | 呼ばない | 目的の判定の確かめ | `--goals g1,g2` |
 | `verify faults` | 呼ばない | 壊れの確かめの感度（壊れを仕込んだアプリで） | `--faults` |
-| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev と、比べる相手のでたらめ）。迷い方を数えて比べる | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` |
-| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` |
+| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev と、比べる相手のでたらめ）。迷い方を数えて比べ、アプリが知らせた失敗（`failed`）を拾う | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` |
+| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` |
 | `fuzz` | 呼ばない | 目的を持たずに速く押し続けて壊れを探す（速い段のあと、ふつうの段）。区切りごとに記録し、壊れは手を縮めて、人の速さでも出るか、返事が遅れると出るか、速いときだけかに分ける | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--shrink 20` |
 | `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--force` `--latency` |
 | `replay --late` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
@@ -377,7 +380,7 @@ node detour.mjs verify fit --app <アプリ>
 | `stuck` | 行き詰まった（画面の変わらない手が 5 回続いた、同じ画面に 5 回来た、など） |
 | `limit` | 手の上限（`--steps`）まで届かなかった |
 | `blocked` | Jev が「進めない」と答えた |
-| `failed` | Jev が「アプリが失敗した」と答えた |
+| `failed` | Jev が「アプリが、できなかった・保存できなかったと知らせた（か、落ちた）」と答えた。終わりに、その回の直前の手と画面の文が並ぶ。アプリが例外を受け止めて窓に出す失敗は、壊れの指摘には出ないので、ここで見つかる。Jev の申告なので、確かめてから issue にする |
 | `jev:種類` | Jev の都合（通信など）で止まった。迷いには数えない |
 | `tool-error` | 道具の誤り（待ち切れ、読み取りの失敗）で止まった。数えない |
 
