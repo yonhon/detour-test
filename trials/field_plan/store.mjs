@@ -4,9 +4,10 @@
 // 通しテストの部品（tests/e2e/db.mjs。DB のコンテナの psql）で行う。
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const FIELD_PLAN = process.env.FIELD_PLAN ?? "C:/Users/kyonh/Project/field_plan";
+// field_plan のリポジトリの置き場所。既定は、detour-test と同じ階層の field_plan。ほかの所なら環境変数 FIELD_PLAN
+export const FIELD_PLAN = process.env.FIELD_PLAN ?? fileURLToPath(new URL("../../../field_plan", import.meta.url));
 export const DB = process.env.DETOUR_FIELD_PLAN_DB === "local-supabase";
 if (process.env.DETOUR_FIELD_PLAN_DB && !DB) {
   throw new Error(`DETOUR_FIELD_PLAN_DB は local-supabase だけ（いまは ${process.env.DETOUR_FIELD_PLAN_DB}）`);

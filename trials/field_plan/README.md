@@ -6,7 +6,7 @@ detour を field_plan の中の試し（`tests/random/` の乱数の操作と Je
 
 ## 動かし方
 
-field_plan のリポジトリが `C:/Users/kyonh/Project/field_plan` にあること（ほかの所なら環境変数 `FIELD_PLAN`）。
+field_plan のリポジトリが、detour-test と同じ階層の `field_plan` にあること（ほかの所なら環境変数 `FIELD_PLAN`）。
 field_plan のリポジトリは変えない。
 
 ```

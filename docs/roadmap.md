@@ -24,6 +24,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
 - **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的（今の `trials/field_plan/`）は、field_plan のリポジトリに移し、field_plan が持つ。
+- **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65）。
 - **入口（`exports`）は 1 つ**（`src/index.mjs`）。出すのは `watchPage`、`settle`、`stateOf`、`reloadCheck`、`undoRedo`、`cancelCheck`、`checkApp` の 7 つだけ。版を上げるときに形を守るのは、これとアプリの部品の決まり（`src/app.mjs` の頭）。足りなければ、そのとき足す。
 - **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
 
@@ -43,7 +44,6 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 | いつまでに | 中身 |
 |---|---|
-| 段 1 | Node の版の下限（`engines`）。今は Node 24 でしか試していない |
 | 段 2 | `tests/e2e/random.test.mjs` の代わりに、ふだんの通しテスト（全体 120 秒）へ何かを入れるか。候補は、Jev を呼ばない短い `fuzz`（数十秒）。入れないなら、乱数の確かめは手で流すときと 1 月・7 月の点検だけになる |
 | 段 2 | detour-test の `trials/field_plan/` を、移したあと消すか、開発用の例として残すか。残すと、field_plan の画面が変わったときに 2 か所を直すことになる |
 | 段 2 | `trials/field_plan/generalized-tests.md`（field_plan での試しの結果）を、field_plan に移すか |
@@ -62,10 +62,11 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - [x] Actual のコードを含む差分を外し、`THIRD_PARTY_NOTICES.md` を置く（2026-12-16）
 - [x] `LICENSE`（MIT、yonhon）を置き、README から `LICENSE` と `THIRD_PARTY_NOTICES.md` を指す（2026-12-16）
 - [x] `exports`（入口 `src/index.mjs`）と、部品が入口から読む形（`trials/` の 3 つとも。`test/index.test.mjs` が見る）（2026-12-16）
-- [ ] `package.json`: `private` を外す準備、`bin`（`detour`）、`files`（`trials/`・`test/`・`runs/` を入れない）、`engines`、`peerDependencies`（`playwright-core`）
-- [ ] `trials/` の固定のパス（`C:/Users/...`）を、環境変数か、決まった探し方にする（`trials/actual/app.mjs`、`trials/field_plan/store.mjs`）
-- [ ] `npm pack` で固め、別のフォルダーに入れて、`npx detour verify fit` などが動くかを確かめる
-- [ ] 全体のテストを流す
+- [x] `package.json`: `version` 0.1.0、`bin`（`detour`）、`files`（`detour.mjs` と `src/` だけ）、`engines`、`peerDependencies`（2026-12-16。`private` は段 6 で外す）
+- [x] `trials/` の固定のパスをなくした。既定は detour-test と同じ階層（`../field_plan`、`../third_party/actual`）、ほかの所なら環境変数 `FIELD_PLAN`・`ACTUAL_CLONE`（2026-12-16）
+- [x] `npm pack` で固め、別のフォルダーに入れて、field_plan の部品の写しで `npx detour verify faults` が動くのを確かめた（33 ファイル、124 kB。`playwright-core` 1.65 が npm から入った）（2026-12-16）
+- [x] 全体のテストを流す（160/160）
+- [ ] `trials/actual/trial.cjs`（最初の試し）の扱いを決める。この PC のグローバルの `playwright-core` と、field_plan の `tests/random/jev.mjs` を固定のパスで読む。段 2 で field_plan の `tests/random/` を消すと動かなくなる
 
 ### 段 2: field_plan の乱数のテストを置き換える（B。field_plan のリポジトリでの作業）
 
@@ -120,3 +121,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 1 | Actual のコードを含む差分と Actual の壊れの仕込みを外し（6dd97ed）、`THIRD_PARTY_NOTICES.md` を置いた。履歴は残して公開すると決めた |
 | 2026-12-16 | 1 | 入口（`src/index.mjs`、7 つ）を作り、`trials/` の部品を入口から読む形にした |
 | 2026-12-16 | 1 | `LICENSE`（MIT、yonhon）を置き、`THIRD_PARTY_NOTICES.md` を英語だけにした |
+| 2026-12-16 | 1 | `bin`・`files`・`engines`（`>=24`）・`peerDependencies` を整え、`trials/` の固定のパスをなくし、`npm pack` で固めたものが別のフォルダーで動くのを確かめた |

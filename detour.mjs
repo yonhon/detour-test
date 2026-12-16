@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // detour-test のコマンド。最初の語で、することを選ぶ（src/cli.mjs）。試すアプリの部品（trials/<アプリ>/app.mjs。
 // src/app.mjs の決まり）を --app で渡す。
 //   node detour.mjs verify fit     --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]   道具がアプリに合っているか（下見）
@@ -33,7 +34,7 @@ if (!args.app) {
 }
 const appFile = args.app.endsWith(".mjs") ? resolve(args.app) : join(ROOT, "trials", args.app, "app.mjs");
 if (!existsSync(appFile)) {
-  throw new Error(`アプリの部品がありません: ${appFile}`);
+  throw new Error(`アプリの部品がありません: ${appFile}（--app には app.mjs のパスを渡す。名前で渡せるのは、detour-test のリポジトリの trials/ にあるものだけ）`);
 }
 const app = checkApp((await import(pathToFileURL(appFile).href)).default);
 const out = join(dirname(appFile), "runs");

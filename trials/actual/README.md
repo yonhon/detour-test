@@ -4,7 +4,7 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
 アプリの決まりは書かず、画面の読み上げの木（Playwright の `ariaSnapshot()`）だけを Jev に渡し、押せる・入れられる部品から自動で並べた候補で、目的に向かわせる。
 読み上げの木で読めない所は、画面読み上げを使う人にも分かりにくい所なので、Jev が迷う所はアクセシビリティの見直し候補にもなる。
 
-- 題材: `C:\Users\kyonh\Project\third_party\actual`（actualbudget/actual の浅いクローン。5c5dc04、2026-12-11）。手を入れていない。
+- 題材: detour-test と同じ階層の `third_party/actual`（ほかの所なら環境変数 `ACTUAL_CLONE`。actualbudget/actual の浅いクローン。5c5dc04、2026-12-11）。手を入れていない。
 - 送るデータ: 「Try the demo」の作り物の家計簿だけ。本物のデータの家計簿では流さない（本物のデータを Jev に送らないため）。
 - Playwright: この PC のグローバルの playwright-core 1.65.0 と、インストール済みの Chrome（ダウンロードはしない）。
 
@@ -13,7 +13,7 @@ field_plan の Jev の比べ（`field_plan/tests/random/compare-core.mjs`）を�
 1. Actual を立ち上げる（`yarn start` は Windows の cmd でシェルのスクリプトが動かず止まるので、vite を直接動かす）。
 
    ```
-   cd /c/Users/kyonh/Project/third_party/actual/packages/desktop-client
+   cd ../third_party/actual/packages/desktop-client   # detour-test の一番上から
    PORT=3001 REACT_APP_BACKEND_WORKER_HASH=dev node ../../.yarn/releases/yarn-4.19.0.cjs vite --mode=browser --port 3001
    ```
 

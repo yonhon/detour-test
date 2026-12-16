@@ -1,11 +1,25 @@
 {
   "name": "detour-test",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "detour": "./detour.mjs"
+  },
   "exports": {
     ".": "./src/index.mjs",
     "./package.json": "./package.json"
+  },
+  "files": [
+    "detour.mjs",
+    "src/"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "playwright-core": "^1.65.0"
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\""

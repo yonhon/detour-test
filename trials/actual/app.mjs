@@ -1,11 +1,13 @@
 // Actual のアプリの部品（src/app.mjs の決まり）。手元のクローン（http://localhost:3001）を、ブラウザーで「Try the demo」の
 // 作り物の家計簿として開く。コマンドは detour.mjs の --app actual（README.md の「動かし方」）。
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { watchPage } from "detour-test";
 import { GOALS } from "./goals.mjs";
 
 export const APP_URL = "http://localhost:3001";
-const CLONE = "C:/Users/kyonh/Project/third_party/actual";
+// Actual のクローンの置き場所。既定は、detour-test と同じ階層の third_party/actual。ほかの所なら環境変数 ACTUAL_CLONE
+const CLONE = process.env.ACTUAL_CLONE ?? fileURLToPath(new URL("../../../third_party/actual", import.meta.url));
 
 // 予算の表が出そろうまで待つ。サイドバーだけの画面（要素 25 個）が 2 秒近く続くことがあり、決まった秒数の待ちでは
 // 表の出る前の画面を読む回があった（2026-12-12 の g1 で 25 個）。読み直したあとも、同じ印を待つ（予算の画面のとき）
