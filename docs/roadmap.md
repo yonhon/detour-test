@@ -24,7 +24,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
 - **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的（今の `trials/field_plan/`）は、field_plan のリポジトリに移し、field_plan が持つ。
-- **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65）。
+- **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65.0 と 1.66.0）。
 - **入口（`exports`）は 1 つ**（`src/index.mjs`）。出すのは `watchPage`、`settle`、`stateOf`、`reloadCheck`、`undoRedo`、`cancelCheck`、`checkApp` の 7 つだけ。版を上げるときに形を守るのは、これとアプリの部品の決まり（`src/app.mjs` の頭）。足りなければ、そのとき足す。
 - **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
 
@@ -64,7 +64,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - [x] `exports`（入口 `src/index.mjs`）と、部品が入口から読む形（`trials/` の 3 つとも。`test/index.test.mjs` が見る）（2026-12-16）
 - [x] `package.json`: `version` 0.1.0、`bin`（`detour`）、`files`（`detour.mjs` と `src/` だけ）、`engines`、`peerDependencies`（2026-12-16。`private` は段 6 で外す）
 - [x] `trials/` の固定のパスをなくした。既定は detour-test と同じ階層（`../field_plan`、`../third_party/actual`）、ほかの所なら環境変数 `FIELD_PLAN`・`ACTUAL_CLONE`（2026-12-16）
-- [x] `npm pack` で固め、別のフォルダーに入れて、field_plan の部品の写しで `npx detour verify faults` が動くのを確かめた（33 ファイル、124 kB。`playwright-core` 1.65 が npm から入った）（2026-12-16）
+- [x] `npm pack` で固め、別のフォルダーに入れて、field_plan の部品の写しで `npx detour verify faults` が動くのを確かめた（33 ファイル、124 kB。`playwright-core` は npm から 1.66.0 が入り、それで動いた）（2026-12-16）
 - [x] 全体のテストを流す（160/160）
 - [ ] `trials/actual/trial.cjs`（最初の試し）の扱いを決める。この PC のグローバルの `playwright-core` と、field_plan の `tests/random/jev.mjs` を固定のパスで読む。段 2 で field_plan の `tests/random/` を消すと動かなくなる
 
