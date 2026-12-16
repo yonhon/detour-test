@@ -17,6 +17,7 @@ import { appMismatch, choiceOf, currentDrivers, hasActs, masked, replayable, rep
 import { screenForChoice, settle } from "./screen.mjs";
 import { milestoneTracker } from "./milestones.mjs";
 import { milestoneTable } from "./report.mjs";
+import { t } from "./i18n.mjs";
 
 async function replay(app, args, browser, run) {
   const goal = app.goals[run.goal];
@@ -53,7 +54,7 @@ async function replay(app, args, browser, run) {
       const choice = recorded.act ? choiceOf(recorded.act, screen.elements) : null;
       if (recorded.act && !choice) {
         const { role, name, ordinal } = recorded.act;
-        steps.push({ step: recorded.step, missing: `${role} ${JSON.stringify(name ?? "")} の ${ordinal + 1} 個目` });
+        steps.push({ step: recorded.step, missing: t("timing.run.nth", { role, name: JSON.stringify(name ?? ""), n: ordinal + 1 }) });
         break;
       }
       if (recorded.detour) {
@@ -113,18 +114,18 @@ export async function runReplay(app, args, file) {
     for (const run of records) {
       const mismatch = appMismatch(run, info);
         if (mismatch?.skip) {
-          console.log(`再生 ${run.driver} ${run.goal} run${run.run}: ${mismatch.skip}`);
+          console.log(`${t("replay.head", { driver: run.driver, goal: run.goal, run: run.run })}: ${mismatch.skip}`);
           continue;
         }
         if (mismatch?.warn) {
-          console.log(`再生 ${run.driver} ${run.goal} run${run.run}: ${mismatch.warn}`);
+          console.log(`${t("replay.head", { driver: run.driver, goal: run.goal, run: run.run })}: ${mismatch.warn}`);
         }
         if (!hasActs(run)) {
-        console.log(`再生 ${run.driver} ${run.goal} run${run.run}: 手の形（act）がない記録なので、再生できない（2026-12-12 の結果 12 までの記録）`);
+        console.log(`${t("replay.head", { driver: run.driver, goal: run.goal, run: run.run })}: ${t("replay.noActs")}`);
         continue;
       }
       if (run.carried && !run.startData) {
-        console.log(`再生 ${run.driver} ${run.goal ?? "-"} run${run.run}: 前の区切りから持ち越したデータで始めた区切りで、そのデータを残していない（壊れの出た区切りだけ残す）。作り物のデータで開くので、記録とずれうる`);
+        console.log(`${t("replay.head", { driver: run.driver, goal: run.goal ?? "-", run: run.run })}: ${t("replay.carried")}`);
       }
       const r = await replay(app, args, browser, run);
       replayed.push({ ...run, result: r.result ?? "tool-error", findings: r.findings, milestones: r.milestones });
@@ -136,7 +137,7 @@ export async function runReplay(app, args, file) {
   } finally {
     await browser.close();
   }
-  console.log(`\n記録どおりに起きた回（始めの画面・手の数・届いたか・指摘の種類が同じ）: ${same} / ${replayed.length}`);
+  console.log(`\n${t("replay.total", { same, total: replayed.length })}`);
   const marked = milestoneTable(replayed);
   if (marked) {
     console.log(`\n${marked}`);

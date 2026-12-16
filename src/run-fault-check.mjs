@@ -6,6 +6,7 @@
 import { openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { faultFindings, faultReport } from "./fault-check.mjs";
+import { t } from "./i18n.mjs";
 
 // 差分が当たっていない（全部の壊れで同じなので、1 つ目で止める）
 class NotReady extends Error {}
@@ -18,7 +19,7 @@ async function observe(app, browser, name, fault) {
   page.setDefaultTimeout(10000);
   try {
     if (app.faultsReady && !(await app.faultsReady(page))) {
-      throw new NotReady(`アプリ ${app.name} に、壊れを仕込む差分が当たっていません（アプリの README を見て、当ててから立ち上げる）`);
+      throw new NotReady(t("faults.notReady", { name: app.name }));
     }
     const found = await app.faults[name].run(page, watcher, app);
     return [...new Set([...found, ...watcher.drain()].map((f) => f.kind))];
@@ -35,7 +36,7 @@ async function observe(app, browser, name, fault) {
 // 感度を見る。args は src/args.mjs の parseArgs の形（--faults）。返すのは壊れごとの結果（src/fault-check.mjs の形）
 export async function runFaultCheck(app, args) {
   if (!app.faults) {
-    throw new Error(`アプリ ${app.name} に、壊れの確かめの手順（faults）がない`);
+    throw new Error(t("faults.none", { name: app.name }));
   }
   const names = (args.faults ?? Object.keys(app.faults).join(",")).split(",");
   const browser = await launchFor(app);
@@ -43,14 +44,14 @@ export async function runFaultCheck(app, args) {
   try {
     for (const name of names) {
       if (!app.faults[name]) {
-        throw new Error(`知らない壊れです: ${name}（${Object.keys(app.faults).join("、")}）`);
+        throw new Error(t("faults.unknown", { name, known: Object.keys(app.faults) }));
       }
       const withFault = await observe(app, browser, name, name);
       const without = await observe(app, browser, name, null);
       const result = { fault: name, expect: app.faults[name].expect, withFault, without };
       results.push(result);
       const n = faultFindings([result]).length;
-      console.log(`${name}: ${n === 0 ? "ok" : `指摘 ${n} 件`}`);
+      console.log(`${name}: ${n === 0 ? "ok" : t("common.findings", { n })}`);
     }
   } finally {
     await browser.close();

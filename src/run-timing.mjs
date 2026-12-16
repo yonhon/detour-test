@@ -29,7 +29,8 @@ import { KINDS, treeDiff } from "./invariants.mjs";
 import { trimToNovel } from "./explore.mjs";
 import { actOf, appMismatch, choiceOf, currentDrivers, hasActs, masked, shapeHash } from "./replay.mjs";
 import { locate, readScreen, screenForChoice, settle } from "./screen.mjs";
-import { FORMS, FORM_NAMES, changeOf, changeText, confirmWriteFinding, countRequests, deltaOf, inputChangeKind, installHold, newFindings, planProbes, repeatWriteFinding, stableKeys, writeFinding } from "./timing.mjs";
+import { FORMS, formName, changeOf, changeText, confirmWriteFinding, countRequests, deltaOf, inputChangeKind, installHold, newFindings, planProbes, repeatWriteFinding, stableKeys, writeFinding } from "./timing.mjs";
+import { t } from "./i18n.mjs";
 
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
 const statusesOf = async (page) => (await readScreen(page).catch(() => ({ statuses: [] }))).statuses;
@@ -68,7 +69,7 @@ async function walk(app, browser, run, { hooks = {}, until = Infinity, wait = {}
       }
       if (!choice) {
         const { role, name, ordinal } = acts[i].act;
-        out.missing = { step: i, target: `${role} ${JSON.stringify(name ?? "")} の ${ordinal + 1} 個目` };
+        out.missing = { step: i, target: t("timing.run.nth", { role, name: JSON.stringify(name ?? ""), n: ordinal + 1 }) };
         break;
       }
       counter.reset();
@@ -106,7 +107,7 @@ const holdFrom = () => async ({ page, screen, choice, hold }) => {
 const lateAt = () => async ({ page, screen, choice, hold, watcher, calm }) => {
   if (hold.count() === 0) {
     await hold.release();
-    return { outcome: await perform(page, screen, choice), late: "問い合わせがない" };
+    return { outcome: await perform(page, screen, choice), late: t("timing.run.noRequest") };
   }
   const loc = await locate(screen.root, choice.target.element);
   // 読み込み中（aria-busy）か、書き換えられない欄なら、人に待つよう示している。返事を渡してから打つ
@@ -117,7 +118,7 @@ const lateAt = () => async ({ page, screen, choice, hold, watcher, calm }) => {
     : false;
   if (busy) {
     await hold.release();
-    return { outcome: await perform(page, screen, choice), late: "読み込み中と示していた" };
+    return { outcome: await perform(page, screen, choice), late: t("timing.run.busy") };
   }
   let handle = null;
   let before = [];
@@ -136,10 +137,10 @@ const lateAt = () => async ({ page, screen, choice, hold, watcher, calm }) => {
     const connected = handle ? await handle.evaluate((el) => el.isConnected).catch(() => false) : true;
     for (const f of found.filter((x) => x.kind === "input-changed")) {
       f.kind = inputChangeKind({ connected, before, after });
-      f.detail = `${f.detail}（打ち終えてから渡した返事: ${released.map((r) => `${r.method} ${new URL(r.url).pathname}`).join("、")}${f.kind === "input-changed-notified" ? `。出た知らせ: ${after.filter((s) => !before.includes(s)).join(" / ")}` : ""}）`;
+      f.detail = t("timing.run.released", { detail: f.detail, list: released.map((r) => `${r.method} ${new URL(r.url).pathname}`).join(t("common.listSep")), notices: f.kind === "input-changed-notified" ? after.filter((s) => !before.includes(s)).join(" / ") : null });
     }
   }
-  return { outcome, late: `返事 ${released.length} 個を打ったあとに渡した`, findings: found };
+  return { outcome, late: t("timing.run.lateDone", { n: released.length }), findings: found };
 };
 
 const reversedAt = () => async ({ page, screen, choice, hold }) => {
@@ -160,20 +161,20 @@ async function pressAgain(page, screen, choice) {
   try {
     if (choice.op === "enter") {
       await page.keyboard.press("Enter");
-      return "もう一度押した";
+      return t("timing.run.pressed");
     }
     const loc = await locate(screen.root, choice.target.element);
     if (!loc) {
-      return "押せない（消えた）";
+      return t("timing.run.gone");
     }
     if (choice.op === "submit") {
       await loc.press("Enter", { timeout: 1000 });
     } else {
       await loc.click({ timeout: 1000 });
     }
-    return "もう一度押した";
+    return t("timing.run.pressed");
   } catch {
-    return "押せない（押せなくしてある、か隠れた）";
+    return t("timing.run.blocked");
   }
 }
 
@@ -183,7 +184,7 @@ const doubleAt = () => async ({ page, screen, choice, hold }) => {
   await page.waitForTimeout(300);
   if (hold.count() === 0) {
     await hold.release();
-    return { outcome, second: "返事を待つ問い合わせがない", stop: true };
+    return { outcome, second: t("timing.run.noWait"), stop: true };
   }
   const second = await pressAgain(page, screen, choice);
   await page.waitForTimeout(300);
@@ -199,7 +200,7 @@ const twiceAt = () => async ({ page, screen, choice, calm }) => {
   await calm(page);
   const again = await screenForChoice(page);
   const next = choiceOf(act, again.elements);
-  const second = next ? await pressAgain(page, again, next) : "押せない（消えた）";
+  const second = next ? await pressAgain(page, again, next) : t("timing.run.gone");
   return { outcome, second, stop: true };
 };
 
@@ -223,7 +224,7 @@ const navigateAt = () => async ({ page, screen, choice, hold, start, calm }) => 
   await page.waitForTimeout(300);
   if (hold.count() === 0) {
     await hold.release();
-    return { outcome, moved: "返事を待つ問い合わせがない", stop: true };
+    return { outcome, moved: t("timing.run.noWait"), stop: true };
   }
   hold.pause();
   const from = page.url();
@@ -237,7 +238,7 @@ const navigateAt = () => async ({ page, screen, choice, hold, start, calm }) => 
   const after = await calm(page);
   const findings = [];
   if (before.hash !== after.hash) {
-    findings.push({ kind: "late-screen", detail: `画面を移ったあとに前の画面の返事が届き、移った先の画面が変わった（${new URL(from).pathname} → ${after.path}）\n${treeDiff(before.tree, after.tree)}` });
+    findings.push({ kind: "late-screen", detail: `${t("timing.run.lateScreen", { from: new URL(from).pathname, to: after.path })}\n${treeDiff(before.tree, after.tree)}` });
   }
   return { outcome, moved: `${new URL(from).pathname} → ${after.path}`, released: released.length, findings, stop: true };
 };
@@ -265,19 +266,19 @@ export function pickRuns(records, args, info) {
     if ((goals && !goals.has(run.goal)) || (runs && !runs.has(String(run.run))) || (drivers && !drivers.has(run.driver))) continue;
     const mismatch = appMismatch(run, info);
     if (mismatch?.skip) skipped.push(`${head}: ${mismatch.skip}`);
-    else if (run.driver === "chaos" || run.steps.some((step) => step.detour)) skipped.push(`${head}: 寄り道つきの回は使わない（寄り道が画面を変え、道筋がずれる）`);
-    else if (!hasActs(run)) skipped.push(`${head}: 手の形（act）がない記録`);
-    else if (run.fast) skipped.push(`${head}: 速い区切りは使わない（落ち着くのを待たずに押した道筋は、人の速さで流すとずれやすい）`);
+    else if (run.driver === "chaos" || run.steps.some((step) => step.detour)) skipped.push(`${head}: ${t("timing.skip.chaos")}`);
+    else if (!hasActs(run)) skipped.push(`${head}: ${t("timing.skip.noActs")}`);
+    else if (run.fast) skipped.push(`${head}: ${t("timing.skip.fast")}`);
     else if (run.driver === "fuzz" && !("all" in args)) {
       const cut = run.novel ? trimToNovel(run) : null;
-      if (!cut) skipped.push(`${head}: 新しい書き込みの手がない区切り（--all で使う）`);
-      else if (seen.has(routeKey(cut))) skipped.push(`${head}: ${seen.get(routeKey(cut))} と同じ道筋`);
+      if (!cut) skipped.push(`${head}: ${t("timing.skip.noNovel")}`);
+      else if (seen.has(routeKey(cut))) skipped.push(`${head}: ${t("timing.skip.same", { other: seen.get(routeKey(cut)) })}`);
       else {
         seen.set(routeKey(cut), head);
         use.push(cut);
       }
-    } else if (run.result !== "reached" && !("all" in args)) skipped.push(`${head}: 届かなかった回（--all で使う）`);
-    else if (seen.has(routeKey(run)) && !("each" in args)) skipped.push(`${head}: ${seen.get(routeKey(run))} と同じ道筋（--each でそれぞれ流す）`);
+    } else if (run.result !== "reached" && !("all" in args)) skipped.push(`${head}: ${t("timing.skip.notReached")}`);
+    else if (seen.has(routeKey(run)) && !("each" in args)) skipped.push(`${head}: ${t("timing.skip.sameEach", { other: seen.get(routeKey(run)) })}`);
     else {
       seen.set(routeKey(run), head);
       use.push(run);
@@ -292,13 +293,13 @@ async function checkRun(app, args, browser, run, forms, wait) {
   // 始めの画面が記録と違っても、対照は 2 回流す（1 回だけだと、回ごとに変わる画面の部分やデータの欄を見分けられない）
   const b = a.error || a.missing ? a : await walk(app, browser, run, { wait });
   for (const c of [a, b]) {
-    if (c.error) return { controlError: `対照の回が止まった: ${c.error}` };
-    if (c.missing) return { controlError: `対照の回で、${c.missing.step + 1} 手目の対象が見つからない（${c.missing.target}）` };
+    if (c.error) return { controlError: t("timing.run.controlError", { error: c.error }) };
+    if (c.missing) return { controlError: t("timing.run.controlMissing", { step: c.missing.step + 1, target: c.missing.target }) };
   }
   const plan = planProbes(a.steps, b.steps);
   const controls = [a, b];
   const result = { ...(a.startDiffers ? { startDiffers: true } : {}), plan: { late: plan.late, reversed: plan.reversed, writes: plan.writes, lagged: plan.lagged, stableShape: plan.stableShape.length, steps: a.steps.length }, forms: {} };
-  const label = (i) => `${i + 1} 手目 ${a.steps[i].label}`;
+  const label = (i) => t("timing.run.label", { step: i + 1, label: a.steps[i].label });
   const fresh = (found) => newFindings(found, controls);
   // 行の数は同じで、変わった行の数か中身だけが違う指摘を確かめ直す。同じ形をもう 1 回と、対照をもう 1 回流す。
   // 試した回の違いがくり返し、対照が揺れなければ壊れ。どちらかが外れれば、アプリが回ごとに違う中身を書く（乱数など）として記録だけ
@@ -317,7 +318,7 @@ async function checkRun(app, args, browser, run, forms, wait) {
     }
     const p = plan.late.length ? await walk(app, browser, run, { hooks, wait }) : null;
     result.forms["late-response"] = {
-      tried: plan.late.map((w) => `${label(w.from)} から ${label(w.to)} まで: ${p?.steps[w.to]?.late ?? (p?.error ? `止まった（${p.error}）` : "そこまで進めなかった")}${p?.steps.slice(w.from + 1, w.to + 1).some((s) => s.blocked) ? "（止めると次の対象が出ず、途中で渡した）" : ""}`),
+      tried: plan.late.map((w) => `${t("timing.run.span", { from: label(w.from), to: label(w.to) })}: ${p?.steps[w.to]?.late ?? (p?.error ? t("timing.run.stopped", { error: p.error }) : t("timing.run.notReached"))}${p?.steps.slice(w.from + 1, w.to + 1).some((s) => s.blocked) ? t("timing.run.blockedEarly") : ""}`),
       findings: p ? fresh(p.findings) : [],
     };
   }
@@ -329,12 +330,12 @@ async function checkRun(app, args, browser, run, forms, wait) {
     for (const i of plan.reversed) {
       const s = p?.steps[i];
       if (!s) {
-        tried.push(`${label(i)}: そこまで進めなかった`);
+        tried.push(`${label(i)}: ${t("timing.run.notReached")}`);
         continue;
       }
-      tried.push(`${label(i)}: 返事 ${s.reversed} 個を逆に渡した`);
+      tried.push(`${label(i)}: ${t("timing.run.reversed", { n: s.reversed })}`);
       if (s.reversed >= 2 && plan.stableShape.includes(i) && s.shape !== a.steps[i].shape) {
-        findings.push({ step: i, kind: "stale-response", detail: `返事の順番を入れ替えると、手のあとの画面が変わった（${label(i)}）\n${treeDiff(a.steps[i].tree, s.tree)}` });
+        findings.push({ step: i, kind: "stale-response", detail: `${t("timing.run.stale", { label: label(i) })}\n${treeDiff(a.steps[i].tree, s.tree)}` });
       }
     }
     result.forms.reversed = { tried, findings };
@@ -347,13 +348,13 @@ async function checkRun(app, args, browser, run, forms, wait) {
       const p = await walk(app, browser, run, { hooks: { [i]: form === "double-action" ? doubleAt() : navigateAt() }, until: i, wait });
       const s = p.steps[i];
       if (!s) {
-        tried.push(`${label(i)}: そこまで進めなかった${p.error ? `（${p.error}）` : ""}`);
+        tried.push(`${label(i)}: ${t("timing.run.notReached")}${p.error ? t("common.paren", { text: p.error }) : ""}`);
         continue;
       }
       const what = form === "double-action" ? s.second : s.moved;
-      tried.push(`${label(i)}: ${what}。データ ${changeText(s.change)}（対照 ${changeText(a.steps[i].change)}）`);
+      tried.push(`${label(i)}: ${t("timing.run.data", { what, change: changeText(s.change), control: changeText(a.steps[i].change) })}`);
       findings.push(...fresh(p.findings));
-      if (!/問い合わせがない/.test(what)) {
+      if (what !== t("timing.run.noWait")) {
         const stable = stableKeys(a.steps[i].change, b.steps[i].change);
         let f = writeFinding(form, a.steps[i], s, label(i), stable);
         // 1 回より多く書いたときは、返事を待って 2 回押したときと比べる。同じなら、押すたびに書く手（記録だけ）。
@@ -376,7 +377,7 @@ async function checkRun(app, args, browser, run, forms, wait) {
     const hooks = Object.fromEntries(a.steps.map((_, i) => [i, laggedAt()]));
     const p = plan.lagged.length ? await walk(app, browser, run, { hooks, wait }) : null;
     result.forms.lagged = {
-      tried: plan.lagged.map((i) => `${label(i)}: ${p?.steps[i + 1] ? `返事を ${label(i + 1).replace(/^\d+ 手目 /, "")} のあとに渡した` : p?.error ? `止まった（${p.error}）` : "そこまで進めなかった"}`),
+      tried: plan.lagged.map((i) => `${label(i)}: ${p?.steps[i + 1] ? t("timing.run.lagged", { label: a.steps[i + 1].label }) : p?.error ? t("timing.run.stopped", { error: p.error }) : t("timing.run.notReached")}`),
       findings: p ? fresh(p.findings) : [],
     };
   }
@@ -394,21 +395,21 @@ export function timingReport(results) {
       lines.push(`${head}: ${r.controlError}`);
       continue;
     }
-    lines.push(`${head}（${r.plan.steps} 手、画面を比べられる手 ${r.plan.stableShape}${r.startDiffers ? "。始めの画面は記録と違った" : ""}）`);
+    lines.push(`${head}${t("timing.rep.head", { steps: r.plan.steps, stable: r.plan.stableShape, startDiffers: r.startDiffers })}`);
     for (const [form, f] of Object.entries(r.forms)) {
-      const kinds = f.findings.map((x) => `${x.kind}${isBreak(x) ? "（壊れ）" : ""}`);
-      lines.push(`  ${FORM_NAMES[form]}: ${f.tried.length ? `${f.tried.length} か所` : "当てはまる手なし"}${kinds.length ? `、指摘 ${kinds.join("、")}` : f.tried.length ? "、指摘なし" : ""}`);
-      for (const t of f.tried) lines.push(`    - ${t}`);
+      const kinds = f.findings.map((x) => `${x.kind}${isBreak(x) ? t("timing.rep.break") : ""}`);
+      lines.push(`  ${formName(form)}: ${t("timing.rep.form", { tried: f.tried.length, kinds: kinds.join(t("common.listSep")) })}`);
+      for (const tried of f.tried) lines.push(`    - ${tried}`);
       for (const x of f.findings) {
         const [first, ...rest] = x.detail.split("\n");
-        lines.push(`    ! ${x.step + 1} 手目 ${x.kind}: ${first}`);
+        lines.push(`    ! ${t("timing.rep.finding", { step: x.step + 1, kind: x.kind })}: ${first}`);
         lines.push(...rest.map((line) => `        ${line}`));
       }
     }
   }
   const all = results.flatMap((r) => Object.values(r.forms ?? {}).flatMap((f) => f.findings));
   const breaks = all.filter(isBreak);
-  lines.push("", breaks.length ? `壊れ ${breaks.length} 件（${[...new Set(breaks.map((f) => f.kind))].join("、")}）、記録だけ ${all.length - breaks.length} 件` : `壊れの指摘なし（記録だけ ${all.length} 件）`);
+  lines.push("", t("timing.rep.total", { breaks: breaks.length, kinds: [...new Set(breaks.map((f) => f.kind))].join(t("common.listSep")), notes: all.length - breaks.length }));
   return lines.join("\n");
 }
 
@@ -419,12 +420,12 @@ export async function runTiming(app, args, records, { out, quiet } = {}) {
   const forms = new Set(args.forms ? String(args.forms).split(",") : FORMS);
   const unknown = [...forms].filter((f) => !FORMS.includes(f));
   if (unknown.length) {
-    throw new Error(`知らない形です: ${unknown.join("、")}（${FORMS.join("、")}）`);
+    throw new Error(t("timing.rep.unknownForm", { unknown: unknown.join(", "), forms: FORMS.join(", ") }));
   }
   const browser = await launchFor(app);
   const info = await appInfo(app);
   const { use, skipped } = pickRuns(records, args, info);
-  for (const line of skipped) console.log(`使わない ${line}`);
+  for (const line of skipped) console.log(t("timing.rep.skip", { line }));
   const results = [];
   const begun = Date.now();
   try {
@@ -437,11 +438,11 @@ export async function runTiming(app, args, records, { out, quiet } = {}) {
     await browser.close();
   }
   const report = timingReport(results);
-  console.log(`\n${report.split("\n").at(-1)}（${results.length} 回、${Math.round((Date.now() - begun) / 1000)} 秒）`);
+  console.log(`\n${report.split("\n").at(-1)}${t("timing.rep.time", { runs: results.length, seconds: Math.round((Date.now() - begun) / 1000) })}`);
   if (out) {
     const file = join(out, `timing-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
     writeFileSync(file, JSON.stringify({ app: info, forms: [...forms], results }, null, 2));
-    console.log(`記録: ${file}`);
+    console.log(`${t("common.record")}: ${file}`);
   }
   return results;
 }

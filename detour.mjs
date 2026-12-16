@@ -9,6 +9,7 @@
 //   node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--segment 40] [--seed 1] [--shrink 20]
 //   node detour.mjs replay         --app actual <記録.json> [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
 //   node detour.mjs replay         --app grocy <記録.json> --late [--forms late-response,reversed] [--goals g3] [--all] [--each]
+// --lang en|ja で出力の言語を選ぶ（なければ環境変数 DETOUR_LANG、それもなければ OS の言語）。
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの引数は src/run-*.mjs の頭と README.md。scenario と chaos で Jev を流すときだけ、TYPESAFE_API_KEY が要る。
 // 送るのは作り物のデータ（デモ、試し用のアカウント、種のデータ）のアプリだけ。本物のデータのアプリやアカウントでは流さない。
@@ -25,16 +26,20 @@ import { runSurvey } from "./src/run-survey.mjs";
 import { runExplore } from "./src/run-explore.mjs";
 import { readRecords, runTiming, timingBreaks } from "./src/run-timing.mjs";
 import { runTrial } from "./src/run-trial.mjs";
+import { resolveLang, setLang, t, takeLang } from "./src/i18n.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
-const { run, args, file } = route(process.argv.slice(2), parseArgs);
+// 出力の言語を、ほかの引数を読む前に決める（src/i18n.mjs）
+const { lang: langArg, rest } = takeLang(process.argv.slice(2));
+setLang(resolveLang({ arg: langArg }));
+const { run, args, file } = route(rest, parseArgs);
 if (!args.app) {
-  throw new Error("試すアプリを --app で渡してください（trials/ の下のフォルダーの名前か、app.mjs のパス）");
+  throw new Error(t("cli.noApp"));
 }
 const appFile = args.app.endsWith(".mjs") ? resolve(args.app) : join(ROOT, "trials", args.app, "app.mjs");
 if (!existsSync(appFile)) {
-  throw new Error(`アプリの部品がありません: ${appFile}（--app には app.mjs のパスを渡す。名前で渡せるのは、detour-test のリポジトリの trials/ にあるものだけ）`);
+  throw new Error(t("cli.appMissing", { appFile }));
 }
 const app = checkApp((await import(pathToFileURL(appFile).href)).default);
 const out = join(dirname(appFile), "runs");

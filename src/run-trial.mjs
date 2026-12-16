@@ -28,6 +28,7 @@ import { closeCalls, compareTable, failedReport, milestoneTable, summaryLine, ta
 import { milestoneTracker } from "./milestones.mjs";
 import { lookAround, placeMemory } from "./places.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
+import { t } from "./i18n.mjs";
 
 const STUCK = 5;
 
@@ -36,7 +37,7 @@ export async function runTrial(app, args, { out }) {
   const DRIVERS = (args.drivers ?? "random").split(",");
   for (const driver of DRIVERS) {
     if (driver !== "jev" && driver !== "random" && driver !== "chaos") {
-      throw new Error(`知らない動かし手です: ${driver}（jev、random、chaos）`);
+      throw new Error(t("trial.unknownDriver", { driver }));
     }
   }
   const LIMIT = Number(args.steps ?? 15);
@@ -242,7 +243,7 @@ export async function runTrial(app, args, { out }) {
           results.push(r);
           console.log(summaryLine(r));
           if (r.result === "jev:rejected") {
-            throw new Error("Jev に頼みを断られたので、残りの目的は流しません（キーか頼みの形の誤り）");
+            throw new Error(t("trial.rejectedStop"));
           }
         }
       }
@@ -269,10 +270,10 @@ export async function runTrial(app, args, { out }) {
     await browser.close();
     const file = join(out, `${DRIVERS.join("+")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
     writeFileSync(file, JSON.stringify(results, null, 1));
-    console.log(`記録: ${file}`);
+    console.log(t("common.record", { file }));
     if (jev) {
       const spent = jev.spent();
-      console.log(`Jev: ${spent.calls} 回、入力 ${spent.inputTokens} トークン、$${spent.usd.toFixed(4)}`);
+      console.log(t("trial.spent", { calls: spent.calls, tokens: spent.inputTokens, usd: spent.usd.toFixed(4) }));
     }
   }
   return results;

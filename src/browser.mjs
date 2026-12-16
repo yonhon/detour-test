@@ -10,6 +10,7 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { t } from "./i18n.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -21,9 +22,9 @@ export const globalModules = (execPath = process.execPath, platform = process.pl
 export function findPlaywright(env = process.env) {
   const tried = [];
   const candidates = [
-    env.DETOUR_PLAYWRIGHT ? { path: env.DETOUR_PLAYWRIGHT, from: "環境変数 DETOUR_PLAYWRIGHT" } : null,
-    { path: "playwright-core", from: "このリポジトリーの node_modules" },
-    { path: join(globalModules(), "playwright-core"), from: "Node のグローバルのフォルダー" },
+    env.DETOUR_PLAYWRIGHT ? { path: env.DETOUR_PLAYWRIGHT, from: t("browser.fromEnv") } : null,
+    { path: "playwright-core", from: t("browser.fromLocal") },
+    { path: join(globalModules(), "playwright-core"), from: t("browser.fromGlobal") },
   ].filter(Boolean);
   for (const c of candidates) {
     if (c.path !== "playwright-core" && !existsSync(c.path)) {
@@ -37,7 +38,7 @@ export function findPlaywright(env = process.env) {
     }
   }
   throw new Error(
-    `playwright-core が見つかりません（探した所: ${tried.join("、")}）。npm install -g playwright-core で入れるか、環境変数 DETOUR_PLAYWRIGHT でフォルダーを指す（docs/getting-started.md）`,
+    t("browser.noPlaywright", { tried }),
   );
 }
 
@@ -50,7 +51,7 @@ export async function launch() {
     return await chromium.launch({ ...chromeOptions(), headless: true });
   } catch (error) {
     throw new Error(
-      `Chrome を起動できません（${error.message.split("\n")[0]}）。Google Chrome を入れるか、環境変数 DETOUR_CHROME で実行ファイルを指す（docs/getting-started.md）`,
+      t("browser.noChrome", { reason: error.message.split("\n")[0] }),
     );
   }
 }

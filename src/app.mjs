@@ -34,6 +34,7 @@
 //                     始めの画面の部品を全部押すので、データを戻せないアプリでは、削除などで本当のデータを変えるおそれがある）
 
 import { watchFailures } from "./invariants.mjs";
+import { t } from "./i18n.mjs";
 
 const REQUIRED = {
   name: "string",
@@ -59,46 +60,46 @@ const OPTIONAL = {
 export function checkApp(app) {
   const problems = [];
   if (!app || typeof app !== "object") {
-    throw new Error("アプリの部品がありません（trials/<アプリ>/app.mjs が default でオブジェクトを出す）");
+    throw new Error(t("app.noDefault"));
   }
   for (const [key, type] of Object.entries(REQUIRED)) {
     if (typeof app[key] !== type || app[key] === null) {
-      problems.push(`${key} がない（${type}）`);
+      problems.push(t("app.missingPart", { key, type }));
     }
   }
   for (const [key, type] of Object.entries(OPTIONAL)) {
     if (app[key] !== undefined && (typeof app[key] !== type || app[key] === null)) {
-      problems.push(`${key} の形が違う（${type}）`);
+      problems.push(t("app.wrongPart", { key, type }));
     }
   }
   if (app.failureText !== undefined && !(app.failureText instanceof RegExp)) {
-    problems.push("failureText は正規表現（/保存できませんでした/ など）");
+    problems.push(t("app.failureText"));
   }
   if (app.undo && (typeof app.undo.undo !== "string" || typeof app.undo.redo !== "string")) {
-    problems.push("undo は { undo: キー, redo: キー }");
+    problems.push(t("app.undoShape"));
   }
   if (app.goals && typeof app.goals === "object") {
     if (Object.keys(app.goals).length === 0) {
-      problems.push("goals が空");
+      problems.push(t("app.noGoals"));
     }
     for (const [id, goal] of Object.entries(app.goals)) {
       if (typeof goal.text !== "string" || typeof goal.reached !== "function") {
-        problems.push(`goals.${id} に text（文）か reached(page)（判定）がない`);
+        problems.push(t("app.goalShape", { id }));
       }
       if (goal.start !== undefined && typeof goal.start !== "function") {
-        problems.push(`goals.${id} の start は関数（start(page)。始めの場所へ移る手順）`);
+        problems.push(t("app.goalStart", { id }));
       }
       if (goal.milestones !== undefined && !(Array.isArray(goal.milestones) && goal.milestones.every((m) => typeof m?.name === "string" && typeof m.check === "function"))) {
-        problems.push(`goals.${id} の milestones は [{ name, check(page) }] の並び（途中の目印）`);
+        problems.push(t("app.goalMilestones", { id }));
       }
       // 入力欄に入れる候補の値。文字の並びでないと、入れるときに Playwright が投げる（2026-12-13、{} と書いて押し損ねた）
       if (goal.values !== undefined && !(Array.isArray(goal.values) && goal.values.every((v) => typeof v === "string"))) {
-        problems.push(`goals.${id} の values は文字の並び（["Milk", "2"] など）`);
+        problems.push(t("app.goalValues", { id }));
       }
     }
   }
   if (problems.length) {
-    throw new Error(`アプリ ${app.name ?? "（名前なし）"} の部品が足りません: ${problems.join("、")}`);
+    throw new Error(t("app.incomplete", { name: app.name, problems }));
   }
   return app;
 }
@@ -113,7 +114,7 @@ export async function openFor(app, browser, goal, options = {}) {
       await app.ready(opened.page, { soft: true });
     } catch (error) {
       await opened.context.close().catch(() => {});
-      throw new Error(`目的の始めの場所へ移れません（start）: ${error.message.split("\n")[0]}`);
+      throw new Error(t("app.startFailed", { reason: error.message.split("\n")[0] }));
     }
   }
   return opened;
@@ -138,7 +139,7 @@ export async function appInfo(app) {
   if (app.version) {
     version = await Promise.resolve()
       .then(() => app.version())
-      .catch((error) => `（版を読めない: ${error.message.split("\n")[0]}）`);
+      .catch((error) => t("app.versionUnread", { reason: error.message.split("\n")[0] }));
   }
   return { name: app.name, version, data: hasData(app), undo: hasUndo(app) };
 }
@@ -146,10 +147,10 @@ export async function appInfo(app) {
 // しなかった確かめの知らせ。全部できるなら null
 export function capabilityNote(app) {
   if (!hasData(app)) {
-    return "データの写し（snapshot）がないので、データの確かめ（読み直し・元に戻す・Escape でデータが変わらないか）はしていない。例外・コンソールのエラー・5xx と、画面の違いだけを見た";
+    return t("app.noSnapshot");
   }
   if (!hasUndo(app)) {
-    return "元に戻すキー（undo）がないので、元に戻してやり直す確かめはしていない";
+    return t("app.noUndo");
   }
   return null;
 }
@@ -161,7 +162,7 @@ export function lookAroundOf(app, args = {}) {
     return false;
   }
   if ("look-around" in args && app.resets !== true) {
-    throw new Error(`アプリ ${app.name} は、開くたびにデータを戻す印（resets: true）がないので、見回さない（始めの画面の部品を全部押すので、本当のデータを変えるおそれがある）。戻せるなら app.mjs に resets: true を足す`);
+    throw new Error(t("app.noResets", { name: app.name }));
   }
   return app.resets === true;
 }
@@ -171,7 +172,7 @@ export function goalIdsOf(app, list) {
   const ids = list ? String(list).split(",") : Object.keys(app.goals);
   const unknown = ids.filter((id) => !app.goals[id]);
   if (unknown.length) {
-    throw new Error(`知らない目的です: ${unknown.join("、")}（${Object.keys(app.goals).join("、")}）`);
+    throw new Error(t("app.unknownGoals", { unknown, known: Object.keys(app.goals) }));
   }
   return ids;
 }

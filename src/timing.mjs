@@ -5,16 +5,11 @@
 // 渡さずに預かる（route.fetch のあと、release で route.fulfill）。サーバーは問い合わせを届いた順に受け取るので、遅れるのは
 // 返事がブラウザーに届く時期だけ（遅い回線の帰り道と同じ）。画面やスクリプトの読み込み（document、script など）は止めない。
 // ブラウザーの中で処理するアプリ（Actual は家計簿の中身を Web Worker で扱う）は、止める問い合わせがほとんどない。
+import { t as msg } from "./i18n.mjs";
 
 export const FORMS = ["late-response", "reversed", "double-action", "navigate-away", "lagged"];
 
-export const FORM_NAMES = {
-  "late-response": "返事を入力のあとに渡す",
-  reversed: "返事の順番を入れ替える",
-  "double-action": "待つ間にもう一度押す",
-  "navigate-away": "待つ間に画面を移る",
-  lagged: "返事を 1 手遅らせる",
-};
+export const formName = (form) => msg(`timing.form.${form}`);
 
 const HELD_TYPES = new Set(["xhr", "fetch"]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -201,7 +196,7 @@ const sameShape = (a, b) => {
     return false;
   }
   const tables = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...tables].every((t) => SIDES.every((side) => (a[t]?.[side]?.length ?? 0) === (b[t]?.[side]?.length ?? 0)));
+  return [...tables].every((table) => SIDES.every((side) => (a[table]?.[side]?.length ?? 0) === (b[table]?.[side]?.length ?? 0)));
 };
 
 // 日時（時と分のあるもの）の値。2 回の対照がたまたま同じ分に流れて同じ値になっても、比べる欄にしない
@@ -253,16 +248,16 @@ export function contentDiff(control, probe, stable) {
       if (!keys.length || x.length !== y.length) {
         continue;
       }
-      const where = `${table} の${side === "added" ? "足された行（書き換えのあと）" : "消えた行（書き換えの前）"}`;
+      const where = msg(side === "added" ? "timing.where.added" : "timing.where.removed", { table });
       for (const key of keys) {
         if (valuesOf(x, key) !== valuesOf(y, key)) {
-          const pick = (rows) => rows.map((row) => shortValue(fieldsOf(row)[key])).join("、");
-          return `${where}の ${key || "値"}: 対照 ${pick(x)}、試した回 ${pick(y)}`;
+          const pick = (rows) => rows.map((row) => shortValue(fieldsOf(row)[key])).join(msg("common.listSep"));
+          return msg("timing.diff.value", { where, key, control: pick(x), probe: pick(y) });
         }
       }
       const project = (rows) => canon(rows.map((row) => canon(Object.fromEntries(keys.map((key) => [key, fieldsOf(row)[key] ?? null])))).sort());
       if (project(x) !== project(y)) {
-        return `${where}の、欄の値の組み合わせが違う`;
+        return msg("timing.diff.combo", { where });
       }
     }
   }
@@ -272,12 +267,12 @@ export function contentDiff(control, probe, stable) {
 // 変わり方の言葉（表ごとに、足された行と消えた行の数。書き換えは両方に 1 つずつ）
 export const changeText = (change) =>
   change === null || change === undefined
-    ? "写しなし"
+    ? msg("timing.noCopy")
     : touched(change)
       ? Object.entries(change)
-          .map(([t, c]) => `${t} ${[c.added.length ? `足す ${c.added.length}` : "", c.removed.length ? `消す ${c.removed.length}` : ""].filter(Boolean).join("・")}`)
-          .join("、")
-      : "変わらない";
+          .map(([table, c]) => `${table} ${[c.added.length ? msg("timing.added", { n: c.added.length }) : "", c.removed.length ? msg("timing.removed", { n: c.removed.length }) : ""].filter(Boolean).join(msg("timing.andSep"))}`)
+          .join(msg("common.listSep"))
+      : msg("timing.unchanged");
 
 const TYPING = new Set(["type", "submit"]);
 const PRESSING = new Set(["tap", "submit", "enter"]);
@@ -342,7 +337,7 @@ export function newFindings(found, controls) {
   return found.filter((f) => !seen.has(`${f.kind}\n${f.detail}`));
 }
 
-const deltaText = (delta) => (delta === null ? "写しなし" : Object.keys(delta).length ? Object.entries(delta).map(([t, d]) => `${t} ${d > 0 ? "+" : ""}${d}`).join("、") : "変わらない");
+const deltaText = (delta) => (delta === null ? msg("timing.noCopy") : Object.keys(delta).length ? Object.entries(delta).map(([table, d]) => `${table} ${d > 0 ? "+" : ""}${d}`).join(msg("common.listSep")) : msg("timing.unchanged"));
 
 // 行が増えた・減った・書き換わった数の、表ごと・足された／消えたごとの多さ
 const sizes = (change) => Object.fromEntries(Object.entries(change ?? {}).flatMap(([t, c]) => SIDES.map((side) => [`${t}.${side}`, c[side].length])));
@@ -362,28 +357,28 @@ export function writeFinding(form, control, probe, label, stable) {
     return null;
   }
   const soft = counts ? {} : { soft: true };
-  const texts = `${changeText(control.change)}、${form === "double-action" ? "2 回" : "移る"} ${changeText(probe.change)}`;
+  const texts = msg(form === "double-action" ? "timing.texts.twice" : "timing.texts.away", { control: changeText(control.change), probe: changeText(probe.change) });
   if (form === "double-action") {
     const was = sizes(control.change);
     const more =
       Object.entries(probe.delta).some(([table, d]) => Math.abs(d) > Math.abs(control.delta[table] ?? 0)) ||
       Object.entries(sizes(probe.change)).some(([key, n]) => n > (was[key] ?? 0));
     if (more) {
-      return { kind: "double-action", detail: `待つ間にもう一度押すと、データの変わり方が 1 回のときより多い（${label}）: 1 回 ${texts}`, ...soft };
+      return { kind: "double-action", detail: msg("timing.w.doubleMore", { label, texts }), ...soft };
     }
     // 変わった行の数は同じで、中身が違う（数を 2 回引いた、など）
-    return content ? { kind: "double-action", detail: `待つ間にもう一度押すと、書いた中身が 1 回のときと違う（${label}）: ${content}`, ...soft } : null;
+    return content ? { kind: "double-action", detail: msg("timing.w.doubleContent", { label, content }), ...soft } : null;
   }
   // 何も書かれなかったのは、移ったことで保存が取り消された形（Grocy の Consume の OK は、品目を読み直してから保存を送る。
   // 読み直しの返事の前に移ると、保存は送られない）。データは半端にならないので、記録だけにする
   if (!touched(probe.change)) {
-    return { kind: "write-lost", detail: `待つ間に画面を移ると、何も保存されなかった（${label}）: 移らない ${changeText(control.change)}、移る 変わらない。保存を送る前に、ほかの返事を待つ作りかもしれない` };
+    return { kind: "write-lost", detail: msg("timing.w.lost", { label, control: changeText(control.change) }) };
   }
   return {
     kind: "write-mismatch",
     detail: content
-      ? `待つ間に画面を移ると、書いた中身が移らないときと違う（${label}）: ${content}`
-      : `待つ間に画面を移ると、データの変わり方が移らないときと違う（${label}）: 移らない ${texts}`,
+      ? msg("timing.w.awayContent", { label, content })
+      : msg("timing.w.awayChange", { label, texts }),
     ...soft,
   };
 }
@@ -395,14 +390,14 @@ export function confirmWriteFinding(f, control, again, third, label, stable) {
   const repeat = again ? writeFinding(form, control, again, label, stable) : null;
   const drift = third ? writeFinding("navigate-away", control, third, label, stable) : null;
   if (repeat?.kind === f.kind && third && !drift) {
-    return { kind: f.kind, detail: `${f.detail}（確かめ直しても同じで、対照は 3 回とも同じ）` };
+    return { kind: f.kind, detail: msg("timing.c.confirmed", { detail: f.detail }) };
   }
   const why = !again || !third
-    ? "確かめ直しの回がそこまで進めなかった"
+    ? msg("timing.c.notReached")
     : drift
-      ? `対照の 3 回目も 1 回目と違った（${changeText(third.change)}）`
-      : `確かめ直すと違いが出なかった（${changeText(again.change)}）`;
-  return { kind: "data-unsteady", detail: `${f.detail}。ただし、${why}。アプリが回ごとに違う中身を書くので、比べられない` };
+      ? msg("timing.c.drift", { change: changeText(third.change) })
+      : msg("timing.c.gone", { change: changeText(again.change) });
+  return { kind: "data-unsteady", detail: msg("timing.c.unsteady", { detail: f.detail, why }) };
 }
 
 // 待つ間に 2 回押して 1 回より多く書いた指摘（f）を、返事を待って 2 回押した手（twice）と比べる。待つ間の 2 回が、待って 2 回より
@@ -410,12 +405,12 @@ export function confirmWriteFinding(f, control, again, third, label, stable) {
 // もとの指摘に、比べられなかったことを添える
 export function repeatWriteFinding(f, twice, probe, label, stable) {
   if (!twice?.change) {
-    return { ...f, detail: `${f.detail}（返事を待って 2 回押す比べは、そこまで進めなかった）` };
+    return { ...f, detail: msg("timing.r.notReached", { detail: f.detail }) };
   }
   if (touched(twice.change) && writeFinding("double-action", twice, probe, label, stable) === null) {
-    return { kind: "repeat-write", detail: `${f.detail}。ただし、返事を待って 2 回押しても同じだけ書く（${changeText(twice.change)}）。押すたびに書く手なので、二重ではない` };
+    return { kind: "repeat-write", detail: msg("timing.r.repeat", { detail: f.detail, change: changeText(twice.change) }) };
   }
-  return { ...f, detail: `${f.detail}（返事を待って 2 回押すと ${changeText(twice.change)}）` };
+  return { ...f, detail: msg("timing.r.twice", { detail: f.detail, change: changeText(twice.change) }) };
 }
 
 export { deltaText, sameShape };

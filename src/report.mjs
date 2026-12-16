@@ -3,17 +3,18 @@
 // blocked、failed、jev:種類 のどれか（src/run-trial.mjs の solve）。
 
 import { KINDS } from "./invariants.mjs";
+import { t as msg } from "./i18n.mjs";
 
 export const UNSURE = 0.4;
 // 上位 2 つの確率の差がこれより小さい問いを「迷った手」とする。2026-12-15 の field_plan の scenario で、139 問のうち 20 問。
 // 届かない回でも、どの部品とどの部品で迷ったかが、画面の紛らわしい所の手がかりになる（Actual の「Payee」の 0.38 と 0.28 など）
 export const CLOSE = 0.1;
 const closeCall = (a) => a.top.length > 1 && a.top[0].p - a.top[1].p < CLOSE;
-const NAMES = { jev: "Jev", random: "でたらめ", chaos: "寄り道つき Jev" };
 // Jev に尋ねる動かし手（寄り道つきも、寄り道でない手は Jev が選ぶ）
 const asksJev = (driver) => driver !== "random";
 const isBreak = (f) => KINDS[f.kind] === "break";
-const driverName = (driver) => NAMES[driver] ?? driver;
+const DRIVERS = ["jev", "random", "chaos"];
+const driverName = (driver) => (DRIVERS.includes(driver) ? msg(`report.driver.${driver}`) : driver);
 const isJevTrouble = (r) => r.result.startsWith("jev:");
 // 数えない回: Jev の都合で止まった回と、道具の誤り（tool-error）で止まった回
 const isExcluded = (r) => isJevTrouble(r) || r.result === "tool-error";
@@ -24,48 +25,48 @@ const mistake = (s) => s.outcome !== "ok" && s.outcome !== "none" && s.outcome !
 export function summaryLine(r) {
   const head = `${driverName(r.driver)} ${r.goal} run${r.run}`;
   if (r.result === "tool-error") {
-    return `${head}: 道具の誤りで止まった。${r.error}`;
+    return msg("report.line.toolError", { head, error: r.error });
   }
   if (isJevTrouble(r)) {
-    return `${head}: Jev の都合で止まった（${r.result.slice(4)}）、${r.steps.length - 1} 手のあと。${r.steps.at(-1).error}`;
+    return msg("report.line.jevTrouble", { head, why: r.result.slice(4), steps: r.steps.length - 1, error: r.steps.at(-1).error });
   }
   const sizes = r.steps.map((s) => s.actions);
   return [
-    `${head}: ${r.result}、${r.steps.length} 手`,
-    `手の候補 ${Math.min(...sizes)}〜${Math.max(...sizes)} 個`,
-    `画面の変わらない手 ${count(r, (s) => s.changed === false)}`,
-    `できなかった手 ${count(r, mistake)}`,
+    msg("report.line.head", { head, result: r.result, steps: r.steps.length }),
+    msg("report.line.choices", { min: Math.min(...sizes), max: Math.max(...sizes) }),
+    msg("report.line.unchanged", { n: count(r, (s) => s.changed === false) }),
+    msg("report.line.mistakes", { n: count(r, mistake) }),
     ...(asksJev(r.driver)
       ? [
-          `合う対象なし ${count(r, (s) => s.outcome === "none")}`,
-          `届く前の done ${count(r, (s) => s.outcome === "false-done")}`,
-          `確率 ${UNSURE} 未満の問いを含む手 ${count(r, (s) => s.asked.some((a) => a.top[0] && a.top[0].p < UNSURE))}`,
-          `迷った手（上位 2 つの差 ${CLOSE} 未満） ${count(r, (s) => s.asked.some(closeCall))}`,
+          msg("report.line.none", { n: count(r, (s) => s.outcome === "none") }),
+          msg("report.line.falseDone", { n: count(r, (s) => s.outcome === "false-done") }),
+          msg("report.line.unsure", { limit: UNSURE, n: count(r, (s) => s.asked.some((a) => a.top[0] && a.top[0].p < UNSURE)) }),
+          msg("report.line.close", { limit: CLOSE, n: count(r, (s) => s.asked.some(closeCall)) }),
         ]
       : []),
-    ...(r.driver === "chaos" ? [`寄り道 ${count(r, (s) => s.detour)}`] : []),
-    ...(r.findings ? [`壊れ ${r.findings.filter(isBreak).length}、記録だけ ${r.findings.filter((f) => !isBreak(f)).length}`] : []),
-  ].join("、");
+    ...(r.driver === "chaos" ? [msg("report.line.detours", { n: count(r, (s) => s.detour) })] : []),
+    ...(r.findings ? [msg("report.line.findings", { breaks: r.findings.filter(isBreak).length, notes: r.findings.filter((f) => !isBreak(f)).length })] : []),
+  ].join(msg("common.listSep"));
 }
 
 // 結果を、届いた・UI の迷い・アプリの失敗の申告・Jev の都合に分けて数える
 export function tally(results) {
-  const groups = { 届いた: [], "迷い（行き詰まり、上限、blocked）": [], "アプリの失敗の申告（failed）": [], "Jev の都合（迷いに数えない）": [], "道具の誤り（数えない）": [] };
+  const groups = { reached: [], lost: [], failed: [], jev: [], tool: [] };
   for (const r of results) {
     const key =
       r.result === "reached"
-        ? "届いた"
+        ? "reached"
         : r.result === "failed"
-          ? "アプリの失敗の申告（failed）"
+          ? "failed"
           : isJevTrouble(r)
-            ? "Jev の都合（迷いに数えない）"
+            ? "jev"
             : r.result === "tool-error"
-              ? "道具の誤り（数えない）"
-              : "迷い（行き詰まり、上限、blocked）";
+              ? "tool"
+              : "lost";
     groups[key].push(`${driverName(r.driver)}:${r.goal}#${r.run}${isJevTrouble(r) ? `(${r.result.slice(4)})` : ""}`);
   }
   return Object.entries(groups)
-    .map(([name, list]) => `${name}: ${list.length}${list.length ? `（${list.join(" ")}）` : ""}`)
+    .map(([group, list]) => `${msg(`report.group.${group}`)}: ${list.length}${list.length ? msg("common.paren", { text: list.join(" ") }) : ""}`)
     .join("\n");
 }
 
@@ -103,7 +104,7 @@ export function compareTable(results) {
   const goals = [...new Set(results.map((r) => r.goal))];
   const drivers = [...new Set(results.map((r) => r.driver))];
   const lines = [
-    "| 目的 | 動かし手 | 届いた | 届いた回の手数 | lostness（届いた回） | 画面の変わらない手（1 回あたり） | 合う対象なし（1 回あたり） | 数えない回 |",
+    msg("report.table.head"),
     "|---|---|---|---|---|---|---|---|",
   ];
   const notes = [];
@@ -118,26 +119,26 @@ export function compareTable(results) {
       rate[driver] = counted.length ? reached.length / counted.length : null;
       const lost = reached.map(screensOf).filter(Boolean).map((s) => lostness({ ...s, R }));
       lines.push(
-        `| ${goal} | ${driverName(driver)} | ${reached.length}/${counted.length} | ${fixed(mean(reached.map((r) => r.steps.length)))} | ${lost.length ? `${mean(lost).toFixed(2)}（${Math.min(...lost).toFixed(2)}〜${Math.max(...lost).toFixed(2)}）` : "—"} | ${fixed(mean(counted.map((r) => count(r, (s) => s.changed === false))))} | ${asksJev(driver) ? fixed(mean(counted.map((r) => count(r, (s) => s.outcome === "none")))) : "—"} | ${all.length - counted.length || ""} |`
+        `| ${goal} | ${driverName(driver)} | ${reached.length}/${counted.length} | ${fixed(mean(reached.map((r) => r.steps.length)))} | ${lost.length ? `${mean(lost).toFixed(2)}${msg("common.paren", { text: msg("common.range", { from: Math.min(...lost).toFixed(2), to: Math.max(...lost).toFixed(2) }) })}` : "—"} | ${fixed(mean(counted.map((r) => count(r, (s) => s.changed === false))))} | ${asksJev(driver) ? fixed(mean(counted.map((r) => count(r, (s) => s.outcome === "none")))) : "—"} | ${all.length - counted.length || ""} |`
       );
     }
     const has = (driver) => rate[driver] !== undefined && rate[driver] !== null;
     const pct = (value) => `${Math.round(value * 100)}%`;
     // 寄り道つきが寄り道なしより届かない目的は、寄り道（読み直し、でたらめの手）のあとの画面から、目的へ戻る手がかりが乏しい
     if (has("jev") && has("chaos") && rate.chaos < rate.jev) {
-      notes.push(`${goal}: 寄り道つきのほうが届かない（Jev ${pct(rate.jev)}、寄り道つき ${pct(rate.chaos)}）。寄り道のあと戻れない所がある`);
+      notes.push(msg("report.note.chaosWorse", { goal, jev: pct(rate.jev), chaos: pct(rate.chaos) }));
     }
     if (!has("random") || !has("jev")) {
       continue;
     }
     if (rate.random >= 0.5) {
-      notes.push(`${goal}: でたらめでも半分以上届く（${pct(rate.random)}）。易しい目的`);
+      notes.push(msg("report.note.easy", { goal, random: pct(rate.random) }));
     } else if (rate.jev > rate.random) {
-      notes.push(`${goal}: Jev のほうがよく届く（でたらめ ${pct(rate.random)}、Jev ${pct(rate.jev)}）。画面の読み取りが効いている`);
+      notes.push(msg("report.note.jevBetter", { goal, random: pct(rate.random), jev: pct(rate.jev) }));
     } else if (rate.jev === 0) {
-      notes.push(`${goal}: どちらも届かない。読めない所があるか、目的が難しい`);
+      notes.push(msg("report.note.neither", { goal }));
     } else {
-      notes.push(`${goal}: Jev がでたらめより届かない（でたらめ ${pct(rate.random)}、Jev ${pct(rate.jev)}）。Jev を誤った方へ引く所がある`);
+      notes.push(msg("report.note.jevWorse", { goal, random: pct(rate.random), jev: pct(rate.jev) }));
     }
   }
   return [...lines, ...(notes.length ? ["", ...notes] : [])].join("\n");
@@ -152,12 +153,13 @@ export function closeCalls(results) {
     for (const s of r.steps) {
       for (const a of s.asked ?? []) {
         if (!closeCall(a)) continue;
-        const [first, second] = a.top.map((t) => `${t.text ?? t.key} ${t.p}`);
-        lines.push(`- ${r.goal}#${r.run} 手 ${s.step} ${a.question === "operation" ? "操作" : "対象"}: ${first} / ${second}（選んだのは ${a.choice}）`);
+        const [first, second] = a.top.map((c) => `${c.text ?? c.key} ${c.p}`);
+        lines.push(msg("report.close.line", { goal: r.goal, run: r.run, step: s.step, operation: a.question === "operation", first, second, choice: a.choice }));
       }
     }
   }
-  return lines.length ? `迷った手（上位 2 つの差 ${CLOSE} 未満）: ${lines.length}\n${lines.join("\n")}` : `迷った手（上位 2 つの差 ${CLOSE} 未満）: 0`;
+  const head = msg("report.close.head", { limit: CLOSE, n: lines.length });
+  return lines.length ? `${head}\n${lines.join("\n")}` : head;
 }
 
 // アプリが知らせた失敗の一覧。Jev が failed と答えた回の、直前の手と、そのときの画面の知らせと文。
@@ -169,13 +171,13 @@ export function failedReport(results) {
   if (failedRuns.length === 0) {
     return null;
   }
-  const lines = [`アプリが知らせた失敗（Jev が failed と答えた回。人が確かめてから issue にする）: ${failedRuns.length}`];
+  const lines = [msg("report.failed.head", { n: failedRuns.length })];
   for (const r of failedRuns) {
     const last = r.steps.at(-1);
     const before = r.steps.filter((s) => s.act).at(-1);
     const screen = last?.state?.screen;
     const text = [...(screen?.statuses ?? []), screen?.text ?? ""].join(" ").replace(/\s+/g, " ").trim();
-    lines.push(`- ${r.goal}#${r.run} ${last?.step ?? "?"} 手目: 直前の手 ${before?.chosen ?? "なし"}。画面: ${text.length > 200 ? `${text.slice(0, 200)}…` : text || "（読めない）"}`);
+    lines.push(msg("report.failed.line", { goal: r.goal, run: r.run, step: last?.step ?? "?", before: before?.chosen ?? msg("common.none"), text: text.length > 200 ? `${text.slice(0, 200)}…` : text || msg("report.failed.unreadable") }));
   }
   return lines.join("\n");
 }
@@ -187,18 +189,18 @@ export function milestoneTable(results) {
   if (marked.length === 0) {
     return null;
   }
-  const lines = ["途中の目印（1 度でも満たした回 / 回数。同時に満たした数は、回ごとのいちばん多い所の平均）", "", "| 目的 | 動かし手 | 目印 | 同時に満たした数 |", "|---|---|---|---|"];
+  const lines = [msg("report.ms.title"), "", msg("report.ms.head"), "|---|---|---|---|"];
   const keys = [...new Set(marked.map((r) => `${r.goal}\t${r.driver}`))];
   for (const key of keys) {
     const [goal, driver] = key.split("\t");
     const runs = marked.filter((r) => r.goal === goal && r.driver === driver);
     const names = runs[0].milestones.passed.map((m) => m.name);
     const cells = names.map((name, i) => `${name} ${runs.filter((r) => r.milestones.passed[i]?.step !== null && r.milestones.passed[i]?.step !== undefined).length}/${runs.length}`);
-    lines.push(`| ${goal} | ${driverName(driver)} | ${cells.join("、")} | ${fixed(mean(runs.map((r) => r.milestones.best)))} / ${runs[0].milestones.total} |`);
+    lines.push(`| ${goal} | ${driverName(driver)} | ${cells.join(msg("common.listSep"))} | ${fixed(mean(runs.map((r) => r.milestones.best)))} / ${runs[0].milestones.total} |`);
   }
   const errors = [...new Set(marked.flatMap((r) => r.milestones.passed.filter((m) => m.error).map((m) => `${r.goal} ${m.name}: ${m.error}`)))];
   if (errors.length) {
-    lines.push("", "目印の判定が動かなかった所（満たしていないと数えた）:", ...errors.map((e) => `- ${e}`));
+    lines.push("", msg("report.ms.errors"), ...errors.map((e) => `- ${e}`));
   }
   return lines.join("\n");
 }

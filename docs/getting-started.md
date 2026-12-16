@@ -33,6 +33,7 @@ AI（TypeSafe の Jev）に、ブラウザーの画面だけを見せてアプ�
 
 - `playwright install`（ブラウザーのダウンロード）は要りません。インストール済みの Chrome を使います。
 - playwright-core は、Node のグローバルのフォルダー（`npm install -g` で入る所）から自動で探します。別の場所に入れたときは、環境変数 `DETOUR_PLAYWRIGHT` にそのフォルダーを入れます。
+- 出力は、OS の言語が日本語なら日本語、ほかは英語です。`--lang ja`（または環境変数 `DETOUR_LANG=ja`）で日本語、`--lang en` で英語に決められます。
 - Chrome は、OS の決まった場所から自動で探します。見つからないときは、環境変数 `DETOUR_CHROME` に実行ファイルのパスを入れます。
 - コマンドの例は bash の書き方です（Windows では Git Bash）。PowerShell では、`TYPESAFE_API_KEY=... node ...` のような 1 回だけの環境変数を `$env:TYPESAFE_API_KEY = "..."` に読み替えます。
 
@@ -316,7 +317,7 @@ node detour.mjs verify fit --app <アプリ>
 | `scenario --runs 3 --baseline-runs 5` | 26 分 | $0.06 | Jev の結果が回で揃うか。でたらめが例外を 1 つ見つけた |
 | `replay --late`（1 つの道筋） | 1 分ほど（70 秒） | なし | 数が 1 に戻るバグ（入れた値の書き換わり） |
 | `replay`（1 回） | 数十秒 | なし | 見つけた壊れの起こし直しと、直したあとの確かめ |
-| テストの全部（`node --test "test/*.test.mjs"`） | 1 分 | なし | 道具の部品が壊れていないか |
+| テストの全部（`npm test`） | 1 分 | なし | 道具の部品が壊れていないか |
 
 #### 計った値から分かったこと（おすすめの根拠）
 

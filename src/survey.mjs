@@ -7,6 +7,7 @@
 //   覆われた・見えない部品: どれだけ候補から外しているか。いつも覆われている部品は、外しすぎの疑い
 //   画面の種類:     でたらめが画面を回れているか（1 種類なら、開き方か待ち方が合っていない）
 //   読めない iframe: 中を読めない iframe があれば、その中の部品は Jev に見えない（道具の誤り）
+import { t as msg } from "./i18n.mjs";
 import { masked } from "./replay.mjs";
 
 // 見立ての目安（Actual で見た値から決めた、おおよその線）
@@ -25,38 +26,40 @@ export const unnamedKey = (path, role, hint) => `${masked(path)} ${role} ${hintT
 // HTML の様子を 1 行にする（直す所を探す手がかり）
 export function hintText(hint) {
   if (!hint) {
-    return "（HTML を読めない）";
+    return msg("survey.hint.noHtml");
   }
   const parts = [];
   if (hint.testid) parts.push(`data-testid="${hint.testid}"`);
   if (hint.title) parts.push(`title="${hint.title}"`);
-  if (hint.icon) parts.push(`アイコン ${hint.icon}`);
-  if (hint.text) parts.push(`中の文字 "${hint.text}"`);
+  if (hint.icon) parts.push(msg("survey.hint.icon", { icon: hint.icon }));
+  if (hint.text) parts.push(msg("survey.hint.text", { text: hint.text }));
   // HTML でまとめるときは、行ごとに違う data-* の値（品目の名前や ID）を除く（2026-12-13、Grocy の表で同じボタンが行の数だけ並んだ）
   if (!parts.length && hint.html) parts.push(masked(hint.html.replace(/ data-[\w-]+="[^"]*"/g, "")));
-  return parts.join("、") || "（手がかりなし）";
+  return parts.join(msg("common.listSep")) || msg("survey.hint.none");
 }
 
 // 名前のない部品の表示。まとめる鍵（hintText）に、1 つ目の近くの文字を添える（鍵には入れない。行ごとに違うので）
-export const hintLine = (hint) => `${hintText(hint)}${hint?.near ? `、近くの文字 "${masked(hint.near)}" など` : ""}`;
+export const hintLine = (hint) => `${hintText(hint)}${hint?.near ? msg("survey.hint.near", { near: masked(hint.near) }) : ""}`;
 
-// 押し損ねのわけを、Playwright の待ち切れの理由から分ける
+// 押し損ねのわけを、Playwright の待ち切れの理由から分ける。返すのはわけの id（表示は failReasonText）
 export function failReason(outcome) {
   if (typeof outcome !== "string" || !outcome.startsWith("failed")) {
     return null;
   }
-  if (/intercepts pointer events/.test(outcome)) return "ほかの部品が上に重なっていた";
-  if (/not visible|is not visible/.test(outcome)) return "見えていなかった";
-  if (/outside of the viewport/.test(outcome)) return "画面の外で、スクロールできなかった";
-  if (/not enabled|disabled/.test(outcome)) return "押せない状態だった";
-  if (/not editable|is not an <input>/.test(outcome)) return "入れられない部品だった";
-  if (/Cannot type text into input|Malformed value|選べる項目にない/.test(outcome)) return VALUE_MISMATCH;
-  return "そのほか";
+  if (/intercepts pointer events/.test(outcome)) return "covered";
+  if (/not visible|is not visible/.test(outcome)) return "invisible";
+  if (/outside of the viewport/.test(outcome)) return "offscreen";
+  if (/not enabled|disabled/.test(outcome)) return "disabled";
+  if (/not editable|is not an <input>/.test(outcome)) return "notEditable";
+  if (/Cannot type text into input|Malformed value|選べる項目にない|is not one of the options/.test(outcome)) return VALUE_MISMATCH;
+  return "other";
 }
+
+export const failReasonText = (id) => msg(`survey.fail.${id}`);
 
 // 値が欄に合わない（数の欄に文字、選ぶ欄に項目にない値）。下見は目的の値を手当たり次第に入れるので起きる。
 // 押せるかの見分けの誤りではないので、押し損ねの割合には入れない（2026-12-13、Grocy で 9 手のうち 8 手）
-export const VALUE_MISMATCH = "値が欄に合わない";
+export const VALUE_MISMATCH = "mismatch";
 const isMiss = (s) => {
   const reason = failReason(s.outcome);
   return reason !== null && reason !== VALUE_MISMATCH;
@@ -131,78 +134,78 @@ export function surveyTally(steps) {
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 
 // 覆われたと見て外した部品の見立て。試し押しで押せた部品があれば、見分けが外しすぎている（Jev から正しい手を隠す）
-function coveredVerdict(t) {
-  const always = t.alwaysCovered.length ? `いつも覆われている部品: ${t.alwaysCovered.map((c) => `${c.label} ${c.steps}/${c.present} 手`).join("、")}。` : "";
-  if (t.coveredChecked === 0) {
+function coveredVerdict(tl) {
+  const always = tl.alwaysCovered.length ? msg("survey.alwaysCovered", { list: tl.alwaysCovered.map((c) => msg("survey.labelSteps", c)).join(msg("common.listSep")) }) : "";
+  if (tl.coveredChecked === 0) {
     return always
-      ? { ok: false, line: `${always}試し押しで確かめていないので、本当に押せないかを確かめる（押せるなら、見分けが外しすぎている）` }
-      : { ok: true, line: "覆われたと見て外した部品はなかった" };
+      ? { ok: false, line: msg("survey.v.coveredUnchecked", { always }) }
+      : { ok: true, line: msg("survey.v.coveredNone") };
   }
-  if (t.coveredClickable.length === 0) {
-    return { ok: true, line: `覆われたと見て外した部品を ${t.coveredChecked} 個試し押しし、どれも押せなかった（外しすぎはない）。${always}` };
+  if (tl.coveredClickable.length === 0) {
+    return { ok: true, line: msg("survey.v.coveredOk", { checked: tl.coveredChecked, always }) };
   }
   return {
     ok: false,
-    line: `覆われたと見て外した部品を ${t.coveredChecked} 個試し押しし、${t.coveredClickable.length} 個は押せた（${t.coveredClickable.slice(0, 5).join("、")}）。押せない部品の見分けが外しすぎている。${always}`,
+    line: msg("survey.v.coveredBad", { checked: tl.coveredChecked, clickable: tl.coveredClickable.length, list: tl.coveredClickable.slice(0, 5).join(msg("common.listSep")), always }),
   };
 }
 
 // 見立て。{ ok, line } の並び。ok が false のものが、Jev を流す前に見ること
-export function surveyVerdicts(t) {
-  const failedRate = t.acts ? t.failed / t.acts : 0;
+export function surveyVerdicts(tl) {
+  const failedRate = tl.acts ? tl.failed / tl.acts : 0;
   return [
-    t.screens <= 1
-      ? { ok: false, line: "でたらめが 1 つの画面から出られなかった。開き方（fresh）か待ち方（ready）が合っていないか、最初の画面に押せる部品がない" }
-      : { ok: true, line: `画面を ${t.screens} 種類回れた` },
-    t.unnamed.length === 0
-      ? { ok: true, line: "名前のない部品はなかった" }
+    tl.screens <= 1
+      ? { ok: false, line: msg("survey.v.oneScreen") }
+      : { ok: true, line: msg("survey.v.screens", { n: tl.screens }) },
+    tl.unnamed.length === 0
+      ? { ok: true, line: msg("survey.v.unnamedNone") }
       : {
           ok: false,
-          line: `名前のない部品が ${t.unnamed.length} 種類ある（出た部品の ${pct(t.unnamedShare)}）。Jev は名前で選ぶので、目的に要る部品なら、アプリに名前を足すか（aria-label）、その目的の結果は名前がないせいの迷いを含むものとして読む（ほかの目的と同じ物差しで比べない）`,
+          line: msg("survey.v.unnamed", { n: tl.unnamed.length, share: pct(tl.unnamedShare) }),
         },
     failedRate <= LIMITS.failed
-      ? { ok: true, line: `押し損ねは ${t.failed} / ${t.acts} 手（${pct(failedRate)}）で、目安（${pct(LIMITS.failed)}）以内` }
-      : { ok: false, line: `押し損ねが ${t.failed} / ${t.acts} 手（${pct(failedRate)}）で、目安（${pct(LIMITS.failed)}）を超える。押せない部品の見分け（src/screen.mjs の hitTest）が、このアプリの重なり方に合っていない` },
-    t.toolMiss <= LIMITS.toolMiss
-      ? { ok: true, line: "指せない部品はなかった" }
-      : { ok: false, line: `指せない部品が ${t.toolMiss} 手あった。部品の探し方（src/screen.mjs の locate、parseLine）が、このアプリの読み上げの木に合っていない（道具の誤り）` },
-    coveredVerdict(t),
-    t.unreadFrames === 0
-      ? { ok: true, line: "中を読めない iframe はなかった" }
+      ? { ok: true, line: msg("survey.v.failedOk", { failed: tl.failed, acts: tl.acts, rate: pct(failedRate), limit: pct(LIMITS.failed) }) }
+      : { ok: false, line: msg("survey.v.failedBad", { failed: tl.failed, acts: tl.acts, rate: pct(failedRate), limit: pct(LIMITS.failed) }) },
+    tl.toolMiss <= LIMITS.toolMiss
+      ? { ok: true, line: msg("survey.v.toolMissNone") }
+      : { ok: false, line: msg("survey.v.toolMiss", { n: tl.toolMiss }) },
+    coveredVerdict(tl),
+    tl.unreadFrames === 0
+      ? { ok: true, line: msg("survey.v.framesNone") }
       : {
           ok: false,
-          line: `中を読めない iframe が ${t.unreadFrames} 手で出た（${t.unreadFramePaths.map(([p, n]) => `${p} ${n}`).join("、")}）。その中の部品は Jev に見えない（道具の誤り。src/screen.mjs の withFrames）`,
+          line: msg("survey.v.frames", { n: tl.unreadFrames, list: tl.unreadFramePaths.map(([p, n]) => `${p} ${n}`).join(msg("common.listSep")) }),
         },
   ];
 }
 
 // 下見の報告
-export function surveyReport(t, info) {
+export function surveyReport(tl, info) {
   const lines = [];
-  lines.push(`下見: ${info.name}${info.version ? `（${info.version}）` : ""}、${t.steps} 手（手を行ったのは ${t.acts}）。Jev は呼んでいない`);
-  lines.push(`画面: ${t.screens} 種類（${t.paths.map(([p, n]) => `${p} ${n}`).join("、")}）。押せる・入れられる部品は 1 手あたり平均 ${t.usableAvg.toFixed(1)} 個`);
-  lines.push(`覆われた部品は 1 手あたり平均 ${t.coveredAvg.toFixed(1)} 個、見えない部品は ${t.invisibleAvg.toFixed(1)} 個（どちらも候補から外した）`);
-  if (t.unnamed.length) {
-    lines.push("", "名前のない部品（画面、役割、HTML の様子、出た手の数）:");
-    for (const u of t.unnamed.slice(0, 20)) {
-      lines.push(`  ${u.path} ${u.role}: ${hintLine(u.hint)}（${u.steps} 手）`);
+  lines.push(msg("survey.r.head", { name: info.name, version: info.version, steps: tl.steps, acts: tl.acts }));
+  lines.push(msg("survey.r.screens", { n: tl.screens, list: tl.paths.map(([p, n]) => `${p} ${n}`).join(msg("common.listSep")), usable: tl.usableAvg.toFixed(1) }));
+  lines.push(msg("survey.r.covered", { covered: tl.coveredAvg.toFixed(1), invisible: tl.invisibleAvg.toFixed(1) }));
+  if (tl.unnamed.length) {
+    lines.push("", msg("survey.r.unnamedHead"));
+    for (const u of tl.unnamed.slice(0, 20)) {
+      lines.push(`  ${u.path} ${u.role}: ${hintLine(u.hint)}${msg("survey.r.steps", { n: u.steps })}`);
     }
-    if (t.unnamed.length > 20) lines.push(`  ほか ${t.unnamed.length - 20} 種類`);
+    if (tl.unnamed.length > 20) lines.push(`  ${msg("survey.r.more", { n: tl.unnamed.length - 20 })}`);
   }
-  if (t.failed) {
-    lines.push("", `押し損ねのわけ: ${t.failReasons.map(([r, n]) => `${r} ${n}`).join("、")}`);
-    for (const c of t.failedSamples) lines.push(`  ${c}`);
+  if (tl.failed) {
+    lines.push("", msg("survey.r.failReasons", { list: tl.failReasons.map(([r, n]) => `${failReasonText(r)} ${n}`).join(msg("common.listSep")) }));
+    for (const c of tl.failedSamples) lines.push(`  ${c}`);
   }
-  if (t.mismatched) {
-    lines.push("", `値が欄に合わなかった手: ${t.mismatched}（押し損ねには数えない）`);
-    for (const c of t.mismatchedSamples) lines.push(`  ${c}`);
+  if (tl.mismatched) {
+    lines.push("", msg("survey.r.mismatched", { n: tl.mismatched }));
+    for (const c of tl.mismatchedSamples) lines.push(`  ${c}`);
   }
-  if (t.toolMiss) {
-    lines.push("", "指せなかった手:");
-    for (const c of t.toolMissSamples) lines.push(`  ${c}`);
+  if (tl.toolMiss) {
+    lines.push("", msg("survey.r.toolMiss"));
+    for (const c of tl.toolMissSamples) lines.push(`  ${c}`);
   }
-  lines.push("", "見立て:");
-  for (const v of surveyVerdicts(t)) {
+  lines.push("", msg("survey.r.verdicts"));
+  for (const v of surveyVerdicts(tl)) {
     lines.push(`  ${v.ok ? "○" : "△"} ${v.line}`);
   }
   return lines.join("\n");

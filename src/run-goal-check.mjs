@@ -8,6 +8,7 @@ import { launchFor } from "./browser.mjs";
 import { judgeFindings, judgeReport } from "./judge-check.mjs";
 import { settle } from "./screen.mjs";
 import { milestoneState } from "./milestones.mjs";
+import { t } from "./i18n.mjs";
 
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
 
@@ -27,19 +28,19 @@ async function observe(app, browser, goal, script) {
     try {
       before = await goal.reached(page);
     } catch (error) {
-      return [{ error: `判定: ${firstLine(error)}` }, { error: "（最初の判定が動かないので流していない）" }, marks];
+      return [{ error: t("goalCheck.judgeError", { reason: firstLine(error) }) }, { error: t("goalCheck.notRun") }, marks];
     }
     try {
       await script(page);
     } catch (error) {
-      return [before, { error: `手順: ${firstLine(error)}` }, marks];
+      return [before, { error: t("goalCheck.stepsError", { reason: firstLine(error) }) }, marks];
     }
     await settle(page);
     marks.end = await marksOf(goal, page);
     try {
       return [before, await goal.reached(page), marks];
     } catch (error) {
-      return [before, { error: `判定: ${firstLine(error)}` }, marks];
+      return [before, { error: t("goalCheck.judgeError", { reason: firstLine(error) }) }, marks];
     }
   } finally {
     await context.close();
@@ -55,7 +56,7 @@ export async function runGoalCheck(app, args) {
     for (const goalId of goalIds) {
       const goal = app.goals[goalId];
       if (!goal.checks) {
-        throw new Error(`目的 ${goalId} に、判定を確かめる手順（checks: { reach, misses }）がない`);
+        throw new Error(t("goalCheck.noChecks", { goal: goalId }));
       }
       const [start, reach, reachMarks] = await observe(app, browser, goal, goal.checks.reach);
       const misses = [];
@@ -69,7 +70,7 @@ export async function runGoalCheck(app, args) {
       const result = { goal: goalId, start, reach, misses, ...(names.length ? { milestones: { names, start: reachMarks.start, reach: reachMarks.end, misses: missMarks } } : {}) };
       results.push(result);
       const n = judgeFindings([result]).length;
-      console.log(`${goalId}: ${n === 0 ? "ok" : `指摘 ${n} 件`}`);
+      console.log(`${goalId}: ${n === 0 ? "ok" : t("common.findings", { n })}`);
     }
   } finally {
     await browser.close();

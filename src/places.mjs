@@ -12,6 +12,7 @@ import { openFor, snapshotOf } from "./app.mjs";
 import { diffSnapshots } from "./invariants.mjs";
 import { actOf, choiceOf } from "./replay.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
+import { t } from "./i18n.mjs";
 
 const SIMILAR = 0.5;
 const PLACE_CONTROLS = 20;
@@ -81,11 +82,11 @@ export async function lookAround(app, browser, goal, { log = () => {} } = {}) {
         found.push({ reachedBy: `on the start screen, tap ${controlKey(element)}`, screen: after });
       }
     } catch (error) {
-      log(`見回し: ${controlKey(element)} を押せなかった（${error.message.split("\n")[0]}）`);
+      log(t("places.tapFailed", { control: controlKey(element), reason: error.message.split("\n")[0] }));
     } finally {
       await context.close();
     }
   }
-  log(`見回し: 始めの画面の部品 ${candidates.length} 個を押し、別の場所へ移るもの ${found.length} 個`);
+  log(t("places.summary", { tapped: candidates.length, found: found.length }));
   return { start, found };
 }

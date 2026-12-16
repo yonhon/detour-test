@@ -1,6 +1,7 @@
 // 手を行う部品。src/run-trial.mjs（Jev・でたらめ・寄り道つき）、src/run-replay.mjs（記録の再生）、src/run-survey.mjs（下見）で使う。
 import { report, sameInput } from "./invariants.mjs";
 import { clearNotes, locate } from "./screen.mjs";
+import { t } from "./i18n.mjs";
 
 // 通信が落ち着くのを待つ。track を呼んだあとに始まった通信が全部終わり、idle ミリ秒のあいだ新しい通信がなければ落ち着いたとみる
 // （前から続いている通信は数えない）。timeout で打ち切る
@@ -44,7 +45,7 @@ async function checkKept(page, loc, element, value, shown, settled) {
     return;
   }
   if (now !== null && !sameInput(shown, now)) {
-    report(page, { kind: "input-changed", detail: `入れた値が書き換わった: ${element.role} "${element.name}" に "${value}" を入れたが、通信のあと "${now}"` });
+    report(page, { kind: "input-changed", detail: t("act.inputChanged", { role: element.role, name: element.name, value, now }) });
   }
 }
 
@@ -121,7 +122,7 @@ export async function perform(page, screen, choice, { typed, fast = false } = {}
         index = starts.length === 1 ? starts[0] : -1;
       }
       if (index < 0) {
-        return `failed: 選べる項目にない値 "${choice.target.value}"（${labels.slice(0, 8).join("、")}${labels.length > 8 ? " など" : ""}）`;
+        return `failed: ${t("act.noOption", { value: choice.target.value, labels: labels.slice(0, 8), more: labels.length > 8 })}`;
       }
       await loc.selectOption({ index }, { timeout: limit });
     } else {

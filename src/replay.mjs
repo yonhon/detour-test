@@ -6,6 +6,7 @@
 // 画面と名前は、数字と ID を伏せた形で比べる。Actual のデモは開くたびに金額と口座の ID を作り直す（2026-12-12、
 // 同じ手順で開いた最初の画面のハッシュが毎回違った）。日時や ID が変わるアプリでも同じことが起きる。
 import { createHash } from "node:crypto";
+import { t } from "./i18n.mjs";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const NUMBER = /-?\d[\d,]*(\.\d+)?/g;
@@ -78,10 +79,10 @@ export function startDiff(recorded, now, limit = 5) {
 // アプリの情報を記録する前（2026-12-13 より前）の記録は Actual のものなので、名前は比べない
 export function appMismatch(run, info) {
   if (run.app?.name && run.app.name !== info.name) {
-    return { skip: `別のアプリ（${run.app.name}）の記録なので、再生しない` };
+    return { skip: t("replay.otherApp", { name: run.app.name }) };
   }
   if (run.app?.version && info.version && run.app.version !== info.version) {
-    return { warn: `アプリの版が記録（${run.app.version}）と違う（いま ${info.version}）。違いが出たら、版の違いも疑う` };
+    return { warn: t("replay.version", { recorded: run.app.version, now: info.version }) };
   }
   return null;
 }
@@ -100,35 +101,35 @@ const kinds = (findings) => [...new Set((findings ?? []).filter((f) => !f.extern
 
 // 1 回の再生の言葉。replayed: { result, steps: [{ step, outcome, screen, missing }], findings, startDiffers }
 export function replayLine(run, replayed) {
-  const head = `再生 ${run.driver} ${run.goal ?? "-"} run${run.run}`;
+  const head = t("replay.head", { driver: run.driver, goal: run.goal ?? "-", run: run.run });
   if (replayed.startDiffers) {
     const d = replayed.startDiff;
-    const lines = d ? `\n  記録にだけある行: ${d.onlyRecorded.join(" / ") || "なし"}\n  いまだけある行: ${d.onlyNow.join(" / ") || "なし"}` : "";
-    return `${head}: 始めの画面が記録と違うので、再生しない（--force で再生する）${lines}`;
+    const lines = d ? `\n  ${t("replay.onlyRecorded")}: ${d.onlyRecorded.join(" / ") || t("common.none")}\n  ${t("replay.onlyNow")}: ${d.onlyNow.join(" / ") || t("common.none")}` : "";
+    return `${head}: ${t("replay.startDiffers")}${lines}`;
   }
   if (replayed.error) {
-    return `${head}: 道具の誤りで止まった。${replayed.error}`;
+    return `${head}: ${t("replay.toolError", { error: replayed.error })}`;
   }
   const recordedSteps = run.steps.filter(replayable);
   const pairs = replayed.steps.map((s) => ({ s, m: stepMatch(recordedSteps.find((r) => r.step === s.step) ?? {}, s) }));
   const missing = replayed.steps.find((s) => s.missing);
   const parts = [
-    `${replayed.steps.length} / ${recordedSteps.length} 手`,
-    `手のあとの画面が記録と同じ ${pairs.filter((p) => p.m.screen).length}`,
-    `手のできが違う ${pairs.filter((p) => !p.m.outcome).length}`,
-    `${reachedOf(replayed.result)}（記録 ${run.result}）`,
+    t("replay.steps", { now: replayed.steps.length, recorded: recordedSteps.length }),
+    t("replay.sameScreen", { n: pairs.filter((p) => p.m.screen).length }),
+    t("replay.otherOutcome", { n: pairs.filter((p) => !p.m.outcome).length }),
+    t("replay.result", { now: reachedOf(replayed.result), recorded: run.result }),
   ];
-  const before = kinds(run.findings).join(", ") || "なし";
-  const after = kinds(replayed.findings).join(", ") || "なし";
-  parts.push(before === after ? `指摘の種類は記録と同じ（${after}）` : `指摘の種類が違う（記録 ${before}、再生 ${after}）`);
+  const before = kinds(run.findings).join(", ") || t("common.none");
+  const after = kinds(replayed.findings).join(", ") || t("common.none");
+  parts.push(before === after ? t("replay.kindsSame", { kinds: after }) : t("replay.kindsDiffer", { before, after }));
   if (missing) {
-    parts.push(`${missing.step} 手目の対象が見つからないので止めた（${missing.missing}）`);
+    parts.push(t("replay.missing", { step: missing.step, target: missing.missing }));
   }
   const firstOff = pairs.find((p) => !p.m.screen);
   if (firstOff) {
-    parts.push(`画面が最初にずれたのは ${firstOff.s.step} 手目`);
+    parts.push(t("replay.firstOff", { step: firstOff.s.step }));
   }
-  return `${head}: ${parts.join("、")}`;
+  return `${head}: ${parts.join(t("common.listSep"))}`;
 }
 
 // 記録どおりに起きたか（始めの画面・全部の手・結果・指摘の種類が同じ）

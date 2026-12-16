@@ -14,6 +14,7 @@ import { randomOf } from "./random.mjs";
 import { shapeHash } from "./replay.mjs";
 import { locate, rootOf, screenForChoice, settle } from "./screen.mjs";
 import { label, surveyReport, surveyTally, unnamedKey, unnamedOf } from "./survey.mjs";
+import { t } from "./i18n.mjs";
 
 // 名前のない部品の HTML の様子（直す所を探す手がかり）。ページの中で動くので、外の名前を使わない
 const hintOf = (el) => {
@@ -123,7 +124,7 @@ export async function runSurvey(app, args, { out }) {
         }
       } catch (error) {
         // 道具の誤り（待ち切れ、読み取りの失敗）。その回はそこまでにして、残りの回は流す
-        errors.push(`${run} 回目: ${error.message.split("\n")[0]}`);
+        errors.push(t("survey.runError", { run, reason: error.message.split("\n")[0] }));
       } finally {
         await context.close();
       }
@@ -134,10 +135,10 @@ export async function runSurvey(app, args, { out }) {
   const tally = surveyTally(steps);
   console.log(surveyReport(tally, info));
   if (errors.length) {
-    console.log(`\n道具の誤りで途中で止めた回: ${errors.join(" / ")}`);
+    console.log(`\n${t("survey.stopped", { errors })}`);
   }
   const file = join(out, `survey-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify({ app: info, runs: RUNS, limit: LIMIT, seed: SEED, tally, errors, steps: steps.map(({ present, ...s }) => s) }, null, 1));
-  console.log(`記録: ${file}`);
+  console.log(t("common.record", { file }));
   return tally;
 }

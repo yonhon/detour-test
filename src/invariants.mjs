@@ -10,6 +10,7 @@
 //   画面を読むたび: アプリが失敗を知らせる文（アプリの failureText）が新しく出ない（watchFailures）
 
 import { addNote, onScreenRead } from "./screen.mjs";
+import { t } from "./i18n.mjs";
 
 // 指摘の種類。break は壊れ（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
 export const KINDS = {
@@ -115,7 +116,7 @@ export function diffSnapshots(a, b) {
     const gone = [...before].filter((row) => !after.has(row));
     const added = [...after].filter((row) => !before.has(row));
     if (gone.length || added.length) {
-      const sample = (rows) => (rows.length ? ` 例 ${rows[0].slice(0, 160)}` : "");
+      const sample = (rows) => (rows.length ? t("inv.sample", { row: rows[0].slice(0, 160) }) : "");
       parts.push(`${table}: -${gone.length}${sample(gone)} +${added.length}${sample(added)}`);
     }
   }
@@ -136,7 +137,7 @@ export function treeDiff(a = "", b = "", limit = 3) {
   const only = (p, q) => [...p].filter(([line, n]) => n > (q.get(line) ?? 0)).map(([line]) => line.trim());
   const gone = only(x, y);
   const added = only(y, x);
-  const show = (sign, lines) => lines.slice(0, limit).map((line) => `${sign} ${line.slice(0, 120)}`).concat(lines.length > limit ? [`${sign} …ほか ${lines.length - limit} 行`] : []);
+  const show = (sign, lines) => lines.slice(0, limit).map((line) => `${sign} ${line.slice(0, 120)}`).concat(lines.length > limit ? [`${sign} ${t("inv.moreLines", { n: lines.length - limit })}`] : []);
   return [...show("-", gone), ...show("+", added)].join("\n");
 }
 
@@ -149,14 +150,14 @@ export function undoFindings(change, undone, redone) {
     return [];
   }
   if (same(undone, change.after)) {
-    return [{ kind: "undo-none", detail: `元に戻しても変わらない（${change.label}）` }];
+    return [{ kind: "undo-none", detail: t("inv.undoNone", { label: change.label }) }];
   }
   const findings = [];
   if (!same(undone, change.before)) {
-    findings.push({ kind: "undo-wrong", detail: `元に戻しても、変更の前と違う（${change.label}）\n${diffSnapshots(change.before, undone)}` });
+    findings.push({ kind: "undo-wrong", detail: `${t("inv.undoWrong", { label: change.label })}\n${diffSnapshots(change.before, undone)}` });
   }
   if (!same(redone, change.after)) {
-    findings.push({ kind: "redo-wrong", detail: `やり直しても、変更の後と違う（${change.label}）\n${diffSnapshots(change.after, redone)}` });
+    findings.push({ kind: "redo-wrong", detail: `${t("inv.redoWrong", { label: change.label })}\n${diffSnapshots(change.after, redone)}` });
   }
   return findings;
 }
@@ -166,10 +167,10 @@ export function reloadFindings(before, after) {
   const findings = [];
   const data = comparable(before.data, after.data) ? diffSnapshots(before.data, after.data) : null;
   if (data) {
-    findings.push({ kind: "reload-data", detail: `読み直すとデータが変わった\n${data}` });
+    findings.push({ kind: "reload-data", detail: `${t("inv.reloadData")}\n${data}` });
   }
   if (before.hash !== after.hash) {
-    findings.push({ kind: "reload-screen", detail: `読み直すと画面が変わった（${before.path} → ${after.path}）\n${treeDiff(before.tree, after.tree)}` });
+    findings.push({ kind: "reload-screen", detail: `${t("inv.reloadScreen", { from: before.path, to: after.path })}\n${treeDiff(before.tree, after.tree)}` });
   }
   return findings;
 }
@@ -179,10 +180,10 @@ export function cancelFindings(before, after, label) {
   const findings = [];
   const data = comparable(before.data, after.data) ? diffSnapshots(before.data, after.data) : null;
   if (data) {
-    findings.push({ kind: "cancel-data", detail: `窓をキャンセルしたのにデータが変わった（${label}）\n${data}` });
+    findings.push({ kind: "cancel-data", detail: `${t("inv.cancelData", { label })}\n${data}` });
   }
   if (before.hash !== after.hash) {
-    findings.push({ kind: "cancel-screen", detail: `窓をキャンセルしても、開く前の画面に戻らない（${label}）\n${treeDiff(before.tree, after.tree)}` });
+    findings.push({ kind: "cancel-screen", detail: `${t("inv.cancelScreen", { label })}\n${treeDiff(before.tree, after.tree)}` });
   }
   return findings;
 }
@@ -216,8 +217,8 @@ export function watchPage(page) {
   let found = [];
   watchers.set(page, { push: (finding) => found.push(finding) });
   page.on("dialog", (dialog) => {
-    const ok = dialog.type() === "alert" ? "" : "。道具が OK を押した";
-    const text = `ブラウザーの窓（${dialog.type()}）: ${dialog.message().slice(0, 200)}${ok}`;
+    const accepted = dialog.type() !== "alert";
+    const text = t("inv.browserDialog", { type: dialog.type(), message: dialog.message().slice(0, 200), accepted });
     addNote(page, text);
     found.push({ kind: "browser-dialog", detail: text });
     dialog.accept().catch(() => {});
@@ -227,7 +228,7 @@ export function watchPage(page) {
     const url = popup.url();
     await popup.close().catch(() => {});
     const same = isSameOrigin(url, page.url());
-    const text = `新しいタブで ${url} が開いた。${same ? "道具は同じタブで開き直した" : "アプリの外なので、道具は開かずに閉じた"}`;
+    const text = t("inv.newTab", { url, same });
     addNote(page, text);
     found.push({ kind: "new-tab", detail: url });
     if (same) {
@@ -272,7 +273,7 @@ export function breakTally(results) {
   }
   const breaks = Object.entries(counts).filter(([kind]) => KINDS[kind] === "break");
   const notes = Object.entries(counts).filter(([kind]) => KINDS[kind] !== "break");
-  const list = (pairs) => (pairs.length ? pairs.map(([kind, n]) => `${kind} ${n}`).join("、") : "なし");
+  const list = (pairs) => (pairs.length ? pairs.map(([kind, n]) => `${kind} ${n}`).join(t("common.listSep")) : t("common.none"));
   // コンソールのエラーは、同じ文がくり返し出るので、文ごとにまとめて多い順に 5 つ
   const messages = {};
   for (const r of results) {
@@ -285,8 +286,8 @@ export function breakTally(results) {
   const top = Object.entries(messages)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([detail, n]) => `  console ${n} 回: ${detail}`);
-  return [`壊れ: ${list(breaks)}`, `記録だけ: ${list(notes)}`, ...top].join("\n");
+    .map(([detail, n]) => `  ${t("inv.consoleTimes", { n, detail })}`);
+  return [t("inv.breaks", { list: list(breaks) }), t("inv.notes", { list: list(notes) }), ...top].join("\n");
 }
 
 // 壊れの一覧（目的・動かし手・回・手ごとに 1 行。詳しい違いは字下げして続ける）
@@ -316,9 +317,9 @@ export function breakReport(results) {
         continue;
       }
       const [head, ...rest] = f.detail.split("\n");
-      lines.push(`- ${r.goal === null ? "" : `${r.goal} `}${r.driver} ${r.run} 回目 ${f.step} 手目 ${f.kind}: ${head}${f.where ? `（${f.where}）` : ""}`);
+      lines.push(`- ${r.goal === null ? "" : `${r.goal} `}${r.driver} ${t("inv.runStep", { run: r.run, step: f.step })} ${f.kind}: ${head}${f.where ? t("common.paren", { text: f.where }) : ""}`);
       lines.push(...rest.map((line) => `    ${line}`));
     }
   }
-  return lines.length ? lines.join("\n") : "壊れの指摘なし";
+  return lines.length ? lines.join("\n") : t("inv.noBreaks");
 }

@@ -43,7 +43,8 @@ import { randomOf } from "./random.mjs";
 import { actOf, choiceOf, masked, shapeHash } from "./replay.mjs";
 import { runTiming } from "./run-timing.mjs";
 import { glance, screenForChoice } from "./screen.mjs";
-import { FORM_NAMES } from "./timing.mjs";
+import { formName } from "./timing.mjs";
+import { t } from "./i18n.mjs";
 
 const isBreak = (finding) => KINDS[finding.kind] === "break";
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
@@ -58,7 +59,7 @@ const originOf = (url) => {
 // 区切りの種類。4 つずつくり返す
 // 段ごとに、くり返す区切りの種類
 const PHASES = [{ kinds: ["fast"] }, { kinds: ["plain", "checked"] }];
-const SEGMENT_NAMES = { fast: "（速い）", plain: "", checked: "（確かめる）" };
+const segmentName = (kind) => (kind === "plain" ? "" : t(`explore.segment.${kind}`));
 
 // DOM の変化を数える見張りを、ページに置いたままにする（読み直しやページの移りのあとも置く）。手の前に数を控え、手のあとに
 // 数が増えていればすぐ次へ進み、増えていなければ、増えるか ms たつまで待つ（Bombadil と同じく、次の出来事を待つ）。
@@ -308,7 +309,7 @@ async function timingOf(app, run, sig) {
   try {
     const [r] = await runTiming(app, { all: undefined }, [run], {});
     if (!r) {
-      return { forms: [], tried: 0, error: "replay --late が道筋を使わなかった" };
+      return { forms: [], tried: 0, error: t("explore.lateUnused") };
     }
     if (r.controlError) {
       return { forms: [], tried: 0, error: r.controlError };
@@ -324,12 +325,12 @@ async function timingOf(app, run, sig) {
 // fast は、見つけたのが速い区切りか。ふつうと確かめる区切りは、落ち着くのを待つ時間（--quiet）が人の速さより短い
 function verdictText(v, fast) {
   if (v.humanPace) {
-    return "人の速さでも出る";
+    return t("explore.v.human");
   }
   if (v.timing?.length) {
-    return `人の速さでは出ないが、返事が遅れると出る（${v.timing.map((form) => FORM_NAMES[form]).join("、")}）`;
+    return t("explore.v.timing", { forms: v.timing.map(formName).join(t("common.listSep")) });
   }
-  return `${fast ? "速いときだけ" : "落ち着くのを待つ時間が短いときだけ"}（${v.timingNote}）`;
+  return t(fast ? "explore.v.fast" : "explore.v.short", { note: v.timingNote });
 }
 
 // 壊れの指摘ごとに、区切りの手を縮め、人の速さでも出るか、返事が遅れると出るかを見る。同じ見分けの指摘と、同じ区切りの
@@ -350,17 +351,17 @@ async function shrinkBreaks(app, browser, runs, o) {
       }
       done.add(sig);
       done.add(at);
-      const where = `区切り ${run.run}${SEGMENT_NAMES[run.fast ? "fast" : "plain"]}の ${f.step} 手目`;
+      const where = t("explore.where", { run: run.run, kind: segmentName(run.fast ? "fast" : "plain"), step: f.step });
       // 例外の呼び出しの並び（記録の stack）。見出しの行のすぐ下に出す
-      const calls = f.stack ? [`    呼び出し: ${f.stack}`] : [];
+      const calls = f.stack ? [`    ${t("explore.calls")}: ${f.stack}`] : [];
       if (f.step === 0) {
-        lines.push(`- ${sig}: ${where}（開いただけで出た）`, ...calls);
+        lines.push(`- ${sig}: ${where}${t("explore.onOpen")}`, ...calls);
         continue;
       }
       const prefix = run.steps.filter((step) => step.step <= f.step);
       const first = await reproduces(app, browser, prefix, sig, pace, o.wait, run.startData);
       if (!first.ok) {
-        lines.push(`- ${sig}: ${where}。同じ ${prefix.length} 手を流し直しても出なかった（その回だけ。縮めない）`, ...calls);
+        lines.push(`- ${sig}: ${where}${t("explore.once", { n: prefix.length })}`, ...calls);
         continue;
       }
       const { items, tries } = await shrink(prefix, async (list) => (await reproduces(app, browser, list, sig, pace, o.wait, run.startData)).ok, o.budget);
@@ -374,15 +375,15 @@ async function shrinkBreaks(app, browser, runs, o) {
       const verdict = { humanPace: (await reproduces(app, browser, items, sig, human, {}, run.startData)).ok };
       if (!verdict.humanPace) {
         if (steps.some((step) => step.detour)) {
-          verdict.timingNote = "寄り道を含むので、replay --late に掛けられない";
+          verdict.timingNote = t("explore.note.detour");
         } else {
-          const t = await timingOf(app, record, sig);
-          verdict.timing = t.forms;
-          verdict.timingNote = t.error ? `replay --late が流れなかった: ${t.error}` : t.tried === 0 ? "通信がなく、返事の遅れでは確かめられない" : "replay --late でも出ない";
+          const late = await timingOf(app, record, sig);
+          verdict.timing = late.forms;
+          verdict.timingNote = late.error ? t("explore.note.lateError", { error: late.error }) : late.tried === 0 ? t("explore.note.noTraffic") : t("explore.note.lateNone");
         }
       }
       shrunk.push({ ...record, shrunk: { from: run.run, step: f.step, pace: run.fast ? "fast" : "plain", finding: sig, tries: tries + 3, ...verdict } });
-      lines.push(`- ${sig}: ${where} → ${items.length} 手に縮めた（${tries + 3} 回流した）。${verdictText(verdict, run.fast)}。記録の回 ${id}`, ...calls);
+      lines.push(`- ${sig}: ${where} → ${t("explore.shrunk", { n: items.length, tries: tries + 3, verdict: verdictText(verdict, run.fast), id })}`, ...calls);
       lines.push(...steps.map((step) => `    ${step.step}. ${step.chosen}`));
     }
   }
@@ -451,7 +452,7 @@ export async function runExplore(app, args, { out } = {}) {
         save(runs);
         const breaks = run.findings.filter(isBreak).length;
         const written = run.steps.filter((step) => step.writes).length;
-        console.log(`区切り ${n}${SEGMENT_NAMES[kind]}${run.startData || run.carried ? "（データを持ち越し）" : ""}${run.carryError ? `（持ち越したデータで開けず、初めのデータで開いた: ${run.carryError}）` : ""}: ${run.steps.length} 手、${run.seconds.toFixed(0)} 秒、書き込み ${written} 手（新しい ${novel.length}）、壊れ ${breaks}${run.error ? `、道具の誤りで止まった: ${run.error}` : ""}`);
+        console.log(t("explore.segmentLine", { n, kind: segmentName(kind), carried: Boolean(run.startData || run.carried), carryError: run.carryError, steps: run.steps.length, seconds: run.seconds.toFixed(0), written, novel: novel.length, breaks, error: run.error }));
         if (run.steps.length === 0 && (run.error || sizes[kind] === 0)) {
           break;
         }
@@ -461,21 +462,21 @@ export async function runExplore(app, args, { out } = {}) {
     const rate = (list) => {
       const n = list.reduce((sum, r) => sum + r.steps.length, 0);
       const s = list.reduce((sum, r) => sum + r.seconds, 0);
-      return `${n} 手（1 秒に ${s ? (n / s).toFixed(1) : "-"} 手）`;
+      return t("explore.rate", { n, perSecond: s ? (n / s).toFixed(1) : "-" });
     };
-    console.log(`\n${runs.length} 区切り、${used} 手、${Math.round(seconds)} 秒。速い区切り ${rate(runs.filter((r) => r.fast))}、ほかの区切り ${rate(runs.filter((r) => !r.fast))}。手のあとの画面の形 ${shapes.size} 種`);
-    console.log(`新しい書き込みを含む区切り（replay --late が使う）: ${runs.filter((r) => r.novel).length}`);
+    console.log(`\n${t("explore.total", { segments: runs.length, steps: used, seconds: Math.round(seconds), fast: rate(runs.filter((r) => r.fast)), other: rate(runs.filter((r) => !r.fast)), shapes: shapes.size })}`);
+    console.log(t("explore.novel", { n: runs.filter((r) => r.novel).length }));
     console.log(`${breakTally(runs)}\n${breakReport(runs)}`);
     const { shrunk, lines } = budget > 0 ? await shrinkBreaks(app, browser, runs, { wait, fastWait, budget }) : { shrunk: [], lines: [] };
     if (lines.length) {
-      console.log(`\n縮めた壊れ:\n${lines.join("\n")}`);
+      console.log(`\n${t("explore.shrunkHead")}:\n${lines.join("\n")}`);
     }
     result = { runs: [...runs, ...shrunk], breaks: runs.flatMap((r) => r.findings.filter(isBreak)) };
   } finally {
     await browser.close();
     save(result?.runs ?? runs);
     if (file) {
-      console.log(`記録: ${file}`);
+      console.log(`${t("common.record")}: ${file}`);
     }
   }
   return result;

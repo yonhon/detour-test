@@ -23,12 +23,13 @@ test("名前のない部品は、画面（数字と ID を伏せる）・役割�
 test("押し損ねのわけを、待ち切れの理由で分ける", () => {
   assert.equal(failReason("ok"), null);
   assert.equal(failReason("tool-miss"), null);
-  assert.equal(failReason("failed: Timeout / - <div> intercepts pointer events"), "ほかの部品が上に重なっていた");
-  assert.equal(failReason("failed: Timeout / - element is not visible"), "見えていなかった");
-  assert.equal(failReason("failed: Timeout"), "そのほか");
-  assert.equal(failReason("failed: locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element"), "入れられない部品だった");
-  assert.equal(failReason("failed: locator.fill: Error: Cannot type text into input[type=number]"), "値が欄に合わない");
-  assert.equal(failReason('failed: 選べる項目にない値 "Milk"（All、Fridge）'), "値が欄に合わない");
+  assert.equal(failReason("failed: Timeout / - <div> intercepts pointer events"), "covered");
+  assert.equal(failReason("failed: Timeout / - element is not visible"), "invisible");
+  assert.equal(failReason("failed: Timeout"), "other");
+  assert.equal(failReason("failed: locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element"), "notEditable");
+  assert.equal(failReason("failed: locator.fill: Error: Cannot type text into input[type=number]"), "mismatch");
+  assert.equal(failReason('failed: 選べる項目にない値 "Milk"（All、Fridge）'), "mismatch");
+  assert.equal(failReason('failed: "Milk" is not one of the options (All, Fridge)'), "mismatch");
 });
 
 test("値が欄に合わない手は、押し損ねに数えず、別に知らせる", () => {
@@ -56,7 +57,7 @@ test("surveyTally は、画面の種類・名前のない部品・押し損ね�
   assert.equal(t.unnamed[0].steps, 2);
   assert.equal(t.unnamedShare, 2 / 42);
   assert.equal(t.failed, 1);
-  assert.deepEqual(t.failReasons, [["ほかの部品が上に重なっていた", 1]]);
+  assert.deepEqual(t.failReasons, [["covered", 1]]);
   assert.equal(t.toolMiss, 1);
   assert.deepEqual(t.toolMissSamples, ['tap [e9] button "B"']);
   assert.deepEqual(t.alwaysCovered, [{ label: 'button "Unpin"', steps: 3, present: 3 }]);
