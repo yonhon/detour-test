@@ -101,7 +101,7 @@ node detour.mjs replay         --app grocy trials/grocy/runs/<記録>.json --lat
 - `test/`: 上の部品のテスト（Jev は呼ばない。`jev.test.mjs` は偽の fetch を使う）。`compare-core.test.mjs` は field_plan の `tests/compare-core.test.mjs`。
 - `trials/actual/`: Actual Budget の作り物の家計簿での試し。アプリの部品は `app.mjs`、目的（文、値、判定、判定を確かめる手順）は `goals.mjs`。最初の試し（`trial.cjs`。候補を 1 問に並べ、木をそのまま渡した）は、今の `scenario` に置き換わったので、2026-12-16 に外した。
 - `trials/grocy/`: Grocy（家の食品と在庫の管理）の demo モードでの試し。Docker のコンテナを `app.mjs` が立ち上げ、回ごとに DB を書き戻す。目的は g1〜g5（`goals.mjs`）。`named.mjs` は、名前のない欄とボタンに、アプリが持っている文字で名前を補った版（`trials/grocy/README.md`）。
-- `trials/field_plan/`: field_plan（畑の計画と作業の記録）のローカルの保存での試し。field_plan の `app/` を配り、field_plan のテストの作り物のデータで開く。目的は g1〜g4（`goals.mjs`。`trials/field_plan/README.md`）。
+- field_plan（畑の計画と作業の記録）の部品は、field_plan のリポジトリの `tests/detour/` にある（2026-12-16 に `trials/field_plan/` から移した。実際に使う形の例）。試しの経過は `docs/report-2026-12-15-field_plan-trial-log.md`、結果のまとめは `docs/report-2026-12-16-field_plan-trials.md`。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。
 
@@ -144,12 +144,12 @@ e2e から取り入れたものと、その前後の結果は `docs/report-2026-
 30. ~~返事の時期の確かめで、書いた行の中身も比べる。~~（2026-12-13。行の数だけでは、保存が途中で切れて中身だけが違う壊れを見逃す。対照の 2 回で同じだった欄だけを比べ、中身の書き換えだけの押す手も試す。始めの画面が記録と違っても対照を 2 回流す。Grocy では指摘は前と同じで、誤りは出なかった。家事の担当者のくじのように回ごとに違う中身もあるので、中身だけの違いは確かめ直す（`data-unsteady`）。`trials/grocy/README.md` の「書いた行の中身も比べる」）
 31. ~~これまでの手当てを一覧にし、まだ当たっていない画面の作りを作り物のページで確かめる。~~（2026-12-13。下の「これまでの手当て」と「画面の作りの確かめ」。27 ページのうち 13 が通り、道具の穴の 8 つを直して 21 に。直さないと決めた 6 つも含めて `test/patterns.test.mjs` で見る）
 32. ~~Grocy で Bombadil と比べる。~~（2026-12-13。10 分を 3 回。detour が見つけた例外 2 つと数が 1 に戻るバグは、どれも見つからなかった。Bombadil はログアウトの 500 を見つけた（detour のでたらめは押さなかった）。広く速く押すのは Bombadil、決まった値を打つ壊れと返事の時期の壊れは detour。`trials/grocy/README.md` の「Bombadil と比べる」）
-33. ~~field_plan で下見と目的の判定。~~（2026-12-13。道具を直さずに通った。判定の確かめは 4 目的とも指摘なし、下見は 75 手で押し損ね 0。`trials/field_plan/README.md`）
-34. ~~field_plan で Jev とでたらめ。~~（2026-12-13。`showModal()` の窓を読み違える道具の穴を 1 つ直した。Jev は g1 を 2 回中 1 回だけ届き、g2〜g4 は 2 回とも同じ所で止まった。`trials/field_plan/README.md` の「段 2」）
-35. ~~field_plan で返事の時期の確かめ（手元の Supabase）。~~（2026-12-13。API が別の出どころのアプリのために `apiOrigins` を足した。Jev の 5 つの道筋で、開始日のない区画の作業を保存すると日程と圃場図の一覧が例外で落ちる field_plan の不具合が見つかった（返事の時期ではなく、データで起きる）。`trials/field_plan/README.md` の「段 3」）
-36. ~~field_plan で Bombadil と比べる。~~（2026-12-13。Grocy と逆に、Bombadil だけが例外を見つけた（10 分 × 2 回で 5 種類。入力の窓のタブの切り替えの確かめと戻るの重なり）。detour のでたらめは 20 回あまりで 0。押し方の順番だけで起きる壊れは Bombadil、決まった値・返事の時期・分かりにくさは detour。`trials/field_plan/README.md` の「段 4」）
-37. ~~field_plan で、目的の始めの場所から Jev を流す。~~（2026-12-13。目的に `start` を足し、閉じた `<select>` の項目を押せるように直した。g4 は日程のタブから始めれば 2 回とも 2 手で届いた。g1〜g3 は始めの場所を変えても止まり、止まった所は場所の中の部品（作業時間の機能との取り違え、作物名のボタン、品目の畝を全部選ぶチェックボックス）。`trials/field_plan/README.md` の「段 2b」）
-38. ~~Bombadil に倣って広く探す（`fuzz`）を足し、その記録を `replay --late` に渡す。~~（2026-12-13。field_plan で 10 分に 1,279 手、例外 0（Bombadil は約 11,000 手で 5 種類）。出た壊れの指摘は、どれも道具か部品の誤りで、直した。手元の Supabase の版の 9 区切りで `replay --late` が動いた。`trials/field_plan/README.md` の「段 5」）
+33. ~~field_plan で下見と目的の判定。~~（2026-12-13。道具を直さずに通った。判定の確かめは 4 目的とも指摘なし、下見は 75 手で押し損ね 0。`docs/report-2026-12-15-field_plan-trial-log.md`）
+34. ~~field_plan で Jev とでたらめ。~~（2026-12-13。`showModal()` の窓を読み違える道具の穴を 1 つ直した。Jev は g1 を 2 回中 1 回だけ届き、g2〜g4 は 2 回とも同じ所で止まった。`docs/report-2026-12-15-field_plan-trial-log.md` の「段 2」）
+35. ~~field_plan で返事の時期の確かめ（手元の Supabase）。~~（2026-12-13。API が別の出どころのアプリのために `apiOrigins` を足した。Jev の 5 つの道筋で、開始日のない区画の作業を保存すると日程と圃場図の一覧が例外で落ちる field_plan の不具合が見つかった（返事の時期ではなく、データで起きる）。`docs/report-2026-12-15-field_plan-trial-log.md` の「段 3」）
+36. ~~field_plan で Bombadil と比べる。~~（2026-12-13。Grocy と逆に、Bombadil だけが例外を見つけた（10 分 × 2 回で 5 種類。入力の窓のタブの切り替えの確かめと戻るの重なり）。detour のでたらめは 20 回あまりで 0。押し方の順番だけで起きる壊れは Bombadil、決まった値・返事の時期・分かりにくさは detour。`docs/report-2026-12-15-field_plan-trial-log.md` の「段 4」）
+37. ~~field_plan で、目的の始めの場所から Jev を流す。~~（2026-12-13。目的に `start` を足し、閉じた `<select>` の項目を押せるように直した。g4 は日程のタブから始めれば 2 回とも 2 手で届いた。g1〜g3 は始めの場所を変えても止まり、止まった所は場所の中の部品（作業時間の機能との取り違え、作物名のボタン、品目の畝を全部選ぶチェックボックス）。`docs/report-2026-12-15-field_plan-trial-log.md` の「段 2b」）
+38. ~~Bombadil に倣って広く探す（`fuzz`）を足し、その記録を `replay --late` に渡す。~~（2026-12-13。field_plan で 10 分に 1,279 手、例外 0（Bombadil は約 11,000 手で 5 種類）。出た壊れの指摘は、どれも道具か部品の誤りで、直した。手元の Supabase の版の 9 区切りで `replay --late` が動いた。`docs/report-2026-12-15-field_plan-trial-log.md` の「段 5」）
 
 ### これから
 
@@ -229,7 +229,7 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 
 ### 確かめの感度
 
-確かめが本当に壊れを指摘するかは、壊れを仕込んだアプリで見る（判定の確かめの惜しい手順に当たる）。field_plan では、アプリのソースに差分を当てず、`trials/field_plan/app.mjs` が配るファイルを、壊れを仕込む回だけ書き換える（`trials/field_plan/faults.mjs`）。
+確かめが本当に壊れを指摘するかは、壊れを仕込んだアプリで見る（判定の確かめの惜しい手順に当たる）。field_plan では、アプリのソースに差分を当てず、部品（field_plan の `tests/detour/app.mjs`）が配るファイルを、壊れを仕込む回だけ書き換える（`tests/detour/faults.mjs`）。
 
 | 壊れ | 仕込み | 指摘されるはずの種類 |
 |---|---|---|
@@ -240,10 +240,10 @@ field_plan は、アプリの見本（model）で操作の後のデータを見�
 | `save-failed` | 作業の記録の保存が失敗する（アプリは拾って窓に出す） | `app-error` |
 
 ```
-node detour.mjs verify faults --app trials/field_plan/app.mjs [--faults reload-data,undo-wrong]
+node detour.mjs verify faults --app <field_plan>/tests/detour/app.mjs [--faults reload-data,undo-wrong]
 ```
 
-- 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。仕込む所が見つからなければ（アプリのコードが変わったとき）止まる。5 つとも指摘された（`trials/field_plan/generalized-tests.md` の 3.10・3.11）。
+- 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。仕込む所が見つからなければ（アプリのコードが変わったとき）止まる。5 つとも指摘された（`docs/report-2026-12-16-field_plan-trials.md` の 3.10・3.11）。
 - 寄り道つき Jev が壊れに行き当たるかは、`node detour.mjs chaos --app <アプリ> --fault 名前` で見る。
 - 5xx は、まだ仕込めていない（確かめていない）。
 - 2026-12-12 から 2026-12-16 までは、Actual のソースに差分を当てて仕込んでいた（`trials/actual/README.md` の「結果 9」）。差分は Actual のコードを含むので、リポジトリから外した（`THIRD_PARTY_NOTICES.md`）。
@@ -280,7 +280,7 @@ node detour.mjs fuzz --app <アプリ> [--minutes 10] [--steps 上限] [--settle
   数の境目の値を、日付の欄には主に日付を打つ。打つ手の 2 割は、欄を空にせず今の値のうしろに足して打つ。
 - 部品の選び方: 半分の手は、画面の押せる部品から等しい確率で選ぶ。残りの半分は、その探索で選んだ回数が少ない部品ほど重くする
   （重みは 1/√(1+回数)。回数は画面の場所・役割・名前ごとに、区切りをまたいで数える）。たまにしか出ない切り替えに行きやすくする。
-  毎回重くすると、同じ部品をくり返し押して起きる壊れが出にくくなった（`trials/field_plan/README.md`）。
+  毎回重くすると、同じ部品をくり返し押して起きる壊れが出にくくなった（`docs/report-2026-12-15-field_plan-trial-log.md`）。
 - 続けて打つ: 前の手で打った欄がまだあれば、3 割で同じ欄に足して打つ（Bombadil の打ち方に近く、数の欄の桁がつながる）。
   区切りで開き直したときと、寄り道のあとは、打った欄を忘れる。
 - 段: 先に速い区切りだけを `--minutes` 分（既定 10。Bombadil の 10 分と比べられる）、そのあと、ふつうの区切りと確かめる区切りを

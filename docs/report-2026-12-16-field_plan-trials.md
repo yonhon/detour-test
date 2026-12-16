@@ -1,5 +1,7 @@
 # field_plan のテストを汎用にして、field_plan で試した結果
 
+> **2026-12-13〜16 の記録。もう更新しない。** もとは `trials/field_plan/generalized-tests.md` だった。field_plan を試す部品は、2026-12-16 に field_plan のリポジトリの `tests/detour/` に移し、ここからは消した。下のコマンドの `trials/field_plan/` のパスは、その時点のもの。今の基準は field_plan の `docs/jev-runs.md` にある。段ごとの経過は [report-2026-12-15-field_plan-trial-log.md](report-2026-12-15-field_plan-trial-log.md)。
+
 ## この文書の位置づけ
 
 このリポジトリー（detour-test）は、field_plan で実装済みのテストを、ほかのアプリにも使える汎用の形にするためのもの。field_plan のテストは、field_plan の作り（画面の要約、操作の候補、データの見本）に合わせて書いてある。detour-test は、アプリのことを知らずに、画面の読み上げの木だけを見て同じことを行う。
@@ -52,7 +54,7 @@ detour-test の運用（いつ、どの構成で流すか）は、`docs/getting-
 
 コマンドを `scenario` などに組み替えたあと（e237159）、field_plan で `scenario`、`chaos`、`fuzz` を流した。
 
-- field_plan: c8008b1（2026-12-12。同じフォルダーの `README.md` の段 2・段 2b と同じ版。以下の「段 2」「段 2b」は、その節のこと）。ローカルの保存で、field_plan のテストの作り物のデータで開く（この文書と同じフォルダーの `README.md` の「動かし方」）。
+- field_plan: c8008b1（2026-12-12。[試しの経過](report-2026-12-15-field_plan-trial-log.md)の段 2・段 2b と同じ版。以下の「段 2」「段 2b」は、その節のこと）。ローカルの保存で、field_plan のテストの作り物のデータで開く（この文書と同じフォルダーの `README.md` の「動かし方」）。
 - 目的（scenario と chaos）: g1〜g4（圃場図から始める）と g1s〜g4s（目的の始めの場所から始める）の 8 つ。どちらも 1 回ずつ、上限 25 手。fuzz は目的を持たない。
 - 記録は `runs/` に置く（git に入れない）。
 

@@ -74,7 +74,7 @@ export function failureLines(tree, pattern) {
 }
 
 // アプリが拾って画面で知らせる失敗を、壊れ（app-error）として見張りに渡す。拾われない例外にならないので、ほかの確かめでは
-// 見えない（2026-12-16、field_plan の #17 と、仕込んだ保存の失敗。trials/field_plan/generalized-tests.md の 3.10・3.11）。
+// 見えない（2026-12-16、field_plan の #17 と、仕込んだ保存の失敗。docs/report-2026-12-16-field_plan-trials.md の 3.10・3.11）。
 // 画面を読むたびに（src/screen.mjs の readScreen）、合う行が前に読んだときになければ渡す。窓が開いているときは窓の中だけを
 // 読むので、窓の後ろに出ていた行は、窓のない画面を読んで消えていたときにだけ忘れる（窓を閉じるたびに数え直さない）
 export function watchFailures(page, pattern) {

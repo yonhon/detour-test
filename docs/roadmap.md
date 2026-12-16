@@ -23,7 +23,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の壊れの仕込みもなくした（壊れの確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
-- **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的（今の `trials/field_plan/`）は、field_plan のリポジトリに移し、field_plan が持つ。
+- **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的は、field_plan のリポジトリ（`tests/detour/`）に移し、field_plan が持つ（2026-12-16）。
 - **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65.0 と 1.66.0）。
 - **段 2 の作り**（2026-12-16）:
   - 置き場所は field_plan の `tests/detour/`（`app.mjs`・`goals.mjs`・`store.mjs`・`faults.mjs`）。そこに専用の `package.json` を置き、detour-test を `devDependencies` に入れる（field_plan の `mutation/` と同じく、一番上に `package.json` を置かない）。段 6 までは手元の detour-test を指す（`file:../../../detour-test`）。始めのデータと記録の読み方は、部品の中に持たせる。
@@ -76,17 +76,17 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` の通しテスト・jev-lint・`docs/e2e-runs.md`）に従う。
 
-- [ ] field_plan に detour-test を開発用の部品として入れる（npm に出すまでは、パスか git の URL）
-- [ ] `trials/field_plan/` の部品と目的（`app.mjs`・`goals.mjs`・`store.mjs`・`faults.mjs`）を field_plan に移す（置き場所は field_plan で決める。例: `tests/detour/`）。始めのデータと記録の読み方を、部品の中に持たせる
-- [ ] 比べ・`*-goal` が扱っていて、今の目的にない場面の目的と目印を足す: 工程の計画で作付を作る・消す・並べ直す・品目を選び直す（`planting-*`）、作付と記録を混ぜる（`mixed-*`）
-- [ ] `verify goals`・`verify faults` を通す
-- [ ] 基準を取る: `scenario --runs 3`（見回す・見回さない）、`chaos --runs 3`、`fuzz`。field_plan の `docs/jev-runs.md` を、detour-test の基準に置き換える
-- [ ] `tests/e2e/random.test.mjs` の代わりを決めて入れる（決めていないこと）
-- [ ] `tests/random/`、`tests/compare-core.test.mjs`、`tests/e2e/random.test.mjs` を消す（git の履歴から戻せる。消す前に、消すファイルを示して OK をもらう）
-- [ ] field_plan の文書と決まりを直す: `AGENTS.md`（100・101 行目の乱数のテストと Jev の比べの決まり）、`docs/development.md` の「操作を乱数で選んで流す」と「Jev に次の手を選ばせて比べる」、`docs/jev-runs.md`、`docs/ui-brushup.md`、`.github/perf-check.md`（1 月・7 月の点検）。`tests/doc-links.test.mjs` が通るか
-- [ ] 通しテストの中のコメントで、見つけたテストとして `tests/random/...` を挙げている所（`edit-undo`・`log-dialog`・`process-editor`）を、どう残すか決めて直す
+- [x] field_plan に detour-test を開発用の部品として入れる（`tests/detour/package.json`。`file:../../../detour-test`）
+- [x] `trials/field_plan/` の部品と目的を field_plan の `tests/detour/` に移す。始めのデータ（`seed.mjs`）と記録の読み方を、部品の中に持たせる
+- [x] 工程の計画と、作付と記録を混ぜる場面の目的 g5〜g10 と目印を足す。品目「別の菜」（マルチあり）を足す
+- [x] `verify goals`（14 目的）・`verify faults`（5 つ）を通す
+- [x] 基準を取る: `scenario --runs 3`（見回しあり 19/42、なし 7/42）、`chaos --runs 3`（14/42）。field_plan の `docs/jev-runs.md` を置き換えた。g5・g6・g8〜g10 は 0/9（作付の入口「＋ 作業を入力」を Jev が結び付けない。そのまま基準にした）
+- [x] `tests/e2e/random.test.mjs` の代わりに `tests/e2e/fuzz.test.mjs`（20 秒、種は毎回変える）。開いている Issue（#15〜#17、#20）で 4 回に 1 回ほど落ちるが、field_plan の直しを公開まで止めているので、除けずに入れた
+- [x] `tests/random/`、`tests/compare-core.test.mjs` を消す（field_plan 233651a）
+- [x] field_plan の文書と決まりを直す（AGENTS.md、development.md、jev-runs.md、ui-brushup.md、decisions.md、perf-check.md）
+- [x] 通しテストのコメントは、日付と経緯を残し、パスを外す
 - [ ] グローバルの `CLAUDE.md` の TypeSafe のキーの決まり（`strip-compare.mjs` などを名指ししている）を直す案を出し、本人が直す
-- [ ] detour-test 側: `trials/field_plan/` の扱い（決めていないこと）
+- [x] detour-test 側: `trials/field_plan/` を片付ける。経過の記録は `docs/report-2026-12-15-field_plan-trial-log.md`、結果は `docs/report-2026-12-16-field_plan-trials.md` に移し、部品と `bombadil/serve.mjs` は消した。手元の `runs/` はごみ箱へ
 
 ### 段 3: 出力の言語の切り替え（D）
 
@@ -128,3 +128,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 1 | `bin`・`files`・`engines`（`>=24`）・`peerDependencies` を整え、`trials/` の固定のパスをなくし、`npm pack` で固めたものが別のフォルダーで動くのを確かめた |
 | 2026-12-16 | 1 | 最初の試し `trials/actual/trial.cjs` を外した。段 1 を終えた |
 | 2026-12-16 | 2 | 段 2 の作り（置き場所、通しテストの fuzz、目的、記録の移し先）を決め、始めた |
+| 2026-12-16 | 2 | field_plan に `tests/detour/` を入れ、`tests/random/` を置き換えた（field_plan 233651a）。基準を取り、field_plan の不具合を Issue にした（#15 に追記、#20）。`trials/field_plan/` を片付けた |

@@ -230,7 +230,7 @@ g2 は「予算の外（off budget）の口座 Trial Wallet を残高 50 で足�
 
 ## 2026-12-12 の結果 9（壊れの確かめの感度）
 
-壊れを仕込む差分（`index.tsx` に 48 行。`localStorage` の `detour-fault` で切り替える）を作った。この差分も Actual のコードを含むので、2026-12-16 にリポジトリから外し、Actual の `faults` もなくした（壊れの確かめの感度は、field_plan の仕込みで見る。`trials/field_plan/generalized-tests.md` の 3.10）。壊れは 4 つ（README.md の「確かめの感度」）。寄り道の確かめを `src/detour.mjs` に移し、`chaos` と `verify faults` で同じ部品を使う。
+壊れを仕込む差分（`index.tsx` に 48 行。`localStorage` の `detour-fault` で切り替える）を作った。この差分も Actual のコードを含むので、2026-12-16 にリポジトリから外し、Actual の `faults` もなくした（壊れの確かめの感度は、field_plan の仕込みで見る。`docs/report-2026-12-16-field_plan-trials.md` の 3.10）。壊れは 4 つ（README.md の「確かめの感度」）。寄り道の確かめを `src/detour.mjs` に移し、`chaos` と `verify faults` で同じ部品を使う。
 
 ### 決まった手順（`verify faults`、約 1 分）
 

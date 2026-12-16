@@ -1,4 +1,6 @@
-# field_plan
+# field_plan での試しの経過（2026-12-13〜15）
+
+> **2026-12-13〜15 の記録。もう更新しない。** もとは `trials/field_plan/README.md` だった。field_plan を試す部品（`trials/field_plan/` の `app.mjs`・`goals.mjs`・`store.mjs`・`faults.mjs`）は、2026-12-16 に field_plan のリポジトリの `tests/detour/` に移し、ここからは消した。下のコマンドの `trials/field_plan/` のパスは、その時点のもの。今の基準は field_plan の `docs/jev-runs.md` にある。結果のまとめは [report-2026-12-16-field_plan-trials.md](report-2026-12-16-field_plan-trials.md)。
 
 3 つ目に試すアプリ。畑の計画と作業の記録（field_plan。本人のアプリで、もとの試しの道具はここで作っていた）。
 detour を field_plan の中の試し（`tests/random/` の乱数の操作と Jev の比べ）に代えられるかを見るために足した。
@@ -108,7 +110,7 @@ Jev は 1 回 $0.012〜0.014）。記録の目的は手数が多いので、手�
 - field_plan の中の比べ（18 本中 18 本）とはまだ同じ物差しではない。あちらは操作の候補を「作業の記録を入れる」のような
   まとまりで渡し、欄の中身はスクリプトが入れる。こちらは部品を 1 つずつ選ぶ。
 
-2026-12-15 に、コマンドを組み替えたあと同じ 8 つの目的を `scenario` と `chaos` で流した結果は [generalized-tests.md](generalized-tests.md)（scenario で g2 が初めて届いた。chaos で壊れはなく、寄り道で作付の詳細に移ると g4s が日程の一覧へ戻れなかった）。同じ日の `fuzz`（12 分）は、例外 4 種類（#17、#18、#19 と同じ形の見込みの削除、その回だけの畝の削除）。同じ日の `fuzz`（12 分）は、例外 4 種類（#17、#18、#19 と同じ形の見込みの削除、その回だけの畝の削除）。
+2026-12-15 に、コマンドを組み替えたあと同じ 8 つの目的を `scenario` と `chaos` で流した結果は [report-2026-12-16-field_plan-trials.md](report-2026-12-16-field_plan-trials.md)（scenario で g2 が初めて届いた。chaos で壊れはなく、寄り道で作付の詳細に移ると g4s が日程の一覧へ戻れなかった）。同じ日の `fuzz`（12 分）は、例外 4 種類（#17、#18、#19 と同じ形の見込みの削除、その回だけの畝の削除）。同じ日の `fuzz`（12 分）は、例外 4 種類（#17、#18、#19 と同じ形の見込みの削除、その回だけの畝の削除）。
 
 ## 段 3: 返事の時期の確かめ（2026-12-13、field_plan c8008b1、手元の Supabase）
 
@@ -202,7 +204,7 @@ Bombadil の手は、押す 7 割、スクロール 2 割、戻る 700 回前後
 
 ## 段 5: 広く探す（fuzz）と replay --late（2026-12-13、field_plan c8008b1）
 
-段 4 で Bombadil が見つけた例外を受けて、detour に `fuzz` を足した（README.md の「広く探す」）。10 分ずつ流した。
+段 4 で Bombadil が見つけた例外を受けて、detour に `fuzz` を足した（detour-test の README.md の「広く探す」）。10 分ずつ流した。
 
 | | 手元の保存 | 手元の Supabase |
 |---|---|---|
@@ -298,7 +300,7 @@ B〜D の起こし方は field_plan の issue 16 に足した。開き直さな�
 ### データを持ち越す（2026-12-14、58b396a）
 
 速い区切りで、開き直してもデータを初めに戻さず、前の区切りの終わりのデータで次を始めるようにした（壊れが出た区切りのあとは
-初めに戻す。README.md の「広く探す」）。Bombadil と同じく 10 分 × 5 回（種 1〜5、順に流した）。
+初めに戻す。detour-test の README.md の「広く探す」）。Bombadil と同じく 10 分 × 5 回（種 1〜5、順に流した）。
 
 | 種 | 手 | 1 秒に | A | null の split |
 |---|---|---|---|---|
