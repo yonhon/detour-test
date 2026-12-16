@@ -1,10 +1,10 @@
 // アプリの部品の決まり。試すアプリごとに trials/<アプリ>/app.mjs が、次の形のオブジェクトを default で出す
-// （README.md の「新しいアプリを足す」）。回し方の本体（src/run-*.mjs）は、これだけを受け取って動く。
+// （README.md の「アプリの部品」）。回し方の本体（src/run-*.mjs）は、これだけを受け取って動く。
 //
 //   要るもの
 //     name         アプリの名前（記録に残す。再生で、別のアプリの記録を取り違えないため）
 //     description  Jev に渡すアプリの説明（1 文。英語）
-//     goals        目的（{ g1: { text, values, reached(page), checks, start } }。src/judge-check.mjs と README.md の「目的の判定を確かめる」）。
+//     goals        目的（{ g1: { text, values, reached(page), checks, start } }。src/judge-check.mjs と README.md の「目的と判定」）。
 //                  start(page) はなくてもよい。fresh で開いたあと、その目的の始めの場所（タブや画面）へ移る手順。scenario・chaos・replay・
 //                  replay --late・verify goals は、どれも fresh のあとにこれを流してから始める（openFor）。
 //                  milestones はなくてもよい。途中の目印 [{ name, check(page) }]（src/milestones.mjs）。Jev には見せない

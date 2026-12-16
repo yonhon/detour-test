@@ -1,4 +1,4 @@
-// 目的の判定（reached）を、決まった手順で確かめた結果を、指摘にまとめる（README.md の「目的の判定を確かめる」）。
+// 目的の判定（reached）を、決まった手順で確かめた結果を、指摘にまとめる（README.md の「目的と判定」）。
 // 1 つの目的の結果の形:
 //   { goal, start: true|false|{error}, reach: true|false|{error}, misses: [{ name, reached: true|false|{error} }] }
 //   start は最初の画面での判定、reach は届く手順の後の判定、misses は惜しい手順ごとの判定。{error} は手順や判定が動かなかったとき

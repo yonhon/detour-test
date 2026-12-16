@@ -1,4 +1,4 @@
-// detour-test の入口（package.json の exports の "."）。アプリの部品（trials/<アプリ>/app.mjs、README.md の「新しいアプリを足す」）を
+// detour-test の入口（package.json の exports の "."）。アプリの部品（trials/<アプリ>/app.mjs、README.md の「アプリの部品」）を
 // 書く人が読むものだけを出す。ここにないものは外から読めない（exports があると、Node はほかのファイルを直接読ませない）。
 // 版を上げるときに形を守るのは、ここに出すものと、アプリの部品の決まり（src/app.mjs の頭）だけ。
 //   watchPage(page)                      fresh の中で、ページを作った直後に見張りを作る（要る）

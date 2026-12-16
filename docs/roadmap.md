@@ -97,10 +97,10 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 
 ### 段 4: 文書を書き直す（A）
 
-- [ ] README.md を、今のコードの説明（使い方、部品の決まり、確かめの一覧）だけにする。経過（「これまでの手当て」、日付つきの結果）は、試しの結果の文書か変更の記録に移す
-- [ ] `docs/getting-started.md` を、field_plan の部品（field_plan のリポジトリにあるもの）を例にして書き直す
-- [ ] 圃場の場所・面積・時期など、作り物のデータでない field_plan の情報を書かない
-- [ ] 文書の中の出力の例を、段 3 のあとの出力に合わせる
+- [x] README.md を、今のコードの説明（できること、入れ方、送るもの、使い方、部品の決まり、確かめの一覧、できないこと）だけにする。経過（済んだもの、これまでの手当て、画面の作りの確かめの結果、field_plan での `fuzz` の結果）は `docs/history.md` に移した（2026-12-16）
+- [x] `docs/getting-started.md` を、field_plan の部品（field_plan のリポジトリにあるもの）を例にして書き直す。一通り試す章は field_plan（DB もサーバーも立てずに流せる）、時間と費用の目安は field_plan で計った値にした。Grocy で計った値と分かったことは外した
+- [x] 圃場の場所・面積・時期など、作り物のデータでない field_plan の情報を書かない（文書とコードを、地名・面積・農園の名前で探して、ないことを確かめた）
+- [x] 文書の中の出力の例を、段 3 のあとの出力に合わせる（field_plan で `verify fit`・`verify goals`・`verify faults`・`replay`・`fuzz` を流し直し、`scenario` の例は基準の記録から今の報告の部品で作り直した）
 
 ### 段 5: 英語の README（C）
 
@@ -114,6 +114,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 - [ ] GitHub のリポジトリを公開にする
 - [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する
 - [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
+- [ ] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた）
 - [ ] （決めたら）Linux・Mac の CI
 
 ## 進捗の記録
@@ -130,3 +131,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 2 | field_plan に `tests/detour/` を入れ、`tests/random/` を置き換えた（field_plan 233651a）。基準を取り、field_plan の不具合を Issue にした（#15 に追記、#20）。`trials/field_plan/` を片付けた |
 | 2026-12-16 | 2 | グローバルの CLAUDE.md のキーの決まりを直し、段 2 を終えた |
 | 2026-12-16 | 3 | 出力を英語と日本語で切り替えられるようにした（`--lang`、`DETOUR_LANG`、OS の言語）。field_plan の `verify goals` を英語で流して確かめた。段 3 を終えた |
+| 2026-12-16 | 4 | README.md を今のコードの説明だけにし、経過を `docs/history.md` に移した。`docs/getting-started.md` を field_plan を例に書き直した。段 4 を終えた |
