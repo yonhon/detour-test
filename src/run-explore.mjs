@@ -36,7 +36,7 @@ import { perform } from "./act.mjs";
 import { apiOriginsOf, appInfo, canCarry, openFor, snapshotOf } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText } from "./decide.mjs";
-import { pickDetour, runDetour } from "./detour.mjs";
+import { navOf, pickDetour, runDetour } from "./detour.mjs";
 import { isWrite, markNovel, newMemo, pickAction, shrink, signatureOf, valuePool } from "./explore.mjs";
 import { KINDS, breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { randomOf } from "./random.mjs";
@@ -160,9 +160,6 @@ function countWrites(page, extra) {
   };
 }
 
-// 戻る・進むの行き先があるか（Chrome の Navigation API。同じ出どころの行き先だけを数える）
-const navOf = (page) =>
-  page.evaluate(() => (window.navigation ? { back: navigation.canGoBack, forward: navigation.canGoForward } : { back: history.length > 1, forward: false })).catch(() => ({ back: false, forward: false }));
 
 // 区切りを 1 つ流す。返すのは記録の回の形（src/run-trial.mjs と同じ。driver は fuzz、goal は null）
 async function segment(app, browser, n, o) {
@@ -211,9 +208,9 @@ async function segment(app, browser, n, o) {
     for (let step = 1; step <= o.limit && Date.now() < o.deadline; step += 1) {
       const before = screen.hash;
       if (checked && o.random() < o.detourRate) {
-        // 寄り道の random の手が打つ値は、目的の値（src/decide.mjs の actionSpace）
+        // 寄り道の random の手は、速い区切りと同じ選び方（src/explore.mjs の pickAction）。cancel の押す手は actionSpace から
         const space = actionSpace(screen, o.pool);
-        const pick = await pickDetour(app, page, screen, space, lastChange, o.random);
+        const pick = await pickDetour(app, page, screen, space, lastChange, o.random, { memo: o.memo, pool: o.pool });
         const act = pick.choice ? actOf(pick.choice, screen.elements) : undefined;
         const d = await runDetour(page, app, screen, pick, data, lastChange);
         data = d.data;

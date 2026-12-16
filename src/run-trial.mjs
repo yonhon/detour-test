@@ -20,6 +20,7 @@ import { appInfo, capabilityNote, goalIdsOf, hasUndo, lookAroundOf, openFor, sna
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, changeNote, chooseWithJev, flatActions } from "./decide.mjs";
 import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
+import { newMemo } from "./explore.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
@@ -83,6 +84,8 @@ export async function runTrial(app, args, { out }) {
     }
     // 途中の目印（src/milestones.mjs）。始めの画面と、手のあとの画面ごとに調べる
     const marks = milestoneTracker(goal);
+    // 寄り道のでたらめの手の覚え（src/explore.mjs の newMemo。部品を選んだ回数と、前に打った欄）。回ごとに持つ
+    const detourMemo = newMemo();
     await marks.update(0, page);
     let lastChange = null; // 直前のデータの変更（元に戻すの確かめに使う）
     let result = "limit";
@@ -109,7 +112,7 @@ export async function runTrial(app, args, { out }) {
           // 寄り道は、行き詰まりの数には入れない。Jev には、直前の操作として見せる（画面が変わったわけが分かるように）
           const shown = screen;
           const before = screen.hash;
-          const pick = await pickDetour(app, page, screen, space, lastChange, random);
+          const pick = await pickDetour(app, page, screen, space, lastChange, random, { memo: detourMemo });
           // 再生できる形（src/replay.mjs）。対象の順番は、選んだ画面の要素の表で数える
           const act = pick.choice ? actOf(pick.choice, screen.elements) : undefined;
           const d = await runDetour(page, app, screen, pick, data, lastChange);

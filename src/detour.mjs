@@ -5,6 +5,7 @@
 import { perform } from "./act.mjs";
 import { hasUndo, snapshotOf } from "./app.mjs";
 import { actionText, flatActions } from "./decide.mjs";
+import { newMemo, pickAction, valuePool } from "./explore.mjs";
 import { cancelFindings, diffSnapshots, reloadFindings, undoFindings } from "./invariants.mjs";
 import { settle } from "./screen.mjs";
 
@@ -48,13 +49,20 @@ export async function cancelCheck(page, app, before, beforeScreen, open, label) 
   return { findings, cancelled, screen, data };
 }
 
+// 戻る・進むの行き先があるか（Chrome の Navigation API。同じ出どころの行き先だけを数える）
+export const navOf = (page) =>
+  page.evaluate(() => (window.navigation ? { back: navigation.canGoBack, forward: navigation.canGoForward } : { back: history.length > 1, forward: false })).catch(() => ({ back: false, forward: false }));
+
 // 寄り道を選ぶ（src/run-trial.mjs の detour の動かし手と、src/run-explore.mjs の確かめる区切り）。行うのは src/detour.mjs の runDetour。
-//   random: でたらめの手を 1 つ（field_plan の *-goal の寄り道に当たる）
+//   random: でたらめの手を 1 つ。fuzz と同じ選び方（src/explore.mjs の pickAction。境目の値、欄の種類に合う値、同じ欄への
+//           打ち足し、あまり押していない部品の重み、戻る・進む）。目的の値だけを打っていた版では、field_plan の chaos の寄り道
+//           38 手で壊れは 0、fuzz で見つかった例外（数の欄の大きな数、戻る、日付の片方だけ）は、どれも起こせなかった（2026-12-16）
 //   reload: 読み直す（窓が開いていないときだけ）
 //   undo:   元に戻してやり直す（アプリに元に戻すキーとデータの写しがあり、直前の変更があり、入力欄にいないときだけ）
 //   cancel: でたらめに押して、窓が開いたら Escape で閉じる
-// 返すのは { kind, choice }（choice は random と cancel のときだけ）
-export async function pickDetour(app, page, screen, space, lastChange, random) {
+// 返すのは { kind, choice }（choice は random と cancel のときだけ）。options の memo は回のあいだ持つ fuzz の覚え（newMemo。
+// 部品を選んだ回数と、前に打った欄）、pool は打つ値の候補（既定は全部の目的の values）
+export async function pickDetour(app, page, screen, space, lastChange, random, { memo = newMemo(), pool = valuePool(app) } = {}) {
   const inInput = await page.evaluate(() => {
     const el = document.activeElement;
     return Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable));
@@ -72,6 +80,12 @@ export async function pickDetour(app, page, screen, space, lastChange, random) {
   const kind = kinds[Math.floor(random() * kinds.length)];
   if (kind === "reload" || kind === "undo") {
     return { kind };
+  }
+  if (kind === "random") {
+    const choice = pickAction(random, screen, await navOf(page), pool, memo);
+    if (choice) {
+      return { kind, choice };
+    }
   }
   const targets = kind === "cancel" ? space.targets.tap.map((target) => ({ op: "tap", target })) : flatActions(space);
   return { kind, choice: targets[Math.floor(random() * targets.length)] };
