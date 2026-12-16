@@ -442,7 +442,7 @@ export async function runTiming(app, args, records, { out, quiet } = {}) {
   if (out) {
     const file = join(out, `timing-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
     writeFileSync(file, JSON.stringify({ app: info, forms: [...forms], results }, null, 2));
-    console.log(`${t("common.record")}: ${file}`);
+    console.log(t("common.record", { file }));
   }
   return results;
 }

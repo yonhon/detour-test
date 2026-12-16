@@ -476,7 +476,7 @@ export async function runExplore(app, args, { out } = {}) {
     await browser.close();
     save(result?.runs ?? runs);
     if (file) {
-      console.log(`${t("common.record")}: ${file}`);
+      console.log(t("common.record", { file }));
     }
   }
   return result;

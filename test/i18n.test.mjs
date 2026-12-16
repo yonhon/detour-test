@@ -88,3 +88,22 @@ test("英語にすると、報告の言葉に日本語が出ない", () => {
   assert.match(texts[3], /Why actions failed: another element was on top of it 1/);
   assert.match(texts[3], /Actions whose value did not fit the field: 1/);
 });
+
+// src の中の t("名前") と msg("名前") を読み、名前が一覧にあるか、差し込む値の要る文を値なしで呼んでいないかを見る
+// （2026-12-16、記録の行が「記録: undefined: …」と出ていた）。名前を組み立てる呼び方（t(`…${x}`)）は見ない
+test("src の中で引く名前は一覧にあり、差し込む値の要る文を値なしで呼ばない", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("../src/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".mjs"));
+  const missing = [];
+  const bare = [];
+  for (const f of files) {
+    const text = readFileSync(new URL(f, dir), "utf8");
+    for (const [, key, rest] of text.matchAll(/\b(?:t|msg)\("([\w.-]+)"(\)|,)/g)) {
+      if (!Object.hasOwn(LANGS.ja, key)) missing.push(`${f}: ${key}`);
+      else if (rest === ")" && typeof LANGS.ja[key] === "function") bare.push(`${f}: ${key}`);
+    }
+  }
+  assert.deepEqual(missing, [], "一覧にない名前");
+  assert.deepEqual(bare, [], "値なしで呼んでいる");
+});
