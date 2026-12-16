@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { watchPage } from "../../src/invariants.mjs";
+import { FAULTS, faultedSource, faultsReady } from "./faults.mjs";
 import { GOALS } from "./goals.mjs";
 import { DB, FIELD_PLAN, LOCAL_KEY, db, localSupabase, read } from "./store.mjs";
 
@@ -98,8 +99,8 @@ export async function dump(page) {
 }
 
 // 新しい文脈で、作り物のデータ（data があれば、dump が返したデータ）を入れてから開く。init は、ページを開くたびにアプリの前に
-// 流すスクリプト
-export async function fresh(browser, { init, data } = {}) {
+// 流すスクリプト。fault を渡すと、その壊れを仕込んだファイルを配る（faults.mjs）
+export async function fresh(browser, { init, data, fault } = {}) {
   const base = await origin();
   const allowed = [base, ...apiOrigins()];
   if (DB) {
@@ -112,6 +113,16 @@ export async function fresh(browser, { init, data } = {}) {
   // 止める（止めないと 503 を返し、壊れの指摘になる。2026-12-13、explore で 55 件）
   const local = (url) => allowed.includes(url.origin) && !url.pathname.startsWith("/functions/");
   await context.route("**/*", (route) => (local(new URL(route.request().url())) ? route.fallback() : route.abort()));
+  if (fault) {
+    const faulted = faultedSource(fault);
+    if (!faulted) {
+      throw new Error(`壊れ ${fault} を仕込めません（faults.mjs の find が field_plan の app/ にない）`);
+    }
+    // あとに足した経路が先に効く
+    await context.route(`${base}/${faulted.file}`, (route) =>
+      route.fulfill({ status: 200, contentType: TYPES[".js"], headers: { "cache-control": "no-store" }, body: faulted.text }),
+    );
+  }
   if (init) {
     await context.addInitScript(init);
   }
@@ -153,5 +164,7 @@ export default {
   version,
   // fresh が開くたびに作り物のデータを入れ直す（ブラウザーの保存は localStorage に、手元の Supabase は db.seed で表を入れ替える）
   resets: true,
+  faults: FAULTS,
+  faultsReady,
   ...(DB ? { apiOrigins } : { dump }),
 };

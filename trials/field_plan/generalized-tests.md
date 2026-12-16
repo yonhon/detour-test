@@ -459,3 +459,54 @@ TYPESAFE_API_KEY=... node detour.mjs chaos --app trials/field_plan/app.mjs --run
 - 寄り道なしより届かないのは、寄り道全体（1 回あたり約 4.6 回、手の 3 割）のためで、手の選び方の差ではない（どちらの手でも同じだけ下がった）。下がったのは g2s・g4s・g2 で、寄り道のあとのどこで迷ったかは、まだ一回ずつ見ていない。
 - g3 は、寄り道の有無にかかわらず、日程の「＋ 作業を追加」（計画の作業）に入り、#17 の窓に当たる。実績の記録の窓は開かないので、目印は 0 になる（数え方の誤りではない）。
 - field_plan では、でたらめの寄り道が打つ回が少なく（33 回のうち 2 回）、値の選び方の差が出にくい。打つ欄の多いアプリでは差が出るかもしれない。
+
+### 3.10 壊れの確かめの感度（`verify faults` と、壊れを仕込んだ chaos）
+
+Actual と同じ形で、field_plan に壊れを仕込んだ（`trials/field_plan/faults.mjs`）。field_plan のリポジトリは変えず、`app.mjs` の `fresh` が `fault` を渡されたときだけ、配るファイルの 1 か所を書き換えて配る。書き換える所が見つからない（field_plan のコードが変わった）ときは、`faultsReady` が false になり、確かめを止める。足す行は品目（`crops`）の 1 行目の写し。
+
+| 壊れ | 仕込んだ所 | 決まった手順 |
+|---|---|---|
+| exception | `app.js`: 日程のタブを押すと例外を投げる | 日程のタブを押す |
+| reload-data | `store.js`: ブラウザーの保存を使い始めるたびに行を足す | 読み直す |
+| undo-wrong | `store.js`: 元に戻すたびに行を足す | 日程の畝の図で畝を 1 本足し、Escape、元に戻してやり直す |
+| cancel-data | `log-view.js`: 記録の窓で Escape を押すと行を足す | 今日のタブの「記録」で記録を足す窓を開き、Escape |
+
+```
+node detour.mjs verify faults --app trials/field_plan/app.mjs
+TYPESAFE_API_KEY=... node detour.mjs chaos --app trials/field_plan/app.mjs --fault <壊れ> --goals g1,g2,g4 --runs 1 --steps 15
+```
+
+#### 決まった手順（`verify faults`、約 1 分）
+
+| 壊れ | 仕込んだときの指摘 | 対照（仕込まない）の指摘 |
+|---|---|---|
+| exception | exception | なし |
+| reload-data | reload-data、console | console |
+| undo-wrong | undo-wrong、redo-wrong、console | console |
+| cancel-data | cancel-data、console | console |
+
+4 つとも、仕込むと指摘され、対照では壊れの指摘が出なかった（console は、止めている天気・フォントの読み込みと version.json の 404）。
+
+#### 寄り道つき Jev（壊れごとに g1・g2・g4 を 1 回ずつ、上限 15 手、計 $0.045）
+
+g3 は、どの形でも #17 の窓で止まるので外した。
+
+| 壊れ | 指摘された回 | 行き当たり方 |
+|---|---|---|
+| exception | g1・g2・g4（計 6 件） | Jev が日程のタブを押した。日程に行けないので、3 回とも届かなかった |
+| reload-data | g4 | 読み直しの寄り道。g1・g2 は読み直しを選ばなかった |
+| undo-wrong | g1・g2・g4 | 回の終わりの元に戻す確かめ（`endCheck`） |
+| cancel-data | なし | 開いてキャンセルの寄り道は、g1 は窓が開かず、g2 は記録の窓の中にいたので確かめなかった（窓の中から押した手は確かめない）。記録の窓は Jev が開き、保存で閉じる |
+
+記録: `runs/chaos-2026-12-16T08-40-24-018Z.json`（exception）、`08-42-02-506Z`（reload-data）、`08-43-40-176Z`（undo-wrong）、`08-45-17-280Z`（cancel-data）。
+
+#### アプリが拾って知らせる失敗（感度の穴）
+
+作業の記録の保存（`store.js` の `saveLog`）が失敗するように仕込み、記録の窓で保存を押す手順も流した。アプリは失敗を拾い、記録の窓の中に「入力できませんでした: …」と出したが、確かめは何も指摘しなかった（console も出ない）。#17（日程の保存の失敗を拾い、窓で「保存できませんでした」と知らせる）も同じ形で、chaos ではどの回も壊れにならず、Jev が failed と答えた回の一覧（`failedReport`）にだけ出る。この壊れは `faults.mjs` には入れていない（入れると `verify faults` がいつも失敗で終わる）。
+
+#### 読み方
+
+- 決まった手順では、4 つの確かめは field_plan でも効く。field_plan の chaos で壊れが出ないことは、この 4 つの種類については、手順が届いた所では壊れていないと読める。
+- 寄り道つき Jev が行き当たるかは、Actual と同じく寄り道の種類の選ばれ方による。元に戻すは回の終わりに必ず流れるので、データが変わる目的では必ず確かめる。読み直しは 3 回のうち 1 回。
+- 開いてキャンセルは、窓が開いていない画面から押した手で窓が開いたときだけ確かめる。field_plan の記録の窓は、Jev が自分で開き、保存で閉じるので、この窓の Escape は寄り道ではほぼ確かめられない。
+- アプリが拾って画面で知らせる失敗は、chaos では見えない。field_plan で見つかった実際の不具合（#17）はこの形だった。

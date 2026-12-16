@@ -243,6 +243,8 @@ cd ../third_party/actual && git apply -R ../../detour-test/trials/actual/patches
 - 壊れごとに、決まった手順（寄り道つき Jev と同じ `src/detour.mjs` の部品）を、仕込んだときと仕込まないとき（対照）で流す。仕込むと指摘され、対照で壊れの指摘が出なければよい。約 1 分。Jev は呼ばない。差分が当たっていなければ止まる。
 - 寄り道つき Jev が壊れに行き当たるかは、`node detour.mjs chaos --app <アプリ> --fault 名前` で見る。
 - 5xx は、Actual のデモが自分のサーバーを使わないので、仕込めていない（確かめていない）。
+- field_plan は、差分を当てずに、`trials/field_plan/app.mjs` が配るファイルを壊れを仕込む回だけ書き換える（`trials/field_plan/faults.mjs`。`node detour.mjs verify faults --app trials/field_plan/app.mjs`）。4 つとも指摘された（`trials/field_plan/generalized-tests.md` の 3.10）。
+- アプリが失敗を拾って画面で知らせるだけのとき（保存できませんでした、など）は、どの確かめも指摘しない。scenario と chaos では、Jev が failed と答えた回の一覧に出る。
 
 ## 下見
 

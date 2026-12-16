@@ -18,7 +18,7 @@ const sameOn = (on, want) => Array.isArray(on) && on.length === want.length && o
 
 const LOG = "dialog.log-dialog[open]";
 
-async function openRecords(page) {
+export async function openRecords(page) {
   const tab = page.locator('.tab-btn[data-view="today"]');
   if (!(await tab.evaluate((el) => el.classList.contains("is-active")))) {
     await tab.click();
@@ -27,8 +27,8 @@ async function openRecords(page) {
   await page.locator("#logList").waitFor();
 }
 
-// 作業の記録を入れる。on は作付の位置（0 か 1）の並び。link は収穫の計画の実績にする、finishes は「この日で終わり」
-async function addRecord(page, { kind, date, on, link = false, finishes = true, pesticide = kind === "spray", commit = true }) {
+// 作業の記録を入れる（faults.mjs の手順も使う）。on は作付の位置（0 か 1）の並び。link は収穫の計画の実績にする、finishes は「この日で終わり」
+export async function addRecord(page, { kind, date, on, link = false, finishes = true, pesticide = kind === "spray", commit = true }) {
   await openRecords(page);
   await page.locator("#logAddBtn").click();
   const dialog = page.locator(LOG);
@@ -72,7 +72,7 @@ async function addRecord(page, { kind, date, on, link = false, finishes = true, 
 }
 
 // 日程のタブの畝の図の右端に、畝を足す
-async function addBeds(page, { crop = true, count = 1, commit = true } = {}) {
+export async function addBeds(page, { crop = true, count = 1, commit = true } = {}) {
   await page.locator('.tab-btn[data-view="schedule"]').click();
   await page.locator("#strip").waitFor();
   if (crop) {
