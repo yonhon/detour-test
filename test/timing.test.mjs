@@ -1,5 +1,5 @@
 // 返事の時期の確かめ（src/timing.mjs、src/run-timing.mjs）のテスト。決め事は画面なしで、確かめ全体は手元に立てた作り物の
-// アプリで見る。アプリには、4 つの形それぞれの競り合いの壊れを持つ版（bug）と、正しく作った版（fixed）があり、bug では
+// アプリで見る。アプリには、4 つの形それぞれの競り合いの異常を持つ版（bug）と、正しく作った版（fixed）があり、bug では
 // 4 つとも指摘し、fixed では何も指摘しないかを見る。Chrome を起動するので、playwright-core か Chrome が見つからなければ飛ばす
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -113,7 +113,7 @@ test("行の数が同じで中身が違えば、二重や移ったときの違�
   assert.equal(writeFinding("double-action", w(4), more, "x", stable).soft, undefined);
 });
 
-test("中身だけの違いは、確かめ直してから壊れとする", () => {
+test("中身だけの違いは、確かめ直してから異常とする", () => {
   const w = (amount) => ({ delta: {}, change: { stock: { added: [{ id: 1, amount }], removed: [{ id: 1, amount: 5 }] } } });
   const stable = stableKeys(w(4).change, w(4).change);
   const f = writeFinding("navigate-away", w(4), w(3), "x", stable);
@@ -254,13 +254,13 @@ const RECORD = {
   steps: [act("tap", "button", "Pick Cheese"), act("type", "spinbutton", "Amount", "2"), act("type", "searchbox", "Search", "Cheese"), act("tap", "button", "Save")],
 };
 
-// 形ごとの壊れの種類（記録だけの指摘は、コンソールのエラーのように出たり出なかったりするので比べない）
+// 形ごとの異常の種類（記録だけの指摘は、コンソールのエラーのように出たり出なかったりするので比べない）
 // 作り物のアプリはすぐに返事を返すので、画面が落ち着いたとみるまでの待ちを短くする（既定の 750 ミリ秒では 2 件で 2 分）
 const QUIET = 200;
 
 const kindsOf = (results) => Object.fromEntries(Object.entries(results[0].forms).map(([form, f]) => [form, f.findings.filter((x) => KINDS[x.kind] === "break").map((x) => x.kind)]));
 
-test("競り合いの壊れを持つ版では、4 つの形がそれぞれ指摘する", { timeout: 180000 }, async (t) => {
+test("競り合いの異常を持つ版では、4 つの形がそれぞれ指摘する", { timeout: 180000 }, async (t) => {
   if (skip) {
     t.skip(skip);
     return;

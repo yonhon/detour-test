@@ -1,4 +1,4 @@
-// 壊れないかを見る、アプリを知らなくても使える確かめ（README.md の「壊れないかを見る」）。
+// 壊れないかを見る、アプリを知らなくても使える確かめ（README.md の「寄り道を混ぜる」）。
 // 比べるのは、アプリが渡すデータの写し（snapshot。表の名前 → 行の配列）と、画面のハッシュ（src/screen.mjs）。
 // field_plan の tests/random/ は、アプリの見本（model）で操作の後のデータを見込んで比べる。ここでは見本を持たないので、
 // 見込みの要らない決まりだけを見る:
@@ -12,7 +12,7 @@
 import { addNote, onScreenRead } from "./screen.mjs";
 import { t } from "./i18n.mjs";
 
-// 指摘の種類。break は壊れ（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
+// 指摘の種類。break は異常（直すべき）、note は記録に残すだけ（アプリの作りかもしれない）
 export const KINDS = {
   exception: "break", // 拾われない例外
   http: "break", // 5xx の応答
@@ -74,7 +74,7 @@ export function failureLines(tree, pattern) {
     .filter((line) => pattern.test(line));
 }
 
-// アプリが拾って画面で知らせる失敗を、壊れ（app-error）として見張りに渡す。拾われない例外にならないので、ほかの確かめでは
+// アプリが拾って画面で知らせる失敗を、異常（app-error）として見張りに渡す。拾われない例外にならないので、ほかの確かめでは
 // 見えない（2026-12-16、field_plan の #17 と、仕込んだ保存の失敗。docs/report-2026-12-16-field_plan-trials.md の 3.10・3.11）。
 // 画面を読むたびに（src/screen.mjs の readScreen）、合う行が前に読んだときになければ渡す。窓が開いているときは窓の中だけを
 // 読むので、窓の後ろに出ていた行は、窓のない画面を読んで消えていたときにだけ忘れる（窓を閉じるたびに数え直さない）
@@ -290,7 +290,7 @@ export function breakTally(results) {
   return [t("inv.breaks", { list: list(breaks) }), t("inv.notes", { list: list(notes) }), ...top].join("\n");
 }
 
-// 壊れの一覧（目的・動かし手・回・手ごとに 1 行。詳しい違いは字下げして続ける）
+// 異常の一覧（目的・動かし手・回・手ごとに 1 行。詳しい違いは字下げして続ける）
 // 例外の出た場所。スタックの上から depth 個（既定 3）の関数と、ファイルの名前と行（出どころは除く）。データが積み重なって
 // 起きる例外は縮められないことがあり、1 行目だけでは場所が分からなかった（2026-12-13、field_plan の 1 万手の区切りの null の
 // split）。記録の where は 3 段（報告の行に出す）、stack は STACK_DEPTH 段まで（3 段では、同じ addDays の例外がどこから

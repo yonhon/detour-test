@@ -1,6 +1,6 @@
-// 壊れの確かめの感度を見た結果を、指摘と表にまとめる（README.md の「壊れないかを見る」）。
-// 壊れを仕込んだアプリで決まった手順を流し、確かめがその壊れを指摘するかと、仕込まないとき（対照）に指摘しないかを見る。
-// 1 つの壊れの結果の形:
+// 異常の確かめの感度を見た結果を、指摘と表にまとめる（README.md の「寄り道を混ぜる」）。
+// 不具合を仕込んだアプリで決まった手順を流し、確かめがその不具合を指摘するかと、仕込まないとき（対照）に指摘しないかを見る。
+// 1 つの異常の結果の形:
 //   { fault, expect, withFault: [種類...] | {error}, without: [種類...] | {error} }
 //   expect は、指摘されるはずの種類（src/invariants.mjs の KINDS）。withFault・without は、出た指摘の種類の並び
 import { KINDS } from "./invariants.mjs";
@@ -10,8 +10,8 @@ const failed = (value) => !Array.isArray(value);
 const breaks = (kinds) => kinds.filter((kind) => KINDS[kind] === "break");
 
 // 指摘の種類:
-//   missed        壊れを仕込んだのに、その種類を指摘しない（確かめが鈍い）
-//   false-alarm   仕込まないのに、壊れを指摘する（確かめが過敏、または手順の誤り）
+//   missed        不具合を仕込んだのに、その種類を指摘しない（確かめが鈍い）
+//   false-alarm   仕込まないのに、異常を指摘する（確かめが過敏、または手順の誤り）
 //   script-error  手順が動かない（確かめられていない）
 export function faultFindings(results) {
   const findings = [];

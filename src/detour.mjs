@@ -1,7 +1,7 @@
-// 寄り道の確かめを、ブラウザーで行う部品（README.md の「壊れないかを見る」）。指摘の作り方は src/invariants.mjs。
+// 寄り道の確かめを、ブラウザーで行う部品（README.md の「寄り道を混ぜる」）。指摘の作り方は src/invariants.mjs。
 // app はアプリの部品（src/app.mjs）。使うのは ready と、あれば snapshot（データの写し）と undo（元に戻すキー）。
 // snapshot がなければデータは比べず、画面だけを比べる。src/run-trial.mjs（寄り道つき Jev）、src/run-replay.mjs（記録の再生）、
-// src/run-fault-check.mjs（壊れを仕込んだアプリでの確かめ）で使う。
+// src/run-fault-check.mjs（不具合を仕込んだアプリでの確かめ）で使う。
 import { perform } from "./act.mjs";
 import { hasUndo, snapshotOf } from "./app.mjs";
 import { actionText, flatActions } from "./decide.mjs";
@@ -56,7 +56,7 @@ export const navOf = (page) =>
 // 寄り道を選ぶ（src/run-trial.mjs の detour の動かし手と、src/run-explore.mjs の確かめる区切り）。行うのは src/detour.mjs の runDetour。
 //   random: でたらめの手を 1 つ。fuzz と同じ選び方（src/explore.mjs の pickAction。境目の値、欄の種類に合う値、同じ欄への
 //           打ち足し、あまり押していない部品の重み、戻る・進む）。目的の値だけを打っていた版では、field_plan の chaos の寄り道
-//           38 手で壊れは 0、fuzz で見つかった例外（数の欄の大きな数、戻る、日付の片方だけ）は、どれも起こせなかった（2026-12-16）
+//           38 手で異常は 0、fuzz で見つかった例外（数の欄の大きな数、戻る、日付の片方だけ）は、どれも起こせなかった（2026-12-16）
 //   reload: 読み直す（窓が開いていないときだけ）
 //   undo:   元に戻してやり直す（アプリに元に戻すキーとデータの写しがあり、直前の変更があり、入力欄にいないときだけ）
 //   cancel: でたらめに押して、窓が開いたら Escape で閉じる

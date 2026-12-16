@@ -4,7 +4,7 @@ import { faultFindings, faultReport } from "../src/fault-check.mjs";
 
 const good = { fault: "reload-data", expect: "reload-data", withFault: ["reload-data", "console"], without: ["console"] };
 
-test("faultFindings: 仕込むと指摘され、対照で壊れが出なければ指摘なし（記録だけの種類は対照に出てよい）", () => {
+test("faultFindings: 仕込むと指摘され、対照で異常が出なければ指摘なし（記録だけの種類は対照に出てよい）", () => {
   assert.deepEqual(faultFindings([good]), []);
 });
 

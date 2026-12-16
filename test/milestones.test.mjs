@@ -39,11 +39,11 @@ test("目印: 初めて満たした手と、同時に満たした数のいちば
 });
 
 test("目印: 判定が投げたら満たしていないとし、誤りを残す。目印のない目的は記録に欄を作らない", async () => {
-  const broken = { milestones: [{ name: "壊れ", check: () => { throw new Error("no locator\nmore"); } }] };
+  const broken = { milestones: [{ name: "異常", check: () => { throw new Error("no locator\nmore"); } }] };
   assert.deepEqual(await milestoneState(broken, {}), [{ ok: false, error: "no locator" }]);
   const marks = milestoneTracker(broken);
   await marks.update(0, {});
-  assert.deepEqual(marks.result().passed, [{ name: "壊れ", step: null, error: "no locator" }]);
+  assert.deepEqual(marks.result().passed, [{ name: "異常", step: null, error: "no locator" }]);
   const none = milestoneTracker({});
   await none.update(0, {});
   assert.equal(none.result(), undefined);

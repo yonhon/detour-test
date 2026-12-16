@@ -1,14 +1,14 @@
-// 壊れの確かめの感度を見る本体。壊れを仕込む差分を当てたアプリで、壊れごとに決まった手順（アプリの faults）を流し、
-//   仕込んだとき（fault を渡して開く）: その壊れの種類を指摘する
-//   仕込まないとき（対照）: 壊れの種類を指摘しない
-// かを見る（README.md の「壊れないかを見る」）。Jev は呼ばない（キーは要らない）。確かめの部品を変えたときに流す。
+// 異常の確かめの感度を見る本体。不具合を仕込む差分を当てたアプリで、不具合ごとに決まった手順（アプリの faults）を流し、
+//   仕込んだとき（fault を渡して開く）: その不具合の種類を指摘する
+//   仕込まないとき（対照）: 異常の種類を指摘しない
+// かを見る（README.md の「寄り道を混ぜる」）。Jev は呼ばない（キーは要らない）。確かめの部品を変えたときに流す。
 // コマンドは verify faults（detour.mjs。前の check-faults）。指摘があれば、コマンドの終了コードを 1 にする。
 import { openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { faultFindings, faultReport } from "./fault-check.mjs";
 import { t } from "./i18n.mjs";
 
-// 差分が当たっていない（全部の壊れで同じなので、1 つ目で止める）
+// 差分が当たっていない（全部の異常で同じなので、1 つ目で止める）
 class NotReady extends Error {}
 
 const firstLine = (error) => error.message.replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0];
@@ -33,7 +33,7 @@ async function observe(app, browser, name, fault) {
   }
 }
 
-// 感度を見る。args は src/args.mjs の parseArgs の形（--faults）。返すのは壊れごとの結果（src/fault-check.mjs の形）
+// 感度を見る。args は src/args.mjs の parseArgs の形（--faults）。返すのは仕込む不具合ごとの結果（src/fault-check.mjs の形）
 export async function runFaultCheck(app, args) {
   if (!app.faults) {
     throw new Error(t("faults.none", { name: app.name }));

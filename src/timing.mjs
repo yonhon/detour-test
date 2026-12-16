@@ -345,7 +345,7 @@ const sizes = (change) => Object.fromEntries(Object.entries(change ?? {}).flatMa
 // 待つ間にもう一度押した手、画面を移った手のデータの比べ。control は対照の { delta, change }、probe は試した回のもの、
 // stable は対照の 2 回で同じだった欄（stableKeys）。行の数と、変わった行の数と、比べる欄の中身を見る。
 // 行の数は同じで、変わった行の数か中身だけが違う指摘には soft: true を付ける（アプリが乱数で書く欄もある。
-// Grocy の家事は、次の担当者をくじで選び直し、同じ人が当たれば行を書き換えない。確かめ直してから壊れとする）
+// Grocy の家事は、次の担当者をくじで選び直し、同じ人が当たれば行を書き換えない。確かめ直してから異常とする）
 export function writeFinding(form, control, probe, label, stable) {
   if (!control?.change || !probe?.change) {
     return null;

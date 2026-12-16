@@ -6,7 +6,7 @@
 //   chaos は、寄り道つきの Jev（--detour-rate の割合、既定 0.3 で寄り道し、壊れないかを確かめる）。2026-12-15 までの記録では detour
 //   どの動かし手でも、例外・コンソールのエラー・5xx は毎手拾う
 //   --baseline-runs は、でたらめ（比べる相手）の回数（既定は --runs）。でたらめは Jev を呼ばないので、回数を多くして届く割合を見る
-//   --fault は、壊れを仕込む差分を当てたときに、起こす壊れ（README.md の「壊れないかを見る」）
+//   --fault は、不具合を仕込む差分を当てたときに、起こす不具合（README.md の「寄り道を混ぜる」）
 //   --latency は、アプリを開いたあとの通信の遅れ（ミリ秒。既定 0）。記録に残し、再生でも同じ遅れで流す
 //   （src/browser.mjs の slowNetwork）。裏の読み込みが入れた値を書き換える形（src/act.mjs の入れた値の確かめ）は、
 //   次の手が読み込みの返る前に行われたときだけ起きる。手のあとに画面が落ち着くのを待つので、Jev の流れで起こすには、
@@ -45,7 +45,7 @@ export async function runTrial(app, args, { out }) {
   const RANDOM_RUNS = Number(args["baseline-runs"] ?? RUNS);
   const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
   const SEED = Number(args.seed ?? 1);
-  const FAULT = args.fault; // 仕込む壊れの名前（アプリの faults。fresh に渡す）。寄り道つき Jev が壊れに行き当たるかを見る
+  const FAULT = args.fault; // 仕込む不具合の名前（アプリの faults。fresh に渡す）。寄り道つき Jev が不具合に行き当たるかを見る
   const DETOUR = Number(args["detour-rate"] ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
   // 始める前に見回す（src/places.mjs の lookAround）。データを戻せるアプリ（resets）では既定で見回し、--no-look-around で
   // 見回さない（初めて画面を見る利用者として、場所の見つけにくさを測る）。src/app.mjs の lookAroundOf

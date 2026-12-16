@@ -42,7 +42,7 @@ test("画面の作りごとに、通るページは通り、直さないペー�
     if (want[id] !== "通った") got[id] = got[id].replace(/（.*$/s, "");
   }
   assert.deepEqual(got, want);
-  // 通ったページで、壊れの指摘が出ていない（取り違え）
+  // 通ったページで、異常の指摘が出ていない（取り違え）
   const wrong = results.filter((r) => r.verdict === "通った" && r.findings.some((f) => !/^(browser-dialog|new-tab):/.test(f)));
   assert.deepEqual(wrong.map((r) => `${r.id}: ${r.findings.join(" / ")}`), []);
 });

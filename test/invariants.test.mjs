@@ -30,7 +30,7 @@ test("undoFindings: 戻して前、やり直して後なら指摘なし", () => 
   assert.deepEqual(undoFindings({ label: "x", before: base, after: added }, base, added), []);
 });
 
-test("undoFindings: 戻しても変わらないのは記録だけ（undo-none）、違うものになるのは壊れ", () => {
+test("undoFindings: 戻しても変わらないのは記録だけ（undo-none）、違うものになるのは異常", () => {
   const change = { label: "口座を足す", before: base, after: added };
   assert.deepEqual(undoFindings(change, added, added).map((f) => f.kind), ["undo-none"]);
   const wrong = { accounts: [base.accounts[0]] };
@@ -38,7 +38,7 @@ test("undoFindings: 戻しても変わらないのは記録だけ（undo-none）
   assert.deepEqual(undoFindings(change, base, base).map((f) => f.kind), ["redo-wrong"]);
 });
 
-test("reloadFindings・cancelFindings: データの違いは壊れ、画面の違いは記録だけの種類にする", () => {
+test("reloadFindings・cancelFindings: データの違いは異常、画面の違いは記録だけの種類にする", () => {
   const before = { data: base, hash: "h1", path: "/budget" };
   assert.deepEqual(reloadFindings(before, { data: base, hash: "h1", path: "/budget" }), []);
   assert.deepEqual(reloadFindings(before, { data: added, hash: "h2", path: "/budget" }).map((f) => f.kind), ["reload-data", "reload-screen"]);
@@ -46,14 +46,14 @@ test("reloadFindings・cancelFindings: データの違いは壊れ、画面の�
   assert.deepEqual(cancelFindings(before, { data: base, hash: "h2" }, "x").map((f) => f.kind), ["cancel-screen"]);
 });
 
-test("breakTally・breakReport: 壊れと記録だけを分ける", () => {
+test("breakTally・breakReport: 異常と記録だけを分ける", () => {
   const results = [
     { goal: "g1", driver: "chaos", run: 1, findings: [{ step: 3, kind: "reload-data", detail: "読み直すとデータが変わった\naccounts: -1 +1" }, { step: 4, kind: "undo-none", detail: "元に戻しても変わらない" }] },
     { goal: "g2", driver: "random", run: 2, findings: [] },
   ];
-  assert.equal(breakTally(results), "壊れ: reload-data 1\n記録だけ: undo-none 1");
+  assert.equal(breakTally(results), "異常: reload-data 1\n記録だけ: undo-none 1");
   assert.equal(breakReport(results), "- g1 chaos 1 回目 3 手目 reload-data: 読み直すとデータが変わった\n    accounts: -1 +1");
-  assert.equal(breakReport([results[1]]), "壊れの指摘なし");
+  assert.equal(breakReport([results[1]]), "異常の指摘なし");
 });
 
 test("treeDiff: 前だけ・後だけの行を、数えて重ねて出す", () => {
@@ -69,7 +69,7 @@ test("写しが取れない（null）ときは、データを比べない", () =
 
 test("breakTally: コンソールのエラーは、文ごとにまとめて多い順に出す", () => {
   const results = [{ findings: [{ kind: "console", detail: "403" }, { kind: "console", detail: "warn" }, { kind: "console", detail: "403" }] }];
-  assert.equal(breakTally(results), "壊れ: なし\n記録だけ: console 3\n  console 2 回: 403\n  console 1 回: warn");
+  assert.equal(breakTally(results), "異常: なし\n記録だけ: console 3\n  console 2 回: 403\n  console 1 回: warn");
 });
 
 test("isExternal は、ページと別のサーバーの出どころだけ", () => {

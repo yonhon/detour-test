@@ -133,7 +133,7 @@ test("replay --late は、新しい書き込みのある区切りだけを、そ
   assert.deepEqual(pickRuns(records, { all: undefined }, { name: "x" }).use.map((r) => [r.run, r.steps.length]), [[1, 3], [2, 2]]);
 });
 
-test("手の並びを、壊れが出るのに要る手だけに縮める", async () => {
+test("手の並びを、異常が出るのに要る手だけに縮める", async () => {
   const items = Array.from({ length: 30 }, (_, i) => i);
   let calls = 0;
   const { items: left, tries } = await shrink(items, async (list) => {
@@ -165,7 +165,7 @@ document.getElementById("save").onclick = async () => {
 };
 </script></body></html>`;
 
-// 速いときだけ起きる壊れ 2 つ。Load の返事（0.4 秒遅れて返る）が届く前に Use を押すと例外（返事の遅れで、人の速さでも起きる）。
+// 速いときだけ起きる異常 2 つ。Load の返事（0.4 秒遅れて返る）が届く前に Use を押すと例外（返事の遅れで、人の速さでも起きる）。
 // Start から 0.4 秒たつ前に Finish を押すと例外（通信がない。速いときだけ）
 const RACES = `<!DOCTYPE html><html><body>
 <h1>Races</h1>
@@ -184,7 +184,7 @@ document.getElementById("start").onclick = () => { ready = false; setTimeout(() 
 document.getElementById("finish").onclick = () => { if (!ready) throw new Error("finished before ready"); document.getElementById("status").textContent = "Finished"; };
 </script></body></html>`;
 
-// データが積み重なって初めて起きる壊れ。Add で数を 1 つ足して保存し（localStorage）、数が 12 以上で Show を押すと例外。
+// データが積み重なって初めて起きる異常。Add で数を 1 つ足して保存し（localStorage）、数が 12 以上で Show を押すと例外。
 // 速い区切りは 8 手なので、区切りごとにデータを初めに戻すと届かない
 const ACCUM = `<!DOCTYPE html><html><body>
 <h1>Accum</h1>
@@ -279,7 +279,7 @@ test("戻るで起きる例外を見つけて縮め、書き込みの手に印�
   assert.equal(small.shrunk.humanPace, true);
 });
 
-test("速い区切りの壊れを、人の速さ・返事の遅れ・速いときだけに分ける", { timeout: 600000 }, async (t) => {
+test("速い区切りの異常を、人の速さ・返事の遅れ・速いときだけに分ける", { timeout: 600000 }, async (t) => {
   if (skip) {
     t.skip(skip);
     return;
@@ -299,7 +299,7 @@ test("速い区切りの壊れを、人の速さ・返事の遅れ・速いと�
   assert.match(local.timingNote, /通信がなく|replay --late でも出ない/);
 });
 
-test("速い区切りでデータを持ち越し、積み重なって起きる壊れを、区切りの始めのデータから縮める", { timeout: 300000 }, async (t) => {
+test("速い区切りでデータを持ち越し、積み重なって起きる異常を、区切りの始めのデータから縮める", { timeout: 300000 }, async (t) => {
   if (skip) {
     t.skip(skip);
     return;
@@ -322,10 +322,10 @@ test("速い区切りでデータを持ち越し、積み重なって起きる�
   const { runs, breaks } = await runExplore(app, options);
   assert.ok(breaks.some((f) => /too many/.test(f.detail)), "持ち越すと、数が 12 に届いて例外が出る");
   const segments = runs.filter((r) => typeof r.run === "number");
-  // 前の区切りに壊れがなければ持ち越し、壊れが出たら初めに戻す
+  // 前の区切りに異常がなければ持ち越し、異常が出たら初めに戻す
   const broke = (r) => r.findings.some((f) => /too many/.test(f.detail));
   segments.slice(1).forEach((r, i) => assert.equal(Boolean(r.startData || r.carried), !broke(segments[i]), `区切り ${r.run}`));
-  assert.ok(segments.every((r) => !r.startData || r.findings.some((f) => /too many/.test(f.detail))), "始めのデータは、壊れの出た区切りにだけ残す");
+  assert.ok(segments.every((r) => !r.startData || r.findings.some((f) => /too many/.test(f.detail))), "始めのデータは、異常の出た区切りにだけ残す");
   const small = runs.find((r) => r.shrunk && /too many/.test(r.shrunk.finding));
   assert.ok(small, "縮めた");
   assert.ok(Number(small.startData) >= 11, `縮めた回も、区切りの始めのデータで開く（${small.startData}）`);

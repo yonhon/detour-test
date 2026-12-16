@@ -1,7 +1,7 @@
 // 返事の時期の確かめの本体（部品は src/timing.mjs）。src/run-trial.mjs の記録（runs/*.json）の回の手を道筋として借り、
 // アプリの返事がブラウザーに届く時期と順番を道具が決めて、人の速さや遅い回線で起きる競り合いを毎回起こす。Jev もでたらめも
 // 呼ばない（キーは要らない）。コマンドは replay <記録.json> --late（detour.mjs。前の check-timing）。--late を付けない再生
-// （src/run-replay.mjs）は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて、新しい壊れを探す。README.md の
+// （src/run-replay.mjs）は記録どおりに起きるかを見るもので、こちらはわざと条件を変えて、新しい異常を探す。README.md の
 // 「返事の時期を確かめる」。
 //   --forms       試す形（既定は全部）。late-response、reversed、double-action、navigate-away
 //   --goals、--only（回の番号）、--drivers で、使う回を絞る。既定は届いた回だけ（--all で届かなかった回も）。寄り道つきの回は使わない。
@@ -17,9 +17,9 @@
 //   double-action  データを書いた押す手で、返事を止め、待つ間にもう一度押す。データの変わり方が対照と同じか
 //   navigate-away  データを書いた押す手で、返事を止め、待つ間に前の画面へ戻る。データの変わり方と、戻った画面が変わらないか
 //   lagged         どの手の返事も、次の手を打ったあとに渡す（遅い回線で、人が返事を待たずに次の手を打つ形。速く押したときに
-//                  出る壊れが、人の速さでも起きるかを見る。src/run-explore.mjs）。対照に出なかった例外・5xx などを指摘する
+//                  出る異常が、人の速さでも起きるかを見る。src/run-explore.mjs）。対照に出なかった例外・5xx などを指摘する
 // double-action と navigate-away は、試す手ごとに新しく開き、試した手で止める。late-response と reversed は 1 回で通す。
-// 対照に出なかった例外・5xx なども指摘に入れる。壊れ（KINDS の break）があれば、コマンドの終了コードを 1 にする。
+// 対照に出なかった例外・5xx なども指摘に入れる。異常（KINDS の break）があれば、コマンドの終了コードを 1 にする。
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
@@ -302,7 +302,7 @@ async function checkRun(app, args, browser, run, forms, wait) {
   const label = (i) => t("timing.run.label", { step: i + 1, label: a.steps[i].label });
   const fresh = (found) => newFindings(found, controls);
   // 行の数は同じで、変わった行の数か中身だけが違う指摘を確かめ直す。同じ形をもう 1 回と、対照をもう 1 回流す。
-  // 試した回の違いがくり返し、対照が揺れなければ壊れ。どちらかが外れれば、アプリが回ごとに違う中身を書く（乱数など）として記録だけ
+  // 試した回の違いがくり返し、対照が揺れなければ異常。どちらかが外れれば、アプリが回ごとに違う中身を書く（乱数など）として記録だけ
   const confirmWrite = async (f, i) => {
     const hook = f.kind === "double-action" ? doubleAt() : navigateAt();
     const again = (await walk(app, browser, run, { hooks: { [i]: hook }, until: i, wait })).steps[i];
@@ -358,7 +358,7 @@ async function checkRun(app, args, browser, run, forms, wait) {
         const stable = stableKeys(a.steps[i].change, b.steps[i].change);
         let f = writeFinding(form, a.steps[i], s, label(i), stable);
         // 1 回より多く書いたときは、返事を待って 2 回押したときと比べる。同じなら、押すたびに書く手（記録だけ）。
-        // 2026-12-13、field_plan の畝を足すボタンが、待つ間に 2 回押すと 2 本足すのを壊れとみていた
+        // 2026-12-13、field_plan の畝を足すボタンが、待つ間に 2 回押すと 2 本足すのを異常とみていた
         if (form === "double-action" && f && KINDS[f.kind] === "break") {
           const twice = (await walk(app, browser, run, { hooks: { [i]: twiceAt() }, until: i, wait })).steps[i];
           f = repeatWriteFinding(f, twice, s, label(i), stable);

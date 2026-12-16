@@ -1,7 +1,7 @@
-// 広く探す（README.md の「広く探す」）。目的を持たず、決めた時間のあいだ、でたらめな手を続けて壊れを探す。
+// 広く探す（README.md の「広く探す」）。目的を持たず、決めた時間のあいだ、でたらめな手を続けて異常を探す。
 // Bombadil に倣う（2026-12-13、field_plan で 10 分に約 11,000 手押し、detour のでたらめが 12 回で見つけなかった例外を
 // 5 種類見つけた。Bombadil は画面が落ち着くのを待たず、押せるかも確かめずに座標を押す。そのかわり、記録の再生は「成功するとは
-// 限らない」とし、データの確かめはせず、速いときだけ出る壊れも見分けない）:
+// 限らない」とし、データの確かめはせず、速いときだけ出る異常も見分けない）:
 //   - 手に、ブラウザーの戻る・進むと、でたらめな文字・境目の値・目的の値（values）を打つ手を混ぜる（src/explore.mjs）
 //   - 2 つの段に分ける。先に速い区切りだけを --minutes 分（Bombadil の 10 分と比べられる）、そのあと、ふつうと確かめる区切りを
 //     交互に --settled-minutes 分。速い区切りの手の並びは、あとの段の道筋にしないので、順番は結果を変えない
@@ -13,7 +13,7 @@
 //     確かめる区切り（--segment 手）: ふつうの区切りに、寄り道の確かめ（読み直し、元に戻す、窓のキャンセル）とデータの写しを
 //       足す。寄り道は道筋を変えるので、replay --late には使わない
 //   - 区切りごとに開き直し、区切りを 1 回ずつ、記録の再生（replay）に渡せる形で記録する（手の形は trial と同じ）
-//   - 壊れが出たら、出た手までの並びを、見つけた区切りの速さで流し直して縮める。縮めた並びを人の速さ（画面が落ち着くのを
+//   - 異常が出たら、出た手までの並びを、見つけた区切りの速さで流し直して縮める。縮めた並びを人の速さ（画面が落ち着くのを
 //     既定どおり待つ）で流し、出なければ replay --late に掛ける（返事を 1 手遅らせる形などで、人の速さのまま、速く押したのと
 //     同じ順番を起こす）。分け方は 3 つ: 人の速さでも出る、返事が遅れると出る、速いときだけ
 // コマンドは fuzz（detour.mjs。記録の driver は fuzz。2026-12-15 までの記録では explore）。Jev は呼ばない（キーは要らない）。
@@ -27,7 +27,7 @@
 //   --seed          乱数の種（既定 1）
 //   --quiet         ふつうの区切りで、画面が落ち着いたとみるまでのミリ秒（既定 200。src/screen.mjs の settle は 750）
 //   --detour-rate   確かめる区切りで、寄り道する手の割合（既定 0.2）
-//   --shrink        1 つの壊れを縮めるときに試す回数の上限（既定 20。0 で縮めない）
+//   --shrink        1 つの異常を縮めるときに試す回数の上限（既定 20。0 で縮めない）
 //   --carry         速い区切りで、データを次の区切りへ持ち越すか（既定 1。0 で区切りごとに初めに戻す。アプリが dump を持つとき
 //                   だけ。持ち越した区切りは、始めのデータを記録の回の startData に残し、縮める・再生するときもそれで開く）
 import { writeFileSync } from "node:fs";
@@ -304,7 +304,7 @@ async function reproduces(app, browser, steps, sig, pace, wait, data) {
   return { ok: hit(), findings: found };
 }
 
-// 人の速さで出なかった壊れを、replay --late に掛ける。返すのは { forms: [出た形の名前], tried: 試した箇所の数, error }
+// 人の速さで出なかった異常を、replay --late に掛ける。返すのは { forms: [出た形の名前], tried: 試した箇所の数, error }
 async function timingOf(app, run, sig) {
   try {
     const [r] = await runTiming(app, { all: undefined }, [run], {});
@@ -321,7 +321,7 @@ async function timingOf(app, run, sig) {
   }
 }
 
-// 縮めた壊れの分け方の言葉
+// 縮めた異常の分け方の言葉
 // fast は、見つけたのが速い区切りか。ふつうと確かめる区切りは、落ち着くのを待つ時間（--quiet）が人の速さより短い
 function verdictText(v, fast) {
   if (v.humanPace) {
@@ -333,7 +333,7 @@ function verdictText(v, fast) {
   return t(fast ? "explore.v.fast" : "explore.v.short", { note: v.timingNote });
 }
 
-// 壊れの指摘ごとに、区切りの手を縮め、人の速さでも出るか、返事が遅れると出るかを見る。同じ見分けの指摘と、同じ区切りの
+// 異常の指摘ごとに、区切りの手を縮め、人の速さでも出るか、返事が遅れると出るかを見る。同じ見分けの指摘と、同じ区切りの
 // 同じ手の指摘（元に戻すとやり直すの指摘は、1 つの確かめで一緒に出る）は、最初の 1 つだけ縮める。返すのは縮めた回の並びと言葉
 async function shrinkBreaks(app, browser, runs, o) {
   const done = new Set();
@@ -431,10 +431,10 @@ export async function runExplore(app, args, { out } = {}) {
         const keep = carry && kind === "fast";
         const out = await segment(app, browser, n, { info, api, pool, wait, fastWait, kind, detourRate, deadline, limit: Math.min(sizes[kind], phase.total - inPhase), random: randomOf(seed * 100000 + n), memo, carry: keep, data: keep ? data : null });
         const run = out.run;
-        // 壊れが出たか、道具の誤りで止まった区切りのあとは、データを初めに戻す（壊れたデータのまま、同じ例外がくり返し出るのを
+        // 異常が出たか、道具の誤りで止まった区切りのあとは、データを初めに戻す（壊れたデータのまま、同じ例外がくり返し出るのを
         // 避ける。2026-12-13、開き直さずに 10 分流した回で、同じ例外が 553 回出た）
         data = keep && !run.error && !run.findings.some(isBreak) ? out.endData : null;
-        // 始めのデータは、壊れの出た区切り（縮めて流し直す）にだけ残す。履歴の表が積み重なり、field_plan では 1 分で 1 区切り
+        // 始めのデータは、異常の出た区切り（縮めて流し直す）にだけ残す。履歴の表が積み重なり、field_plan では 1 分で 1 区切り
         // 76 KB になった。ほかの区切りには印だけ付ける（再生すると、作り物のデータで開くので、記録とずれうる）
         if (run.startData && !run.findings.some(isBreak)) {
           delete run.startData;

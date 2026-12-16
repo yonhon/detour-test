@@ -3,7 +3,7 @@
 // src/app.mjs の決まり）を --app で渡す。
 //   node detour.mjs verify fit     --app actual [--runs 5] [--steps 15] [--seed 1] [--checks 30]   道具がアプリに合っているか（下見）
 //   node detour.mjs verify goals   --app actual [--goals g1,g2]                                    目的の判定
-//   node detour.mjs verify faults  --app actual [--faults reload-data,undo-wrong]                  壊れの確かめの感度
+//   node detour.mjs verify faults  --app actual [--faults reload-data,undo-wrong]                  異常の確かめの感度
 //   node detour.mjs scenario       --app actual [--drivers jev,random] [--goals g1,g2] [--steps 15] [--runs 1] [--baseline-runs 回数]
 //   node detour.mjs chaos          --app actual [--goals g1,g2] [--steps 15] [--runs 1] [--detour-rate 0.3] [--fault 名前]
 //   node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--segment 40] [--seed 1] [--shrink 20]

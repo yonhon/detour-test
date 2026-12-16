@@ -20,7 +20,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
   - C は、固まった A を訳す。
 - **公開する**。GitHub のリポジトリ（今は private）と npm。
 - **ライセンスは MIT**。著作権者は GitHub の名前 `yonhon`。`THIRD_PARTY_NOTICES.md` は英語だけで書く。
-- **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の壊れの仕込みもなくした（壊れの確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
+- **Actual・Grocy のコードは含めない**（2026-12-16）。Actual のコードを含む差分（`trials/actual/patches/`）は 6dd97ed で外し、Actual の不具合の仕込みもなくした（異常の確かめの感度は field_plan の仕込みで見る）。Grocy は Docker のイメージを手元で動かすだけで、コードは含まない。履歴はそのまま公開し、過去のコミットに Actual のコードがあることと Actual の MIT の文を `THIRD_PARTY_NOTICES.md` に書く。差分の写しは、リポジトリの外（`third_party/detour-patches/`）に置いた。
 - **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
 - **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的は、field_plan のリポジトリ（`tests/detour/`）に移し、field_plan が持つ（2026-12-16）。
@@ -52,6 +52,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 | いつまでに | 中身 |
 |---|---|
 | 段 5 | 英語にするのは README.md だけか、`docs/getting-started.md` もか |
+| 段 5 | 「異常」（指摘の分類。不具合の疑いが強いもの）の英語。出力は今 `break`。目的の言葉は bug |
 | 段 6 | Linux・Mac で確かめるか（CI を足すか） |
 
 ## 工程
@@ -122,7 +123,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 日付 | 段 | 中身 |
 |---|---|---|
 | 2026-12-16 | 0 | 順序、公開、MIT、npm の名前 `detour-test`、TypeSafe の利用条件の扱い、B の範囲を決めた |
-| 2026-12-16 | 1 | Actual のコードを含む差分と Actual の壊れの仕込みを外し（6dd97ed）、`THIRD_PARTY_NOTICES.md` を置いた。履歴は残して公開すると決めた |
+| 2026-12-16 | 1 | Actual のコードを含む差分と Actual の不具合の仕込みを外し（6dd97ed）、`THIRD_PARTY_NOTICES.md` を置いた。履歴は残して公開すると決めた |
 | 2026-12-16 | 1 | 入口（`src/index.mjs`、7 つ）を作り、`trials/` の部品を入口から読む形にした |
 | 2026-12-16 | 1 | `LICENSE`（MIT、yonhon）を置き、`THIRD_PARTY_NOTICES.md` を英語だけにした |
 | 2026-12-16 | 1 | `bin`・`files`・`engines`（`>=24`）・`peerDependencies` を整え、`trials/` の固定のパスをなくし、`npm pack` で固めたものが別のフォルダーで動くのを確かめた |
@@ -132,3 +133,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 2 | グローバルの CLAUDE.md のキーの決まりを直し、段 2 を終えた |
 | 2026-12-16 | 3 | 出力を英語と日本語で切り替えられるようにした（`--lang`、`DETOUR_LANG`、OS の言語）。field_plan の `verify goals` を英語で流して確かめた。段 3 を終えた |
 | 2026-12-16 | 4 | README.md を今のコードの説明だけにし、経過を `docs/history.md` に移した。`docs/getting-started.md` を field_plan を例に書き直した。段 4 を終えた |
+| 2026-12-16 | 4 | 指摘の分類の名前を「壊れ」から「異常」に替えた（仕込むものは「不具合」）。日付つきの文書は当時の言葉のまま。README の書き出しを、不具合を見つける道具として書き直し、できることの表を「アプリを試す」と「流す前に確かめる」に分けた |

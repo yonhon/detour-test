@@ -87,7 +87,7 @@ const useKey = (screen, element) => JSON.stringify([masked(screen.path ?? ""), e
 
 // 部品の重み。選んだ回数が少ない部品ほど重い（field_plan の台帳では、工程作業日数の切り替えが品目の画面の 100 ほどの部品に
 // 埋もれ、10 分 × 5 回で 3 回しか押されなかった。2026-12-14）
-// 毎回かけると、同じ部品をくり返し押して起きる壊れが出にくくなり（10 分 × 5 回で、入力の窓のタブを切り替えて起きる A が 5 回から
+// 毎回かけると、同じ部品をくり返し押して起きる異常が出にくくなり（10 分 × 5 回で、入力の窓のタブを切り替えて起きる A が 5 回から
 // 2 回に、null の split が 2 回から 0 回に）、重い画面を開く手が増えて 1 秒の手が 15〜22 から約 11 に減った。そのため半分の手だけ
 export const NOVEL = 0.5;
 const weightOf = (memo, screen, element) => 1 / Math.sqrt(1 + (memo.used.get(useKey(screen, element)) ?? 0));
@@ -186,7 +186,7 @@ export function trimToNovel(run) {
 // 指摘の見分け。種類と、数字と ID を伏せた 1 行目
 export const signatureOf = (finding) => `${finding.kind}: ${masked(String(finding.detail ?? "").split("\n")[0])}`;
 
-// 手の並びを縮める（delta debugging の除く側だけ）。test(並び) が true なら、その並びでも壊れが出る。並びを n 個に分けて
+// 手の並びを縮める（delta debugging の除く側だけ）。test(並び) が true なら、その並びでも異常が出る。並びを n 個に分けて
 // 1 つずつ除き、出たら除いたまま続け、出なければ細かく分ける。試すのは budget 回まで。返すのは { items, tries }。
 // うしろの手だけで出るかを先に試す段は、外した（区切りの始めの画面から流すので、うしろの手が押す窓がまだ開いておらず、
 // field_plan では 1 度も出ずに、20 回のうち 4〜8 回を使った。2026-12-15）
