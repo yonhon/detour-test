@@ -1,0 +1,117 @@
+# 公開までの工程と進捗
+
+detour-test を公開し、field_plan の乱数のテストを detour-test に置き換えるまでの工程。済んだら印を付け、下の「進捗の記録」に日付と一緒に足す。決めたことを変えるときは、「決めたこと」を直し、記録にも残す。
+
+## やりたいこと
+
+| 印 | 中身 |
+|---|---|
+| A | README.md を含む文書を、field_plan を例にして、今のコードに合わせて書き直す |
+| B | field_plan の乱数のテスト（`tests/random/`）を、detour-test に置き換える |
+| C | README.md を README.ja.md にし、英語の README.md を作る |
+| D | 道具の出力を、英語と日本語で切り替えられるようにする |
+| E | 第三者が `npm install` で detour-test を入れられるようにする |
+
+## 決めたこと（2026-12-16）
+
+- **順序**: E の作り（段 1）→ B（段 2）→ D（段 3）→ A（段 4）→ C（段 5）→ E の公開（段 6）。
+  - A を先にすると、D（出力の文が変わる）と B（足りない機能が見つかる）のあとで書き直しになる。
+  - B には、field_plan から detour-test を部品として入れる手段（段 1）が要る。
+  - C は、固まった A を訳す。
+- **公開する**。GitHub のリポジトリ（今は private）と npm。
+- **ライセンスは MIT**。`trials/actual/patches/` の差分には Actual（MIT）のコードの行が入るので、Actual の著作権表示を添える。
+- **npm の名前は `detour-test`**（2026-12-16 に、npm に登録されていないことを確かめた）。
+- **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
+- **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的（今の `trials/field_plan/`）は、field_plan のリポジトリに移し、field_plan が持つ。
+- **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
+
+| field_plan のテスト | していること | 置き換え先 |
+|---|---|---|
+| `strip-compare`・`planting-compare`・`mixed-compare` | 決まりの手・Jev・でたらめで同じ目的を解かせて比べる | `scenario` |
+| `strip-goal`・`planting-goal`・`record-goal`・`mixed-goal` | 7 割は目的へ、3 割は寄り道。操作のたびに見本で結果を見込んで比べる | `chaos` |
+| `strip.mjs` | 畝の図ででたらめに操作し、決まりを確かめる | `fuzz` |
+| `tests/e2e/random.test.mjs` | `mixed-goal`・`strip-goal` を種 1 つで、ふだんの通しテストに入れる | 段 2 で決める（下の「決めていないこと」） |
+| `compare-core`・`compare-host`・`jev.mjs`・`tools.mjs`・各 `*-model.mjs`、`tests/compare-core.test.mjs` | 上のテストの部品と、そのテスト | 上を置き換えれば使う所がなくなり、消せる |
+
+置き換えで失うもの（受け入れる）: 見本の確かめ（アプリが画面でも DB でも一貫して間違った結果を保存したことに気づく。例: 畝の幅のずれ、農薬の使用回数の数え違い、「本剤 n 回目」の数）、画面と DB の畝が同じかの確かめ、Jev の 1 手ごとに目的に近づいたかの割合（`scenario` は、届いたかと途中の目印で測る）。
+
+消せる条件: detour-test の field_plan の部品は、今 field_plan の `tests/random/record-model.mjs`（`recordSeed`、`recordLayout`）と `tests/e2e/browser.mjs`（`ID`）を読んでいる。部品を field_plan に移すときに、始めのデータと記録の読み方を部品の中に持たせる（`ID` は `tests/e2e/browser.mjs` に残るので、そのまま読んでよい）。
+
+## 決めていないこと
+
+| いつまでに | 中身 |
+|---|---|
+| 段 1 | 部品が読む detour-test の入口（`exports`）に何を出すか。今の部品は `watchPage`（`src/invariants.mjs`）、`settle`（`src/screen.mjs`）、寄り道の確かめ（`src/detour.mjs`）を、道具の中のパスで読んでいる |
+| 段 1 | Node の版の下限（`engines`）。今は Node 24 でしか試していない |
+| 段 2 | `tests/e2e/random.test.mjs` の代わりに、ふだんの通しテスト（全体 120 秒）へ何かを入れるか。候補は、Jev を呼ばない短い `fuzz`（数十秒）。入れないなら、乱数の確かめは手で流すときと 1 月・7 月の点検だけになる |
+| 段 2 | detour-test の `trials/field_plan/` を、移したあと消すか、開発用の例として残すか。残すと、field_plan の画面が変わったときに 2 か所を直すことになる |
+| 段 2 | `trials/field_plan/generalized-tests.md`（field_plan での試しの結果）を、field_plan に移すか |
+| 段 3 | 出力の言語を何で切り替えるか（`--lang`、環境変数、OS の言語）と、既定の言語。記録（`runs/*.json`）の中の文をどうするか |
+| 段 5 | 英語にするのは README.md だけか、`docs/getting-started.md` もか |
+| 段 6 | Linux・Mac で確かめるか（CI を足すか） |
+
+## 工程
+
+### 段 0: 決めごと（済み）
+
+- [x] 順序、公開、ライセンス、npm の名前、TypeSafe の利用条件、B の範囲（2026-12-16）
+
+### 段 1: npm の部品の作り（E の前半。公開はしない）
+
+- [ ] `LICENSE`（MIT）を置く。`trials/actual/patches/` に Actual の著作権表示を添える
+- [ ] `package.json`: `private` を外す準備、`bin`（`detour`）、`exports`（部品が読む入口）、`files`（`trials/`・`test/`・`runs/` を入れない）、`engines`、`peerDependencies`（`playwright-core`）
+- [ ] 部品が道具の中のパス（`../../src/...`）ではなく、入口から読む形にする（`trials/` の 3 つとも）
+- [ ] `trials/` の固定のパス（`C:/Users/...`）を、環境変数か、決まった探し方にする（`trials/actual/app.mjs`、`trials/field_plan/store.mjs`）
+- [ ] `npm pack` で固め、別のフォルダーに入れて、`npx detour verify fit` などが動くかを確かめる
+- [ ] 全体のテストを流す
+
+### 段 2: field_plan の乱数のテストを置き換える（B。field_plan のリポジトリでの作業）
+
+field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` の通しテスト・jev-lint・`docs/e2e-runs.md`）に従う。
+
+- [ ] field_plan に detour-test を開発用の部品として入れる（npm に出すまでは、パスか git の URL）
+- [ ] `trials/field_plan/` の部品と目的（`app.mjs`・`goals.mjs`・`store.mjs`・`faults.mjs`）を field_plan に移す（置き場所は field_plan で決める。例: `tests/detour/`）。始めのデータと記録の読み方を、部品の中に持たせる
+- [ ] 比べ・`*-goal` が扱っていて、今の目的にない場面の目的と目印を足す: 工程の計画で作付を作る・消す・並べ直す・品目を選び直す（`planting-*`）、作付と記録を混ぜる（`mixed-*`）
+- [ ] `verify goals`・`verify faults` を通す
+- [ ] 基準を取る: `scenario --runs 3`（見回す・見回さない）、`chaos --runs 3`、`fuzz`。field_plan の `docs/jev-runs.md` を、detour-test の基準に置き換える
+- [ ] `tests/e2e/random.test.mjs` の代わりを決めて入れる（決めていないこと）
+- [ ] `tests/random/`、`tests/compare-core.test.mjs`、`tests/e2e/random.test.mjs` を消す（git の履歴から戻せる。消す前に、消すファイルを示して OK をもらう）
+- [ ] field_plan の文書と決まりを直す: `AGENTS.md`（100・101 行目の乱数のテストと Jev の比べの決まり）、`docs/development.md` の「操作を乱数で選んで流す」と「Jev に次の手を選ばせて比べる」、`docs/jev-runs.md`、`docs/ui-brushup.md`、`.github/perf-check.md`（1 月・7 月の点検）。`tests/doc-links.test.mjs` が通るか
+- [ ] 通しテストの中のコメントで、見つけたテストとして `tests/random/...` を挙げている所（`edit-undo`・`log-dialog`・`process-editor`）を、どう残すか決めて直す
+- [ ] グローバルの `CLAUDE.md` の TypeSafe のキーの決まり（`strip-compare.mjs` などを名指ししている）を直す案を出し、本人が直す
+- [ ] detour-test 側: `trials/field_plan/` の扱い（決めていないこと）
+
+### 段 3: 出力の言語の切り替え（D）
+
+- [ ] 出力の文（`src/` の表示、指摘の説明、表の見出し、誤りの文）を、言語ごとの文の一覧に出す
+- [ ] 切り替えの方法と既定を決めて入れる（決めていないこと）
+- [ ] 記録の中の文の扱いを決める（再生は指摘の種類で比べるので、言語が違う記録も読めるようにする）
+- [ ] Jev への問いの文は英語のまま変えない（出力の言語とは分ける）
+- [ ] テストを両方の言語で通す
+
+### 段 4: 文書を書き直す（A）
+
+- [ ] README.md を、今のコードの説明（使い方、部品の決まり、確かめの一覧）だけにする。経過（「これまでの手当て」、日付つきの結果）は、試しの結果の文書か変更の記録に移す
+- [ ] `docs/getting-started.md` を、field_plan の部品（field_plan のリポジトリにあるもの）を例にして書き直す
+- [ ] 圃場の場所・面積・時期など、作り物のデータでない field_plan の情報を書かない
+- [ ] 文書の中の出力の例を、段 3 のあとの出力に合わせる
+
+### 段 5: 英語の README（C）
+
+- [ ] README.md を README.ja.md にする
+- [ ] 英語の README.md を作る（段 4 の README.ja.md を訳す）
+- [ ] 2 つの README が互いを指す
+
+### 段 6: 公開（E の後半）
+
+- [ ] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）
+- [ ] GitHub のリポジトリを公開にする
+- [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する
+- [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
+- [ ] （決めたら）Linux・Mac の CI
+
+## 進捗の記録
+
+| 日付 | 段 | 中身 |
+|---|---|---|
+| 2026-12-16 | 0 | 順序、公開、MIT、npm の名前 `detour-test`、TypeSafe の利用条件の扱い、B の範囲を決めた |
