@@ -25,6 +25,13 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 - **TypeSafe の利用条件**: 利用者がそれぞれ自分のキーで使う、公開の道具を配ることは、Master Customer Agreement で明示的に禁じられておらず、同じ形の道具（jev-lint など）が公開されている。問い合わせはせず、TypeSafe から違う見解が示されたら従う。README には、送るのは画面の中身なので作り物のデータでだけ使うことと、利用者が自分のキーと契約で使うことを書く。
 - **`trials/` は detour-test の開発用の例**。実際の運用には使わない。field_plan を試す部品と目的（今の `trials/field_plan/`）は、field_plan のリポジトリに移し、field_plan が持つ。
 - **Node は 24 以上**（`engines` は `>=24`。Node 24 でしか試していない。古い版で動くと確かめたら下げる）。`playwright-core` は `peerDependencies` で `^1.65.0`（試したのは 1.65.0 と 1.66.0）。
+- **段 2 の作り**（2026-12-16）:
+  - 置き場所は field_plan の `tests/detour/`（`app.mjs`・`goals.mjs`・`store.mjs`・`faults.mjs`）。そこに専用の `package.json` を置き、detour-test を `devDependencies` に入れる（field_plan の `mutation/` と同じく、一番上に `package.json` を置かない）。段 6 までは手元の detour-test を指す（`file:../../../detour-test`）。始めのデータと記録の読み方は、部品の中に持たせる。
+  - ふだんの通しテストの `tests/e2e/random.test.mjs` の代わりに、Jev を呼ばない短い `fuzz`（20 秒ほど）を入れる。種は毎回変え、使った種と流し直すコマンドを出す。落ちたら同じ種で流し直し、再現すれば不具合、しなければ時間の揺れとして `docs/e2e-runs.md` に書く。揺れて落ちるようなら入れない。
+  - 画面の見せ方を変えたときは、Jev の `scenario` の前に、基準の記録を `replay` で流す（ただで、道筋のずれが分かる）。
+  - 目的を足す: 作付を足す・消す・並べ直す・品目を選び直す（`planting-*`）、記録のある作付を消す・作付と記録をまたぐ（`mixed-*`）。始めのデータに品目を 1 つ足す。
+  - detour-test の `trials/field_plan/` は、移したあと消す。`trials/field_plan/generalized-tests.md` は `docs/report-2026-12-16-field_plan-trials.md` に移し、以後は更新しない。
+  - `app/updates.json` には足さない（アプリの変更ではない）。
 - **入口（`exports`）は 1 つ**（`src/index.mjs`）。出すのは `watchPage`、`settle`、`stateOf`、`reloadCheck`、`undoRedo`、`cancelCheck`、`checkApp` の 7 つだけ。版を上げるときに形を守るのは、これとアプリの部品の決まり（`src/app.mjs` の頭）。足りなければ、そのとき足す。
 - **B の範囲**: `tests/random/` を全部置き換える。機能が同等でなくてよい（detour-test の `chaos`・`fuzz` は、これを置き換えるために作った）。
 
@@ -44,9 +51,6 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 | いつまでに | 中身 |
 |---|---|
-| 段 2 | `tests/e2e/random.test.mjs` の代わりに、ふだんの通しテスト（全体 120 秒）へ何かを入れるか。候補は、Jev を呼ばない短い `fuzz`（数十秒）。入れないなら、乱数の確かめは手で流すときと 1 月・7 月の点検だけになる |
-| 段 2 | detour-test の `trials/field_plan/` を、移したあと消すか、開発用の例として残すか。残すと、field_plan の画面が変わったときに 2 か所を直すことになる |
-| 段 2 | `trials/field_plan/generalized-tests.md`（field_plan での試しの結果）を、field_plan に移すか |
 | 段 3 | 出力の言語を何で切り替えるか（`--lang`、環境変数、OS の言語）と、既定の言語。記録（`runs/*.json`）の中の文をどうするか |
 | 段 5 | 英語にするのは README.md だけか、`docs/getting-started.md` もか |
 | 段 6 | Linux・Mac で確かめるか（CI を足すか） |
@@ -123,3 +127,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-16 | 1 | `LICENSE`（MIT、yonhon）を置き、`THIRD_PARTY_NOTICES.md` を英語だけにした |
 | 2026-12-16 | 1 | `bin`・`files`・`engines`（`>=24`）・`peerDependencies` を整え、`trials/` の固定のパスをなくし、`npm pack` で固めたものが別のフォルダーで動くのを確かめた |
 | 2026-12-16 | 1 | 最初の試し `trials/actual/trial.cjs` を外した。段 1 を終えた |
+| 2026-12-16 | 2 | 段 2 の作り（置き場所、通しテストの fuzz、目的、記録の移し先）を決め、始めた |
