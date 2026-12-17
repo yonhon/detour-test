@@ -24,8 +24,8 @@ Rules to follow when writing or changing detour-test. Before a commit, `jev-lint
 - **The READMEs describe the current code only.** Dated results and the history of fixes go to `docs/history.md`; decisions and their reasons to `docs/decisions.md`; the plan up to the first release to `docs/roadmap.md`. Dated reports (`docs/report-*.md`, `trials/*/README.md`) are not updated afterwards, and keep the words of their time.
 - **Output examples in the guide come from real runs.** When the output of a command changes, run it again on field_plan's parts and replace the example. Measured times say they are reference values, with the PC they were measured on.
 - **Comments in the code are in Japanese, and point to sections of `README.ja.md`.** When you rename a section, update the comments that name it.
-- **Write no details of a real farm or field.** field_plan's parts run on made-up seed data; keep examples to that data.
-- **Do not add code from Actual Budget or Grocy.** `trials/grocy/` only runs Grocy's Docker image. Earlier commits that contain Actual's code are credited in `THIRD_PARTY_NOTICES.md`.
+- **Examples use made-up data only.** Do not write real people's or real businesses' data in docs, tests or examples.
+- **Do not copy code from other projects into the repository.** If third-party code is ever needed, check its license first and credit it in `THIRD_PARTY_NOTICES.md`.
 
 ## Checks
 
