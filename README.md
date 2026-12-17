@@ -4,7 +4,7 @@
 
 A test tool that finds bugs in web apps by using them the way a person does. It shows an AI user (TypeSafe's Jev) only the screen and sends it toward a goal, catches failures deep along the path, and counts how it gets lost to measure how hard the UI is to follow. A goal-less fuzzer that clicks fast (`fuzz`) and a check that shifts when the app's responses arrive (`replay --late`) look for anomalies that come from orders and speeds people do not usually use. Each anomaly found is shrunk to the steps it needs, then sorted by whether it also happens at human speed.
 
-Version 0.1.0, the first release. New users start with [docs/getting-started.md](docs/getting-started.md): what to prepare, a walk-through on field_plan, how to write the parts for your own app, and how to read the results.
+Version 0.1.1. New users start with [docs/getting-started.md](docs/getting-started.md): what to prepare, a walk-through on field_plan, how to write the parts for your own app, and how to read the results.
 
 ## What it does
 

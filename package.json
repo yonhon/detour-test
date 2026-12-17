@@ -1,6 +1,6 @@
 {
   "name": "detour-test",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Finds bugs in web apps by using them the way a person does: an AI user (TypeSafe's Jev) sent toward goals, detours, a fast fuzzer and shifted response timing.",
   "keywords": [
     "testing",
