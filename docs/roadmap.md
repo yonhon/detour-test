@@ -107,7 +107,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 
 - [x] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）。履歴は残して公開する（Actual の差分は `THIRD_PARTY_NOTICES.md` で表示する）（2026-12-17）
 - [x] GitHub のリポジトリを公開にする（2026-12-17）
-- [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する
+- [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する（アカウントと 2 段階認証は 2026-12-17 に用意した）
 - [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
 - [ ] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた）
 - [ ] （決めたら）Linux・Mac の CI
