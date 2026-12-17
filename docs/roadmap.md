@@ -107,7 +107,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 
 - [x] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）。履歴は残して公開する（Actual の差分は `THIRD_PARTY_NOTICES.md` で表示する）（2026-12-17）
 - [x] GitHub のリポジトリを公開にする（2026-12-17）
-- [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する（アカウントと 2 段階認証は 2026-12-17 に用意した）
+- [x] npm のアカウントと 2 段階認証を用意し、`npm publish` する（2026-12-17、0.1.0）
 - [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
 - [ ] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた）
 - [ ] （決めたら）Linux・Mac の CI
@@ -134,3 +134,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 6 の前 | mizchi/mutator（0.5.7、field_plan と同じ）を `mutation/` に入れ、`src/report.mjs`（510 件）、`src/replay.mjs`（274 件、等価 4 件）、`src/survey.mjs`（373 件、等価 1 件）、`src/judge-check.mjs`（136 件）、`src/fault-check.mjs`（68 件）、`src/cli.mjs`（195 件）、`src/invariants.mjs` の報告の計算（286 件、等価 2 件）の変異をすべてテストが気づくようにした。決まりは `AGENTS.md` の Checks、記録は `docs/mutation-runs.md` |
 | 2026-12-17 | 6 | 全 120 コミットを洗った。キー、トークン、noreply 以外のメール、`runs/`、圃場の場所はなかった。消した `trials/` の古い 10 コミットに手元のパス（`C:/Users/<ユーザー名>/...`）が残るが、ユーザー名とフォルダーの並びだけなので、履歴は書き換えずに公開すると決めた。今の版にはない。npm に載るのは `LICENSE`、README 2 つ、`detour.mjs`、`src/` の 36 ファイル（137 kB）。`package.json` に `description`、`keywords`、`repository` などを足した（`private` は npm に出すときに外す） |
 | 2026-12-17 | 6 | GitHub のリポジトリ（yonhon/detour-test）を公開にし、説明を `package.json` の `description` とそろえた |
+| 2026-12-17 | 6 | npm に 0.1.0 を出した（36 ファイル、137.6 kB）。まっさらなフォルダーに npm から入れ、`npx detour` と `import "detour-test"` が動くのを確かめた。処理の間に npm が置いた仮の版 `0.0.0-stage` が、版の一覧に残っている。引数なしの `detour` は、使い方の誤りなのに Node のスタックをそのまま出す |
