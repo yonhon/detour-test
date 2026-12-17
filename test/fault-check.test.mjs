@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "./test-api.mjs";
 import { faultFindings, faultReport } from "../src/fault-check.mjs";
 
 const good = { fault: "reload-data", expect: "reload-data", withFault: ["reload-data", "console"], without: ["console"] };
@@ -21,4 +21,24 @@ test("faultReport: 表と指摘の数", () => {
   assert.match(report, /\| exception \| exception \| なし \| なし \|/);
   assert.match(report, /- exception（仕込んだ）: exception を指摘しない（出た指摘: なし）/);
   assert.match(faultReport([good]), /指摘なし/);
+});
+
+test("faultReport: 全文。手順が動かないときは表に「動かない」と出し、指摘の行に理由を書く", () => {
+  const report = faultReport([
+    { fault: "f1", expect: "reload-data", withFault: { error: "t" }, without: [] },
+    { fault: "f2", expect: "exception", withFault: ["exception"], without: { error: "u" } },
+  ]);
+  assert.equal(
+    report,
+    [
+      "| 仕込む不具合 | 指摘されるはず | 仕込んだときの指摘 | 対照（仕込まない）の指摘 |",
+      "| --- | --- | --- | --- |",
+      "| f1 | reload-data | 動かない | なし |",
+      "| f2 | exception | exception | 動かない |",
+      "",
+      "指摘 2 件:",
+      "- f1（仕込んだ）: t",
+      "- f2（対照）: u",
+    ].join("\n")
+  );
 });

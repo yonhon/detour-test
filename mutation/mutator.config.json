@@ -5,7 +5,9 @@
   "include": [
     "src/report.mjs",
     "src/replay.mjs",
-    "src/survey.mjs"
+    "src/survey.mjs",
+    "src/judge-check.mjs",
+    "src/fault-check.mjs"
   ],
   "reporters": [
     "text",
