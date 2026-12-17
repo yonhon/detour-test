@@ -7,5 +7,5 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   root: fileURLToPath(new URL("..", import.meta.url)),
   cacheDir: fileURLToPath(new URL("./node_modules/.vite", import.meta.url)),
-  test: { include: ["test/report.test.mjs", "test/milestones.test.mjs", "test/replay.test.mjs", "test/survey.test.mjs", "test/judge-check.test.mjs", "test/fault-check.test.mjs", "test/cli.test.mjs"], setupFiles: ["test/setup-ja.mjs"] },
+  test: { include: ["test/report.test.mjs", "test/milestones.test.mjs", "test/replay.test.mjs", "test/survey.test.mjs", "test/judge-check.test.mjs", "test/fault-check.test.mjs", "test/cli.test.mjs", "test/invariants.test.mjs"], setupFiles: ["test/setup-ja.mjs"] },
 });

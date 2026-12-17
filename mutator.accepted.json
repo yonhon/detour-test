@@ -1,4 +1,8 @@
 {
+  "13lkbk5f0og": {
+    "reason": "Every frame line starts with 'at ' after trim (the filter keeps only such lines), so a match further right implies one at position 0; the leftmost match is the same with or without ^.",
+    "where": "src/invariants.mjs:302:35 /^at (?:(.+?) \\()?(.+?):(\\d+):\\d+\\)?$/ -> /at (?:(.+?) \\()?(.+?):(\\d+):\\d+\\)?$/"
+  },
   "1k3vkm3rajw": {
     "reason": "Equivalent: comparing with \"\" instead of \"ok\" only changes an outcome of \"\", which steps never have; \"ok\" still yields \"ok\" through split(\":\").",
     "where": "src/replay.mjs:92:42 \"ok\" -> \"\""
@@ -14,6 +18,10 @@
   "2c6lahn2xm": {
     "reason": "Equivalent: the fallback for a missing outcome only has to differ from real outcomes, and no step has an outcome of \"\" or \"Stryker was here!\".",
     "where": "src/replay.mjs:92:74 \"\" -> \"Stryker was here!\""
+  },
+  "bm5judfczr": {
+    "reason": "The placeholder for a run without findings is a string; its kind is undefined, so KINDS gives no break and the loop skips it, as with an empty list.",
+    "where": "src/invariants.mjs:311:35 [] -> [\"Stryker was here!\"]"
   },
   "fiyfc6jgwm": {
     "reason": "Equivalent: without the \"ok\" shortcut, kind(\"ok\") goes through split(\":\") and is still \"ok\".",

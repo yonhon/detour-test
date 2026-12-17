@@ -266,23 +266,19 @@ export function watchPage(page) {
 // 結果（1 回ごとの findings）を、種類ごとに数える
 export function breakTally(results) {
   const counts = {};
-  for (const r of results) {
-    for (const f of r.findings ?? []) {
-      counts[f.kind] = (counts[f.kind] ?? 0) + 1;
-    }
-  }
-  const breaks = Object.entries(counts).filter(([kind]) => KINDS[kind] === "break");
-  const notes = Object.entries(counts).filter(([kind]) => KINDS[kind] !== "break");
-  const list = (pairs) => (pairs.length ? pairs.map(([kind, n]) => `${kind} ${n}`).join(t("common.listSep")) : t("common.none"));
   // コンソールのエラーは、同じ文がくり返し出るので、文ごとにまとめて多い順に 5 つ
   const messages = {};
   for (const r of results) {
     for (const f of r.findings ?? []) {
+      counts[f.kind] = (counts[f.kind] ?? 0) + 1;
       if (f.kind === "console") {
         messages[f.detail] = (messages[f.detail] ?? 0) + 1;
       }
     }
   }
+  const breaks = Object.entries(counts).filter(([kind]) => KINDS[kind] === "break");
+  const notes = Object.entries(counts).filter(([kind]) => KINDS[kind] !== "break");
+  const list = (pairs) => (pairs.length ? pairs.map(([kind, n]) => `${kind} ${n}`).join(t("common.listSep")) : t("common.none"));
   const top = Object.entries(messages)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
@@ -298,7 +294,7 @@ export function breakTally(results) {
 export const STACK_DEPTH = 12;
 
 export function stackOf(stack, depth = 3) {
-  const frames = String(stack ?? "")
+  const frames = String(stack)
     .split("\n")
     .filter((line) => /^\s+at /.test(line))
     .slice(0, depth)

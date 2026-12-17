@@ -131,4 +131,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 5 | README とガイドを英語にし、日本語を `.ja.md` にした。英語の出力の「異常」を anomaly、「記録だけ」を Notes にそろえ、英語の出力に混じっていた全角のかっこと読点を直した。ガイドの出力の例は、field_plan で `--lang en` を付けて流し直したもの（`fuzz` の例だけは、異常に当たった前の回を英語の形にしたもの）。段 5 を終えた |
 | 2026-12-17 | 6 の前 | `AGENTS.md`・`CLAUDE.md`・`docs/decisions.md` を英語で作り、公開のあとも続く決めを `docs/decisions.md` に移した |
 | 2026-12-17 | 6 の前 | `trials/` を git から外し、手元にだけ置く形にした（`.gitignore`）。記録はコミット 49be8ff で読める |
-| 2026-12-17 | 6 の前 | mizchi/mutator（0.5.7、field_plan と同じ）を `mutation/` に入れ、`src/report.mjs`（510 件）、`src/replay.mjs`（274 件、等価 4 件）、`src/survey.mjs`（373 件、等価 1 件）、`src/judge-check.mjs`（136 件）、`src/fault-check.mjs`（68 件）、`src/cli.mjs`（195 件）の変異をすべてテストが気づくようにした。決まりは `AGENTS.md` の Checks、記録は `docs/mutation-runs.md` |
+| 2026-12-17 | 6 の前 | mizchi/mutator（0.5.7、field_plan と同じ）を `mutation/` に入れ、`src/report.mjs`（510 件）、`src/replay.mjs`（274 件、等価 4 件）、`src/survey.mjs`（373 件、等価 1 件）、`src/judge-check.mjs`（136 件）、`src/fault-check.mjs`（68 件）、`src/cli.mjs`（195 件）、`src/invariants.mjs` の報告の計算（286 件、等価 2 件）の変異をすべてテストが気づくようにした。決まりは `AGENTS.md` の Checks、記録は `docs/mutation-runs.md` |

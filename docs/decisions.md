@@ -18,6 +18,7 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 
 - **Mutation testing uses mizchi/mutator, installed only in `mutation/`**, the same layout and version as field_plan (0.5.7 with Vitest 5.1.1), so the published package does not depend on it. Its targets are calculation files whose tests need no browser (`include` in `mutation/mutator.config.json`). Files that mix browser steps with calculation (`run-*.mjs`, `timing.mjs`, `act.mjs` and the like) are left out: mutating them is slow and tells little. (2026-12-17)
 - **The tests it uses run under both `node --test` and Vitest.** mutator 0.5.9 (2026-12-15) runs only Vitest, Vite+, Jest, Bun and Playwright, not `node:test`, because it needs to rewrite code while the runner loads it. Those tests import `test` from `test/test-api.mjs`, which hands over Vitest's when `VITEST` is set and `node:test`'s otherwise. If mutator comes to run `node:test`, drop the shim. (2026-12-17)
+- **`src/invariants.mjs` is held to it only in its report calculation**: `normalize`, `diffSnapshots`, `treeDiff`, `undoFindings`, `reloadFindings`, `cancelFindings`, `breakTally`, `stackOf` and `breakReport`. mutator cannot pick functions, so the whole file is mutated, and the survivors in the rest (the page watchers and the checks they call) are left: they are driven by browser events and fakes, where mutants tell little. (2026-12-17)
 
 ## TypeSafe and what is sent
 

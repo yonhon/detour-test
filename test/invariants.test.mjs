@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "./test-api.mjs";
 import { breakReport, breakTally, cancelFindings, diffSnapshots, failureLines, isExternal, reloadFindings, sameInput, stackOf, treeDiff, undoFindings, watchFailures, watchPage } from "../src/invariants.mjs";
 import { screenRead } from "../src/screen.mjs";
 
@@ -126,4 +126,71 @@ test("watchFailures: 文の決まりがないアプリでは何もしない", ()
   watchFailures(page, undefined);
   screenRead(page, "- text: 保存に失敗しました", false);
   assert.deepEqual(watcher.drain(), []);
+});
+
+test("diffSnapshots: 表は名前の順、例は並べた最初の行を 160 文字まで。前になかった表も数える", () => {
+  const long = { id: "y", note: "n".repeat(200) };
+  const got = diffSnapshots({ z: [{ id: "2" }, { id: "1" }], a: [{ id: "x" }] }, { a: [long], m: [{ id: "m" }] });
+  assert.equal(
+    got,
+    [`a: -1 例 {"id":"x"} +1 例 ${JSON.stringify(long).slice(0, 160)}`, 'm: -0 +1 例 {"id":"m"}', 'z: -2 例 {"id":"1"} +0'].join("\n")
+  );
+});
+
+test("treeDiff: 字下げを外し、上限ちょうどは「ほか」を出さず、長い行は 120 文字まで", () => {
+  assert.equal(treeDiff(), "");
+  assert.equal(treeDiff("  - a", "  - b"), "- - a\n+ - b");
+  assert.equal(treeDiff("x", "- 1\n- 2\n- 3", 3), "- x\n+ - 1\n+ - 2\n+ - 3");
+  assert.equal(treeDiff("x", "- 1\n- 2\n- 3\n- 4", 3), "- x\n+ - 1\n+ - 2\n+ - 3\n+ …ほか 1 行");
+  assert.equal(treeDiff("x", "y".repeat(130)), `- x\n+ ${"y".repeat(120)}`);
+});
+
+test("写しが取れないとき（null か undefined）は、データを比べない", () => {
+  const change = { label: "x", before: base, after: added };
+  assert.deepEqual(undoFindings(change, null, added), []);
+  assert.deepEqual(undoFindings(change, base, undefined), []);
+  for (const [a, b] of [[undefined, base], [base, null], [base, undefined]]) {
+    assert.deepEqual(reloadFindings({ data: a, hash: "h" }, { data: b, hash: "h" }), []);
+    assert.deepEqual(cancelFindings({ data: a, hash: "h" }, { data: b, hash: "h" }, "x"), []);
+  }
+  assert.deepEqual(cancelFindings({ data: null, hash: "h" }, { data: base, hash: "h" }, "x"), []);
+});
+
+test("戻す・読み直し・キャンセルの指摘の文と、続く違い", () => {
+  const change = { label: "x", before: base, after: added };
+  const detail = (findings) => findings.map((f) => f.detail);
+  assert.deepEqual(detail(undoFindings(change, added, added)), ["元に戻しても変わらない（x）"]);
+  assert.deepEqual(detail(undoFindings(change, { accounts: [base.accounts[0]] }, base)), [
+    '元に戻しても、変更の前と違う（x）\naccounts: -1 例 {"id":"b","name":"Bank"} +0',
+    'やり直しても、変更の後と違う（x）\naccounts: -1 例 {"id":"c","name":"Trial Wallet"} +0',
+  ]);
+  const before = { data: base, hash: "h1", path: "/a", tree: "- a" };
+  const after = { data: added, hash: "h2", path: "/b", tree: "- b" };
+  const addedRow = 'accounts: -0 +1 例 {"id":"c","name":"Trial Wallet"}';
+  assert.deepEqual(detail(reloadFindings(before, after)), [`読み直すとデータが変わった\n${addedRow}`, "読み直すと画面が変わった（/a → /b）\n- - a\n+ - b"]);
+  assert.deepEqual(detail(cancelFindings(before, after, "x")), [`窓をキャンセルしたのにデータが変わった（x）\n${addedRow}`, "窓をキャンセルしても、開く前の画面に戻らない（x）\n- - a\n+ - b"]);
+});
+
+test("breakTally: コンソールの文は、多い順に 5 つ（同じ数は先に出た順）。指摘のない回も読める", () => {
+  const details = ["m1", "m2", "m2", "m2", "m3", "m3", "m4", "m5", "m6", "m7"];
+  const results = [{}, { findings: details.map((detail) => ({ kind: "console", detail })) }];
+  assert.equal(
+    breakTally(results),
+    ["異常: なし", "記録だけ: console 10", "  console 3 回: m2", "  console 2 回: m3", "  console 1 回: m1", "  console 1 回: m4", "  console 1 回: m5"].join("\n")
+  );
+});
+
+test("stackOf: 名前のない段、列が 2 桁の段、行と列は最後の 2 つの数。拡張機能の出どころは残し、エラー文の at は段にしない", () => {
+  assert.equal(stackOf(undefined), "");
+  const stack = "TypeError: failed at boot\n    at f (http://localhost:5173/src/a.js:10:25)\n    at x.js:3:4\n    at chrome-extension://abc/c.js:5:6";
+  assert.equal(stackOf(stack), "f src/a.js:10 ← x.js:3 ← chrome-extension://abc/c.js:5");
+  assert.equal(stackOf("Error\n    at g (y.js:1:2:3)"), "g y.js:1:2");
+});
+
+test("breakReport: 目的のない回は目的を書かず、出た場所を括弧で添える。指摘のない回も読める", () => {
+  const results = [
+    { goal: null, driver: "fuzz", run: 1 },
+    { goal: null, driver: "fuzz", run: 2, findings: [{ kind: "exception", step: 4, detail: "boom\nline2", where: "f a.js:1" }] },
+  ];
+  assert.equal(breakReport(results), "- fuzz 2 回目 4 手目 exception: boom（f a.js:1）\n    line2");
 });
