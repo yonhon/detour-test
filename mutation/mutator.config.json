@@ -7,7 +7,8 @@
     "src/replay.mjs",
     "src/survey.mjs",
     "src/judge-check.mjs",
-    "src/fault-check.mjs"
+    "src/fault-check.mjs",
+    "src/cli.mjs"
   ],
   "reporters": [
     "text",

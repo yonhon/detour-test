@@ -30,7 +30,7 @@ export function route(argv, parse) {
   let sub = null;
   if (command === "verify") {
     sub = rest[0];
-    if (!Object.hasOwn(VERIFY, sub ?? "")) {
+    if (!Object.hasOwn(VERIFY, sub)) {
       throw new Error(t("cli.verifyWhat", { choices: Object.keys(VERIFY) }));
     }
     rest = rest.slice(1);

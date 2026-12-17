@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "./test-api.mjs";
 import assert from "node:assert/strict";
 import { parseArgs } from "../src/args.mjs";
 import { route } from "../src/cli.mjs";
@@ -39,5 +39,47 @@ test("コマンドで使わない引数は、止めて使えるものを示す",
   assert.throws(() => r("trail --app actual"), /verify、scenario、chaos、fuzz、replay/);
   assert.throws(() => r("explore --app actual"), /verify、scenario、chaos、fuzz、replay/);
   assert.throws(() => r("replay --app actual a.json --runs 1"), /--runs/);
-  assert.throws(() => r("replay --app actual"), /記録/);
+  assert.throws(() => r("replay --app actual"), /再生する記録/);
+});
+
+test("使えない引数で止めたとき、コマンドごとに使える引数をすべて示す", () => {
+  const known = (line) => {
+    try {
+      r(`${line} --nope 1`);
+    } catch (error) {
+      return error.message;
+    }
+    return "no error";
+  };
+  assert.equal(known("verify fit --app a"), "verify fit では使わない引数です: --nope（使えるのは --runs、--steps、--seed、--checks）");
+  assert.equal(known("verify goals --app a"), "verify goals では使わない引数です: --nope（使えるのは --goals）");
+  assert.equal(known("verify faults --app a"), "verify faults では使わない引数です: --nope（使えるのは --faults）");
+  assert.equal(
+    known("scenario --app a"),
+    "scenario では使わない引数です: --nope（使えるのは --drivers、--goals、--steps、--runs、--baseline-runs、--seed、--latency、--look-around、--no-look-around）"
+  );
+  assert.equal(
+    known("chaos --app a"),
+    "chaos では使わない引数です: --nope（使えるのは --goals、--steps、--runs、--seed、--detour-rate、--fault、--latency、--look-around、--no-look-around）"
+  );
+  assert.equal(
+    known("fuzz --app a"),
+    "fuzz では使わない引数です: --nope（使えるのは --minutes、--steps、--settled-minutes、--settled-steps、--segment、--fast-segment、--fast-wait、--seed、--quiet、--detour-rate、--shrink、--carry）"
+  );
+  assert.equal(known("replay --app a r.json"), "replay では使わない引数です: --nope（使えるのは --goals、--only、--drivers、--fault、--latency、--force）");
+  assert.equal(known("replay --app a r.json --late"), "replay --late では使わない引数です: --nope（使えるのは --goals、--only、--drivers、--forms、--all、--each）");
+});
+
+test("verify だけでは止め、replay --late に記録がなければ道筋の記録を求める", () => {
+  assert.throws(() => r("verify"), /fit、goals、faults/);
+  assert.throws(() => r("replay --app a --late"), /道筋に使う記録/);
+});
+
+test("記録は、どこに置いても引数から外し、-- で始まる語は記録とみなさない", () => {
+  assert.deepEqual(r("replay a.json --app actual"), { run: "replay", args: { app: "actual" }, file: "a.json" });
+  assert.throws(() => r("replay --app actual --x.json a.json"), /--x\.json/);
+});
+
+test("--late は replay のときだけ、返事の時期の確かめにする", () => {
+  assert.throws(() => r("scenario --app actual --late"), /scenario では使わない引数です: --late/);
 });
