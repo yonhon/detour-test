@@ -1,0 +1,34 @@
+# Runs the whole test suite, browser tests included, on Linux and macOS (Windows is checked by hand before each commit).
+# Browser tests skip themselves when playwright-core or Chrome is missing, so the run fails unless the summary says "skipped 0".
+# jev-lint, Jev runs and mutation testing stay local: the first two need the TypeSafe key, which is not stored on GitHub.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      # detour-test has no lockfile and names playwright-core as a peer dependency
+      - run: npm install --no-save playwright-core@1.66.0
+      - name: npm test (no test may be skipped)
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-output.txt
+          grep -q "^ℹ skipped 0$" test-output.txt
