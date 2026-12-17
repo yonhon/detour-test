@@ -7,6 +7,7 @@
 - When changing the README or the guide, change both the English (`README.md`, `docs/getting-started.md`) and the Japanese (`README.ja.md`, `docs/getting-started.ja.md`).
 - Before a commit, `git add` the changes and run `npx -y jev-lint@0.10.0 commits --staged` to check them against `AGENTS.md` (needs the environment variable `TYPESAFE_API_KEY`). Check each finding, and fix it if it is right.
 - When running Jev (`scenario`, `chaos`) to check a change, run it only on made-up data (such as field_plan's `tests/detour/`).
+- Each npm release gets a GitHub release too: after the owner publishes a version to npm, tag the commit it was built from (`npm view detour-test@<version> gitHead`) as `v<version>`, push the tag, and create the GitHub release with notes on what changed for users since the previous version (`docs/decisions.md`, "Distribution").
 - Decisions and their reasons are in `docs/decisions.md`. The plan and progress up to the first release are in `docs/roadmap.md`; update it when a stage moves on.
 
 ## Requests and proposals that affect quality
