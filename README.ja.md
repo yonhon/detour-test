@@ -73,6 +73,7 @@ npx detour verify faults  --app tests/detour/app.mjs [--faults reload-data,undo-
 
 - 新しいアプリでは、`verify fit`（下見）→ 目的を書いて `verify goals` → Jev（`scenario`・`chaos`）の順に流す。`fuzz` は下見のあとならいつでも流せる。流す順の詳しい説明は [docs/getting-started.ja.md](docs/getting-started.ja.md) の 4.5。
 - コマンドで使わない引数を渡すと、使えるものを挙げて止まる。
+- `detour --help`（か `-h`）で、コマンドの一覧を出す。引数なしでも、同じ一覧を標準エラーに出す。コマンドの行の誤り（知らないコマンドや引数、`--app` がない、そのパスにアプリがない）は、1 行の文と終了コード 2 で止まる。アプリの部品の誤りや、流している途中の例外は、スタックを出す。
 - 異常か判定の指摘があれば、`fuzz`・`replay --late`・`verify goals`・`verify faults` は終了コード 1 で終わる（通しテストに入れられる。field_plan の `tests/e2e/fuzz.test.mjs`）。
 - `--latency`（ミリ秒）で、通信に遅れを入れる（`scenario`・`chaos`・`replay`。記録に残し、再生も同じ遅れで流す）。
 

@@ -4,6 +4,7 @@
 // 環境変数と OS の言語で決める（部品として読み込んだとき）。
 // 一覧の文は、文字列か、差し込む値（params）を受け取って文字列を返す関数。Jev への問いの文（src/decide.mjs）は、
 // 出力の言語にかかわらず英語のまま。記録（runs/*.json）の指摘の説明は、流したときの言語で残る（再生は指摘の種類で比べる）。
+import { UsageError } from "./args.mjs";
 import { en } from "./messages/en.mjs";
 import { ja } from "./messages/ja.mjs";
 
@@ -18,7 +19,7 @@ export function resolveLang({ arg, env = process.env, locale = Intl.DateTimeForm
       continue;
     }
     if (!Object.hasOwn(LANGS, value)) {
-      throw new Error(`${from}: en or ja (got ${value}) / en か ja を選んでください（${value}）`);
+      throw new UsageError(`${from}: en or ja (got ${value}) / en か ja を選んでください（${value}）`);
     }
     return value;
   }
@@ -54,7 +55,7 @@ export function takeLang(argv) {
   }
   const value = argv[at + 1];
   if (value === undefined || value.startsWith("--")) {
-    throw new Error("--lang needs en or ja / --lang には en か ja を渡してください");
+    throw new UsageError("--lang needs en or ja / --lang には en か ja を渡してください");
   }
   return { lang: value, rest: [...argv.slice(0, at), ...argv.slice(at + 2)] };
 }

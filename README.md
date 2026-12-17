@@ -73,6 +73,7 @@ npx detour verify faults  --app tests/detour/app.mjs [--faults reload-data,undo-
 
 - For a new app, run `verify fit` (the survey), then write goals and run `verify goals`, then Jev (`scenario`, `chaos`). `fuzz` can run any time after the survey. The order is explained in section 4.5 of [docs/getting-started.md](docs/getting-started.md).
 - An option the command does not use stops it with a list of the ones it takes.
+- `detour --help` (or `-h`) lists the commands. With no arguments the same list goes to standard error. A mistake in the command line (an unknown command or option, no `--app`, no app at that path) stops with one line and exit code 2; an error in the app's parts or during a run shows its stack.
 - When there are anomalies or judge findings, `fuzz`, `replay --late`, `verify goals` and `verify faults` exit with code 1 (so they can go in an end-to-end test; see field_plan's `tests/e2e/fuzz.test.mjs`).
 - `--latency` (milliseconds) adds delay to the network (`scenario`, `chaos`, `replay`; it is kept in the record, and a replay uses the same delay).
 

@@ -4,7 +4,8 @@
 //   chaos                         目的に向かう途中に、寄り道（乱れ）を混ぜる（寄り道つきの Jev）。壊れないかを見る
 //   fuzz                          目的なしに、でたらめに動かし、異常を広く探す（Jev は呼ばない）
 //   replay <記録.json> [--late]    記録を再生する。--late は、返事の時期を変えて流す（返事の時期の確かめ）
-// route は、コマンドの行を、本体（src/run-*.mjs）の名前と引数に直す。
+// route は、コマンドの行を、本体（src/run-*.mjs）の名前と引数に直す。引数なしと --help（-h）は、使い方の一覧（run "help"）。
+import { UsageError } from "./args.mjs";
 import { t } from "./i18n.mjs";
 
 export const COMMANDS = ["verify", "scenario", "chaos", "fuzz", "replay"];
@@ -23,22 +24,29 @@ const KNOWN = {
 };
 
 // argv（node detour.mjs のあと）を、本体の名前（run）と引数に直す。返すのは { run, args, file }。
-// run は survey、check-goals、check-faults、scenario、chaos、fuzz、replay、timing
+// run は survey、check-goals、check-faults、scenario、chaos、fuzz、replay、timing。使い方の一覧は { run: "help", code }。
+// code は終了コードで、--help なら 0、引数なしなら 2（使い方の誤り）。誤りは UsageError で止める
 export function route(argv, parse) {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    return { run: "help", code: 0 };
+  }
+  if (argv.length === 0) {
+    return { run: "help", code: 2 };
+  }
   const [command, ...words] = argv;
   let rest = words;
   let sub = null;
   if (command === "verify") {
     sub = rest[0];
     if (!Object.hasOwn(VERIFY, sub)) {
-      throw new Error(t("cli.verifyWhat", { choices: Object.keys(VERIFY) }));
+      throw new UsageError(t("cli.verifyWhat", { choices: Object.keys(VERIFY) }));
     }
     rest = rest.slice(1);
   }
   const file = rest.find((a) => !a.startsWith("--") && a.endsWith(".json")) ?? null;
   let args = parse(rest.filter((a) => a !== file));
   if (!COMMANDS.includes(command)) {
-    throw new Error(t("cli.command", { choices: COMMANDS }));
+    throw new UsageError(t("cli.command", { choices: COMMANDS }));
   }
   let run = command === "verify" ? VERIFY[sub] : command;
   if (run === "replay" && "late" in args) {
@@ -49,7 +57,7 @@ export function route(argv, parse) {
   const unknown = Object.keys(args).filter((key) => key !== "app" && !KNOWN[run].includes(key));
   if (unknown.length) {
     const name = command === "verify" ? `verify ${sub}` : run === "timing" ? "replay --late" : command;
-    throw new Error(t("cli.unknownArgs", { name, unknown: unknown.map((k) => `--${k}`), known: KNOWN[run].map((k) => `--${k}`) }));
+    throw new UsageError(t("cli.unknownArgs", { name, unknown: unknown.map((k) => `--${k}`), known: KNOWN[run].map((k) => `--${k}`) }));
   }
   // scenario と chaos は、試しの本体（src/run-trial.mjs）の動かし手を決めて流す
   if (run === "scenario") {
@@ -58,14 +66,14 @@ export function route(argv, parse) {
     const drivers = String(args.drivers ?? "jev").split(",");
     const bad = drivers.filter((d) => d !== "jev" && d !== "random");
     if (bad.length) {
-      throw new Error(t("cli.drivers", { bad }));
+      throw new UsageError(t("cli.drivers", { bad }));
     }
     args = { ...args, drivers: drivers.join(",") };
   } else if (run === "chaos") {
     args = { ...args, drivers: "chaos" };
   }
   if ((run === "replay" || run === "timing") && !file) {
-    throw new Error(t(run === "replay" ? "cli.recordToReplay" : "cli.recordForPaths"));
+    throw new UsageError(t(run === "replay" ? "cli.recordToReplay" : "cli.recordForPaths"));
   }
   return { run, args, file };
 }

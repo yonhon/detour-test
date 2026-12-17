@@ -9,6 +9,7 @@
 //   node detour.mjs fuzz           --app actual [--minutes 10] [--settled-minutes 2] [--segment 40] [--seed 1] [--shrink 20]
 //   node detour.mjs replay         --app actual <記録.json> [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
 //   node detour.mjs replay         --app grocy <記録.json> --late [--forms late-response,reversed] [--goals g3] [--all] [--each]
+// detour --help（-h）と引数なしは、コマンドの一覧を出す。
 // --lang en|ja で出力の言語を選ぶ（なければ環境変数 DETOUR_LANG、それもなければ OS の言語）。
 // --app は、trials/ の下のフォルダーの名前か、app.mjs のパス。記録とスクリーンショットは、その app.mjs の隣の runs/ に置く。
 // 各コマンドの引数は src/run-*.mjs の頭と README.md。scenario と chaos で Jev を流すときだけ、TYPESAFE_API_KEY が要る。
@@ -17,7 +18,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkApp } from "./src/app.mjs";
-import { parseArgs } from "./src/args.mjs";
+import { parseArgs, UsageError } from "./src/args.mjs";
 import { route } from "./src/cli.mjs";
 import { runFaultCheck, faultFindings } from "./src/run-fault-check.mjs";
 import { runGoalCheck, judgeFindings } from "./src/run-goal-check.mjs";
@@ -30,36 +31,66 @@ import { resolveLang, setLang, t, takeLang } from "./src/i18n.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
-// 出力の言語を、ほかの引数を読む前に決める（src/i18n.mjs）
-const { lang: langArg, rest } = takeLang(process.argv.slice(2));
-setLang(resolveLang({ arg: langArg }));
-const { run, args, file } = route(rest, parseArgs);
-if (!args.app) {
-  throw new Error(t("cli.noApp"));
+// コマンドの行を読み、試すアプリの部品の場所を決める。使い方の誤りは UsageError で止める
+function readCommand(argv) {
+  // 出力の言語を、ほかの引数を読む前に決める（src/i18n.mjs）
+  const { lang: langArg, rest } = takeLang(argv);
+  setLang(resolveLang({ arg: langArg }));
+  const command = route(rest, parseArgs);
+  if (command.run === "help") {
+    return command;
+  }
+  if (!command.args.app) {
+    throw new UsageError(t("cli.noApp"));
+  }
+  const appFile = command.args.app.endsWith(".mjs") ? resolve(command.args.app) : join(ROOT, "trials", command.args.app, "app.mjs");
+  if (!existsSync(appFile)) {
+    throw new UsageError(t("cli.appMissing", { appFile }));
+  }
+  return { ...command, appFile };
 }
-const appFile = args.app.endsWith(".mjs") ? resolve(args.app) : join(ROOT, "trials", args.app, "app.mjs");
-if (!existsSync(appFile)) {
-  throw new Error(t("cli.appMissing", { appFile }));
-}
-const app = checkApp((await import(pathToFileURL(appFile).href)).default);
-const out = join(dirname(appFile), "runs");
 
-if (run === "scenario" || run === "chaos") {
-  mkdirSync(out, { recursive: true });
-  await runTrial(app, args, { out });
-} else if (run === "survey") {
-  mkdirSync(out, { recursive: true });
-  await runSurvey(app, args, { out });
-} else if (run === "replay") {
-  await runReplay(app, args, file);
-} else if (run === "timing") {
-  mkdirSync(out, { recursive: true });
-  process.exitCode = timingBreaks(await runTiming(app, args, readRecords(file), { out })).length > 0 ? 1 : 0;
-} else if (run === "fuzz") {
-  mkdirSync(out, { recursive: true });
-  process.exitCode = (await runExplore(app, args, { out })).breaks.length > 0 ? 1 : 0;
-} else if (run === "check-goals") {
-  process.exitCode = judgeFindings(await runGoalCheck(app, args)).length > 0 ? 1 : 0;
-} else {
-  process.exitCode = faultFindings(await runFaultCheck(app, args)).length > 0 ? 1 : 0;
+// 使い方の誤りは、スタックを出さずに文 1 行で止める（終了コード 2）。アプリの部品の誤りや、流している途中の例外は、
+// 原因を探せるようにスタックを出す
+let command;
+try {
+  command = readCommand(process.argv.slice(2));
+} catch (error) {
+  if (!(error instanceof UsageError)) {
+    throw error;
+  }
+  console.error(error.message);
+  process.exitCode = 2;
+}
+if (command?.run === "help") {
+  // --help は求められた出力なので標準出力に、引数なしは誤りなので標準エラーに出す
+  (command.code === 0 ? console.log : console.error)(t("cli.usage"));
+  process.exitCode = command.code;
+} else if (command) {
+  await runCommand(command);
+}
+
+async function runCommand({ run, args, file, appFile }) {
+  const app = checkApp((await import(pathToFileURL(appFile).href)).default);
+  const out = join(dirname(appFile), "runs");
+
+  if (run === "scenario" || run === "chaos") {
+    mkdirSync(out, { recursive: true });
+    await runTrial(app, args, { out });
+  } else if (run === "survey") {
+    mkdirSync(out, { recursive: true });
+    await runSurvey(app, args, { out });
+  } else if (run === "replay") {
+    await runReplay(app, args, file);
+  } else if (run === "timing") {
+    mkdirSync(out, { recursive: true });
+    process.exitCode = timingBreaks(await runTiming(app, args, readRecords(file), { out })).length > 0 ? 1 : 0;
+  } else if (run === "fuzz") {
+    mkdirSync(out, { recursive: true });
+    process.exitCode = (await runExplore(app, args, { out })).breaks.length > 0 ? 1 : 0;
+  } else if (run === "check-goals") {
+    process.exitCode = judgeFindings(await runGoalCheck(app, args)).length > 0 ? 1 : 0;
+  } else {
+    process.exitCode = faultFindings(await runFaultCheck(app, args)).length > 0 ? 1 : 0;
+  }
 }

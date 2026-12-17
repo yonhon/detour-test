@@ -435,7 +435,7 @@ field_plan が、変えたものごとに何を流しているかは、field_pla
 | `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
 | `replay --late` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
 
-どれも `npx detour <コマンド> --app <app.mjs> [オプション]` の形です（field_plan のように別のフォルダーに入れたときは `npx --prefix <フォルダー> detour …`）。どのコマンドにも `--lang en|ja` を付けられます。`replay` で回を選ぶのは `--only`（回の番号）・`--goals`・`--drivers` です。コマンドで使わない引数を渡すと、使えるものを挙げて止まります。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`replay --late` は、既定では届いた回だけを使い（`--all` で届かなかった回も）、同じ道筋の回は 1 回だけ流します（`--each` でそれぞれ流します）。`fuzz` の記録を渡すと、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使います。
+どれも `npx detour <コマンド> --app <app.mjs> [オプション]` の形です（field_plan のように別のフォルダーに入れたときは `npx --prefix <フォルダー> detour …`）。どのコマンドにも `--lang en|ja` を付けられ、`detour --help` でコマンドの一覧を出せます。`replay` で回を選ぶのは `--only`（回の番号）・`--goals`・`--drivers` です。コマンドで使わない引数を渡すと、使えるものを挙げて止まります。`--latency` は、通信に遅れ（ミリ秒）を入れます（記録に残り、再生も同じ遅れで流します）。`replay --late` は、既定では届いた回だけを使い（`--all` で届かなかった回も）、同じ道筋の回は 1 回だけ流します（`--each` でそれぞれ流します）。`fuzz` の記録を渡すと、それまでの区切りに出ていない書き込みの手を含む区切りだけを、その手までに切って使います。
 
 ## 6. 結果の読み方
 

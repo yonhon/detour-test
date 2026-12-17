@@ -1,6 +1,6 @@
 import { test } from "./test-api.mjs";
 import assert from "node:assert/strict";
-import { parseArgs } from "../src/args.mjs";
+import { parseArgs, UsageError } from "../src/args.mjs";
 import { route } from "../src/cli.mjs";
 
 const r = (line) => route(line.split(" "), parseArgs);
@@ -82,4 +82,16 @@ test("記録は、どこに置いても引数から外し、-- で始まる語�
 
 test("--late は replay のときだけ、返事の時期の確かめにする", () => {
   assert.throws(() => r("scenario --app actual --late"), /scenario では使わない引数です: --late/);
+});
+
+test("引数なしは使い方の一覧（終了コード 2）、--help と -h はどこにあっても使い方の一覧（終了コード 0）", () => {
+  assert.deepEqual(route([], parseArgs), { run: "help", code: 2 });
+  assert.deepEqual(r("--help"), { run: "help", code: 0 });
+  assert.deepEqual(r("scenario --app actual -h"), { run: "help", code: 0 });
+});
+
+test("使い方の誤りは UsageError で止める", () => {
+  for (const line of ["trail --app a", "verify --app a", "scenario --app a --nope 1", "scenario --app a --drivers x", "replay --app a"]) {
+    assert.throws(() => r(line), UsageError, line);
+  }
 });
