@@ -52,7 +52,7 @@ npm install --prefix tests/detour
 ```
 
 - field_plan は一番上に `package.json` を置かないので、detour-test は部品と同じ `tests/detour/` に入ります。以下のコマンドは、どれも field_plan のフォルダーで、`npx --prefix tests/detour detour …` の形で打ちます。
-- playwright-core をグローバルに入れていないときは、`npm install --prefix tests/detour playwright-core` も流します。
+- playwright-core も一緒に入ります。detour-test が peer の依存に挙げているので、npm（7 以降）が入れます。
 
 ### 3.2 下見をする（Jev は呼ばない）
 
@@ -187,7 +187,7 @@ npx --prefix tests/detour detour fuzz --app tests/detour/app.mjs --seed 1
 
 目的を持たずに、でたらめな手を速く押し続けて異常を探します。先に、画面が落ち着くのを待たない速い段を 10 分、そのあと、落ち着くのを待つふつうの段を 2 分流します（異常が出ると、それを縮める時間が足されます）。短く試すときは `--minutes 1 --settled-minutes 0.5` のように縮めます。
 
-`--minutes 1 --settled-minutes 0.5 --seed 1 --shrink 5` で流すと、2 分半ほどで次のように出ました（縮める時間を含む。行は一部）。
+`--minutes 1 --settled-minutes 0.5 --seed 1 --shrink 5` で流すと、2 分半ほどで次のように出ました（縮める時間を含む。行は一部）。かかる時間は縮めるものしだいで、後の版の field_plan では、同じコマンドが 6 分かかりました（ほとんどは、同じ種類の異常を縮める時間）。
 
 ```
 12 区切り、1163 手、90 秒。速い区切り 1099 手（1 秒に 20.2 手）、ほかの区切り 64 手（1 秒に 2.3 手）。手のあとの画面の形 503 種
@@ -218,7 +218,7 @@ npx --prefix tests/detour detour fuzz --app tests/detour/app.mjs --seed 1
 npx --prefix tests/detour detour replay --app tests/detour/app.mjs tests/detour/runs/<記録>.json --late
 ```
 
-記録の届いた回の手を道筋として借り、アプリの返事を止めたり順番を入れ替えたりして、壊れないかを見ます（読み方は「6. 結果の読み方」の「返事の時期の確かめ」）。サーバーとやりとりするアプリで効きます。field_plan の部品のふだんの開き方（ブラウザーの中の保存）では、サーバーへの問い合わせがないので、どの形も試す手がありません。手元に field_plan の Supabase を立てたときは、環境変数 `DETOUR_FIELD_PLAN_DB=local-supabase` で、そこにつないで開き、Supabase の API への問い合わせを止めて試せます（field_plan の `docs/development.md`）。
+記録の届いた回の手を道筋として借り、アプリの返事を止めたり順番を入れ替えたりして、壊れないかを見ます（読み方は「6. 結果の読み方」の「返事の時期の確かめ」）。サーバーとやりとりするアプリで効きます。field_plan の部品のふだんの開き方（ブラウザーの中の保存）では、サーバーへの問い合わせがないので、道筋は流しますが、止める問い合わせが見つからず、異常は出ません（3.4 の 2 回で 80 秒ほど）。手元に field_plan の Supabase を立てたときは、環境変数 `DETOUR_FIELD_PLAN_DB=local-supabase` で、そこにつないで開き、Supabase の API への問い合わせを止めて試せます（field_plan の `docs/development.md`）。
 
 ### 3.8 異常の確かめの感度を見る（Jev は呼ばない）
 

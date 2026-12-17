@@ -54,7 +54,7 @@ npm install --prefix tests/detour
 ```
 
 - field_plan has no `package.json` at its top, so detour-test goes in `tests/detour/` with the parts. Every command below is typed in the field_plan folder, in the form `npx --prefix tests/detour detour …`.
-- If playwright-core is not installed globally, also run `npm install --prefix tests/detour playwright-core`.
+- npm also installs playwright-core there, because detour-test names it as a peer dependency (npm 7 or later).
 
 ### 3.2 Run the survey (no Jev)
 
@@ -189,7 +189,7 @@ npx --prefix tests/detour detour fuzz --app tests/detour/app.mjs --seed 1 --lang
 
 Searches for anomalies by clicking random steps fast, without a goal. First a fast stage that does not wait for the screen to settle, for 10 minutes, then a normal stage that does wait, for 2 minutes (when an anomaly appears, time to shrink it is added). For a short try, shorten it like `--minutes 1 --settled-minutes 0.5`.
 
-With `--minutes 1 --settled-minutes 0.5 --seed 1 --shrink 5` it printed this in about two and a half minutes (including the shrinking; some lines left out):
+With `--minutes 1 --settled-minutes 0.5 --seed 1 --shrink 5` it printed this in about two and a half minutes (including the shrinking; some lines left out). The time depends on what is shrunk: on a later version of field_plan, the same command took six minutes, most of it shrinking an anomaly of the same kind:
 
 ```
 12 segments, 1163 steps, 90 s. Fast segments 1099 steps (20.2 per second), other segments 64 steps (2.3 per second). 503 screen shapes after actions
@@ -220,7 +220,7 @@ After an anomaly come the steps shrunk to what it needs, and whether it also hap
 npx --prefix tests/detour detour replay --app tests/detour/app.mjs tests/detour/runs/<record>.json --late --lang en
 ```
 
-Borrows the steps of the reaching runs in a record as paths, and holds back or reorders the app's responses to look for anomalies (how to read it is under "Response timing check" in "6. Reading the results"). It works on apps that talk to a server. The way field_plan's parts usually open the app (browser storage) makes no requests to a server, so no form has steps to try. With field_plan's Supabase running locally, the environment variable `DETOUR_FIELD_PLAN_DB=local-supabase` opens the app connected to it, and requests to Supabase's API can be held (field_plan's `docs/development.md`).
+Borrows the steps of the reaching runs in a record as paths, and holds back or reorders the app's responses to look for anomalies (how to read it is under "Response timing check" in "6. Reading the results"). It works on apps that talk to a server. The way field_plan's parts usually open the app (browser storage) makes no requests to a server, so it runs the paths but finds no request to hold, and reports no anomalies (about 80 seconds for the two runs of 3.4). With field_plan's Supabase running locally, the environment variable `DETOUR_FIELD_PLAN_DB=local-supabase` opens the app connected to it, and requests to Supabase's API can be held (field_plan's `docs/development.md`).
 
 ### 3.8 Check the sensitivity of the anomaly checks (no Jev)
 

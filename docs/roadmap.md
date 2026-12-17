@@ -109,7 +109,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 - [x] GitHub のリポジトリを公開にする（2026-12-17）
 - [x] npm のアカウントと 2 段階認証を用意し、`npm publish` する（2026-12-17、0.1.0）
 - [x] field_plan の部品を、パスか git の URL から、npm の版に替える（2026-12-17）
-- [ ] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた）
+- [x] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた。2026-12-17 に確かめた）
 - [ ] （決めたら）Linux・Mac の CI
 
 ## 進捗の記録
@@ -136,3 +136,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 6 | GitHub のリポジトリ（yonhon/detour-test）を公開にし、説明を `package.json` の `description` とそろえた |
 | 2026-12-17 | 6 | npm に 0.1.0 を出した（36 ファイル、137.6 kB）。まっさらなフォルダーに npm から入れ、`npx detour` と `import "detour-test"` が動くのを確かめた。処理の間に npm が置いた仮の版 `0.0.0-stage` が、版の一覧に残っている。引数なしの `detour` は、使い方の誤りなのに Node のスタックをそのまま出す |
 | 2026-12-17 | 6 | field_plan の `tests/detour/` を npm の 0.1.0 に替えた（field_plan 6a28660）。npm が peer の playwright-core 1.66.0 も入れる。field_plan の通しテストと `verify goals` は通った。Jev の基準は、0.1.0 までの変更が Jev に見せるものと手の選び方に触れていないので取り直さず、field_plan の決まりを「Jev に見せるものか選び方が変わる版で取り直す」に直した |
+| 2026-12-17 | 6 | ガイドの 3 章を、GitHub から取ったまっさらな field_plan（6a28660）と npm の 0.1.0 で流した。3.2〜3.8 はどれもガイドのとおりに動いた（下見 59 秒、目的の判定 143 秒で指摘なし、Jev は g1・g4 とも届いて $0.0038、再生は記録どおり 1/1、返事の時期 80 秒で異常なし、fuzz は同じ field_plan の不具合（元に戻せませんでした）に当たって 358 秒、感度は 5 つとも指摘）。直したのは文書の 3 か所: npm が peer の playwright-core を入れるので 3.1 の別に入れる手順を消した、3.6 の時間が縮めるものしだいで 6 分かかったこと、3.7 は field_plan では道筋を流すが止める問い合わせがないこと |
