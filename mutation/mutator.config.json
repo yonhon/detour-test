@@ -4,7 +4,8 @@
   "vitestConfig": "mutation/vitest.config.mjs",
   "include": [
     "src/report.mjs",
-    "src/replay.mjs"
+    "src/replay.mjs",
+    "src/survey.mjs"
   ],
   "reporters": [
     "text",

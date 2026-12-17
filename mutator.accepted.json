@@ -7,6 +7,10 @@
     "reason": "Equivalent: for missing findings the list becomes [undefined], which joins to \"\" like the empty list, so both the comparison and the \"none\" text are unchanged.",
     "where": "src/replay.mjs:100:54 [] -> [\"Stryker was here!\"]"
   },
+  "1vvqsl1l5el": {
+    "reason": "Equivalent: a step without present adds one count under a placeholder name, and present is only looked up by covered labels, which always have the form role \"name\" and never equal that placeholder.",
+    "where": "src/survey.mjs:99:79 [] -> [\"Stryker was here!\"]"
+  },
   "2c6lahn2xm": {
     "reason": "Equivalent: the fallback for a missing outcome only has to differ from real outcomes, and no step has an outcome of \"\" or \"Stryker was here!\".",
     "where": "src/replay.mjs:92:74 \"\" -> \"Stryker was here!\""

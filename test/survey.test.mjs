@@ -1,7 +1,7 @@
 // 下見のまとめ（src/survey.mjs）のテスト。手ごとの見たものは手で書いたもの
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { failReason, hintLine, hintText, label, surveyReport, surveyTally, surveyVerdicts, unnamedKey, unnamedOf } from "../src/survey.mjs";
+import { test } from "./test-api.mjs";
+import { failReason, failReasonText, hintLine, hintText, label, surveyReport, surveyTally, surveyVerdicts, unnamedKey, unnamedOf } from "../src/survey.mjs";
 
 const step = (over = {}) => ({ path: "/budget", shape: "s1", usable: 10, present: [], covered: [], invisible: 0, unnamed: [], op: "tap", chosen: 'tap [e1] button "A"', outcome: "ok", ...over });
 
@@ -97,4 +97,130 @@ test("中を読めない iframe が出た手があれば、△ にする", () =>
   const v = surveyVerdicts(bad).at(-1);
   assert.equal(v.ok, false);
   assert.match(v.line, /中を読めない iframe が 1 手で出た（\/shoppinglist 1）/);
+});
+
+// ここから下は、Mutation testing（mutation/）で、テストが気づかなかった所をふさぐテスト（2026-12-17）
+
+test("hintText: 手がかりを決まった順で並べ、HTML は手がかりがないときだけ使う", () => {
+  assert.equal(hintText({ testid: "a", title: "b", icon: "c", text: "d" }), 'data-testid="a"、title="b"、アイコン c、中の文字 "d"');
+  assert.equal(hintText({ title: "b", html: "<button>" }), 'title="b"');
+  assert.equal(hintText({ html: '<a data-x="1" class="b" data-y="2">' }), '<a class="b">', "data-* はいくつあっても除く");
+  assert.equal(hintText({}), "（手がかりなし）");
+  assert.equal(hintLine({ title: "b" }), 'title="b"', "近くの文字がなければ添えない");
+  assert.equal(hintLine(null), "（HTML を読めない）");
+});
+
+test("failReason: 文字でない手のできと、画面の外・押せない状態・入れられない部品を分ける", () => {
+  assert.equal(failReason(undefined), null);
+  assert.equal(failReason("failed: Timeout / - element is outside of the viewport"), "offscreen");
+  assert.equal(failReason("failed: Timeout / - element is not enabled"), "disabled");
+  assert.equal(failReason("failed: Timeout / - element is disabled"), "disabled");
+  assert.equal(failReason("failed: Timeout / - element is not editable"), "notEditable");
+  assert.equal(failReason("failed: Malformed value"), "mismatch");
+  assert.equal(failReasonText("covered"), "ほかの部品が上に重なっていた");
+});
+
+test("surveyTally: 画面の種類は最初のパスで呼び、多い順に並べる。始めの画面は手に数えない", () => {
+  const t = surveyTally([
+    step({ op: undefined, chosen: undefined }),
+    step({ shape: "s1", path: "/other" }),
+    step({ shape: "s2", path: "/b" }),
+    step({ shape: "s3", path: "/b" }),
+  ]);
+  assert.equal(t.steps, 4);
+  assert.equal(t.acts, 3);
+  assert.deepEqual(t.paths, [["/b", 2], ["/budget", 1]]);
+});
+
+test("surveyTally: いつも覆われている部品は、3 手以上で、出た手の 8 割以上", () => {
+  const covered = (name) => ({ role: "button", name });
+  const steps = [];
+  // A: 5 回出て 4 回覆われた（8 割ちょうど）、B: 4 回出て 3 回（7 割 5 分）、C: 2 回出て 2 回、D: 出た記録がなく 3 回
+  for (let i = 0; i < 5; i += 1) {
+    const cover = [];
+    if (i < 4) cover.push(covered("A"));
+    if (i < 3) cover.push(covered("B"), covered("D"));
+    if (i < 2) cover.push(covered("C"));
+    steps.push(step({ present: ['button "A"', 'button "A"', ...(i < 4 ? ['button "B"'] : []), ...(i < 2 ? ['button "C"'] : [])], covered: cover }));
+  }
+  steps.push(step({ present: undefined, covered: [] }));
+  const t = surveyTally(steps);
+  assert.deepEqual(t.alwaysCovered, [
+    { label: 'button "A"', steps: 4, present: 5 },
+    { label: 'button "D"', steps: 3, present: 3 },
+  ]);
+});
+
+test("surveyTally: 平均と割合と見本。手がないときは 0", () => {
+  const u = (key, n) => ({ key, role: "button", hint: { testid: key } });
+  const t = surveyTally([
+    step({ usable: 6, invisible: 2, covered: [{ role: "button", name: "x" }], unnamed: [u("a"), u("b")], outcome: "failed: Timeout", chosen: "tap 1" }),
+    step({ usable: 2, invisible: 1, unnamed: [u("b")], outcome: "failed: Timeout", chosen: "tap 1" }),
+    ...[2, 3, 4, 5, 6, 7].map((n) => step({ usable: 0, outcome: "failed: Timeout", chosen: `tap ${n}` })),
+    ...[1, 2, 3, 4].map((n) => step({ usable: 0, outcome: "failed: Malformed value", chosen: `type ${n}` })),
+    step({ usable: 0, outcome: "tool-miss", chosen: "tap 9" }),
+    step({ usable: 0, outcome: "tool-miss", chosen: "tap 9" }),
+  ]);
+  assert.equal(t.usableAvg, 8 / 14);
+  assert.equal(t.coveredAvg, 1 / 14);
+  assert.equal(t.invisibleAvg, 3 / 14);
+  assert.deepEqual(t.unnamed.map((x) => [x.hint.testid, x.steps]), [["b", 2], ["a", 1]]);
+  assert.equal(t.unnamedShare, 3 / 11);
+  assert.deepEqual(t.failedSamples, ["tap 1", "tap 2", "tap 3", "tap 4", "tap 5"]);
+  assert.deepEqual(t.mismatchedSamples, ["type 1", "type 2", "type 3"]);
+  assert.deepEqual(t.toolMissSamples, ["tap 9"]);
+  const empty = surveyTally([]);
+  assert.deepEqual([empty.usableAvg, empty.coveredAvg, empty.invisibleAvg, empty.unnamedShare], [0, 0, 0, 0]);
+});
+
+// 見立てと報告は、まとめ（tl）を手で書いて確かめる
+const tally = (over = {}) => ({
+  steps: 2, acts: 2, screens: 2, paths: [["/a", 1], ["/b", 1]], usableAvg: 1, coveredAvg: 0, invisibleAvg: 0, unnamed: [], unnamedShare: 0,
+  failed: 0, failReasons: [], failedSamples: [], mismatched: 0, mismatchedSamples: [], toolMiss: 0, toolMissSamples: [], unreadFrames: 0, unreadFramePaths: [],
+  alwaysCovered: [], coveredChecked: 0, coveredClickable: [], ...over,
+});
+const lines = (tl) => surveyVerdicts(tl).map((v) => `${v.ok ? "○" : "△"} ${v.line}`);
+
+test("見立て: 押し損ねは目安ちょうどまでは ○。手がなければ 0%。名前のない部品と指せない部品は数を言う", () => {
+  assert.ok(lines(tally({ acts: 20, failed: 1 }))[2].startsWith("○ 押し損ねは 1 / 20 手（5.0%）で、目安（5.0%）以内"));
+  assert.ok(lines(tally({ acts: 0, failed: 0 }))[2].startsWith("○ 押し損ねは 0 / 0 手（0.0%）"));
+  assert.ok(lines(tally({ unnamed: [{}, {}], unnamedShare: 0.125 }))[1].startsWith("△ 名前のない部品が 2 種類ある（出た部品の 12.5%）。"));
+  assert.ok(lines(tally({ toolMiss: 2 }))[3].startsWith("△ 指せない部品が 2 手あった。"));
+  assert.ok(lines(tally({ unreadFrames: 2, unreadFramePaths: [["/a", 1], ["/b", 1]] }))[5].includes("（/a 1、/b 1）"));
+});
+
+test("見立て: いつも覆われている部品は、試し押しをしていなければ △、試して押せなければ ○ のまま添える", () => {
+  const always = [{ label: 'button "A"', steps: 4, present: 5 }, { label: 'button "B"', steps: 3, present: 3 }];
+  assert.equal(lines(tally({ alwaysCovered: always }))[4], '△ いつも覆われている部品: button "A" 4/5 手、button "B" 3/3 手。試し押しで確かめていないので、本当に押せないかを確かめる（押せるなら、見分けが外しすぎている）');
+  assert.equal(lines(tally({ alwaysCovered: always, coveredChecked: 2 }))[4], '○ 覆われたと見て外した部品を 2 個試し押しし、どれも押せなかった（外しすぎはない）。いつも覆われている部品: button "A" 4/5 手、button "B" 3/3 手。');
+  const clickable = ["a", "b", "c", "d", "e", "f"].map((x) => `button "${x}"`);
+  assert.ok(lines(tally({ coveredChecked: 6, coveredClickable: clickable }))[4].startsWith('△ 覆われたと見て外した部品を 6 個試し押しし、6 個は押せた（button "a"、button "b"、button "c"、button "d"、button "e"）。'));
+});
+
+test("報告: 見出しの行、名前のない部品（20 種類まで）、押し損ね、値の合わない手、指せない手、見立ての順", () => {
+  const unnamed = Array.from({ length: 21 }, (_, i) => ({ path: "/a", role: "button", hint: { testid: `u${i}` }, steps: 21 - i }));
+  const report = surveyReport(
+    tally({
+      steps: 6, acts: 5, paths: [["/a", 4], ["/b", 2]], usableAvg: 10.4, coveredAvg: 0.5, invisibleAvg: 1, unnamed, unnamedShare: 0.1,
+      failed: 1, failReasons: [["covered", 1], ["other", 2]], failedSamples: ["tap x"], mismatched: 1, mismatchedSamples: ["type y"], toolMiss: 1, toolMissSamples: ["tap z"],
+    }),
+    { name: "demo" }
+  ).split("\n");
+  assert.deepEqual(report.slice(0, 5), ["下見: demo、6 手（手を行ったのは 5）。Jev は呼んでいない", "画面: 2 種類（/a 4、/b 2）。押せる・入れられる部品は 1 手あたり平均 10.4 個", "覆われた部品は 1 手あたり平均 0.5 個、見えない部品は 1.0 個（どちらも候補から外した）", "", "名前のない部品（画面、役割、HTML の様子、出た手の数）:"]);
+  assert.equal(report[5], '  /a button: data-testid="u0"（21 手）');
+  assert.equal(report[24], '  /a button: data-testid="u19"（2 手）');
+  assert.deepEqual(report.slice(25, 39), ["  ほか 1 種類", "", "押し損ねのわけ: ほかの部品が上に重なっていた 1、そのほか 2", "  tap x", "", "値が欄に合わなかった手: 1（押し損ねには数えない）", "  type y", "", "指せなかった手:", "  tap z", "", "見立て:", "  ○ 画面を 2 種類回れた", report[38]]);
+  assert.ok(report[38].startsWith("  △ 名前のない部品が 21 種類ある"));
+  const twenty = surveyReport(tally({ unnamed: unnamed.slice(0, 20), unnamedShare: 0.1 }), { name: "demo" });
+  assert.ok(!twenty.split("\n").some((line) => line.startsWith("  ほか ")), "20 種類ちょうどなら、残りの行を出さない");
+  const plain = surveyReport(tally(), { name: "demo" }).split("\n");
+  assert.deepEqual(plain.slice(3, 5), ["", "見立て:"], "数えるものがなければ、見立てだけを続ける");
+});
+
+test("surveyTally: 名前のない部品の割合と、指せない手の見本の上限。名前のない部品の呼び名", () => {
+  const u = { key: "k", role: "button", hint: null };
+  assert.equal(surveyTally([step({ usable: 1, unnamed: [u] })]).unnamedShare, 0.5);
+  const misses = [1, 2, 3, 4, 5, 6].map((n) => step({ outcome: "tool-miss", chosen: `tap ${n}` }));
+  assert.deepEqual(surveyTally(misses).toolMissSamples, ["tap 1", "tap 2", "tap 3", "tap 4", "tap 5"]);
+  assert.equal(label({ role: "button" }), 'button ""');
 });

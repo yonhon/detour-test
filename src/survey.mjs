@@ -79,7 +79,6 @@ export const label = (e) => `${e.role} "${e.name ?? ""}"`;
 //   present は、見えない部品を除いた部品の呼び名（label）。いつも覆われている部品の割合の分母
 export function surveyTally(steps) {
   const acts = steps.filter((s) => s.op);
-  const taps = acts.filter((s) => s.op !== "escape" && s.op !== "enter");
   const failed = acts.filter(isMiss);
   const mismatched = acts.filter((s) => failReason(s.outcome) === VALUE_MISMATCH);
   const toolMiss = acts.filter((s) => s.outcome === "tool-miss");
@@ -108,7 +107,6 @@ export function surveyTally(steps) {
   return {
     steps: steps.length,
     acts: acts.length,
-    taps: taps.length,
     screens: shapes.size,
     paths: count([...shapes.values()]),
     usableAvg: steps.length ? usable / steps.length : 0,
