@@ -108,7 +108,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 - [x] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）。履歴は残して公開する（Actual の差分は `THIRD_PARTY_NOTICES.md` で表示する）（2026-12-17）
 - [x] GitHub のリポジトリを公開にする（2026-12-17）
 - [x] npm のアカウントと 2 段階認証を用意し、`npm publish` する（2026-12-17、0.1.0）
-- [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
+- [x] field_plan の部品を、パスか git の URL から、npm の版に替える（2026-12-17）
 - [ ] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた）
 - [ ] （決めたら）Linux・Mac の CI
 
@@ -135,3 +135,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 6 | 全 120 コミットを洗った。キー、トークン、noreply 以外のメール、`runs/`、圃場の場所はなかった。消した `trials/` の古い 10 コミットに手元のパス（`C:/Users/<ユーザー名>/...`）が残るが、ユーザー名とフォルダーの並びだけなので、履歴は書き換えずに公開すると決めた。今の版にはない。npm に載るのは `LICENSE`、README 2 つ、`detour.mjs`、`src/` の 36 ファイル（137 kB）。`package.json` に `description`、`keywords`、`repository` などを足した（`private` は npm に出すときに外す） |
 | 2026-12-17 | 6 | GitHub のリポジトリ（yonhon/detour-test）を公開にし、説明を `package.json` の `description` とそろえた |
 | 2026-12-17 | 6 | npm に 0.1.0 を出した（36 ファイル、137.6 kB）。まっさらなフォルダーに npm から入れ、`npx detour` と `import "detour-test"` が動くのを確かめた。処理の間に npm が置いた仮の版 `0.0.0-stage` が、版の一覧に残っている。引数なしの `detour` は、使い方の誤りなのに Node のスタックをそのまま出す |
+| 2026-12-17 | 6 | field_plan の `tests/detour/` を npm の 0.1.0 に替えた（field_plan 6a28660）。npm が peer の playwright-core 1.66.0 も入れる。field_plan の通しテストと `verify goals` は通った。Jev の基準は、0.1.0 までの変更が Jev に見せるものと手の選び方に触れていないので取り直さず、field_plan の決まりを「Jev に見せるものか選び方が変わる版で取り直す」に直した |
