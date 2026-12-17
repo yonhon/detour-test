@@ -1,0 +1,10 @@
+{
+  "name": "detour-test-mutation",
+  "private": true,
+  "description": "Mutation testing (mizchi/mutator) for the calculation tests. Installed here so the published package does not depend on it.",
+  "type": "module",
+  "devDependencies": {
+    "@mizchi/mutator": "0.5.7",
+    "vitest": "5.1.1"
+  }
+}

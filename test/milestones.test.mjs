@@ -1,6 +1,6 @@
 // 途中の目印（src/milestones.mjs）と、その表・確かめのテスト。ページは使わず、check が読む値を手で変える
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "./test-api.mjs";
 import { checkApp } from "../src/app.mjs";
 import { judgeFindings, judgeReport } from "../src/judge-check.mjs";
 import { milestoneState, milestoneTracker } from "../src/milestones.mjs";

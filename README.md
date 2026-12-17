@@ -309,6 +309,8 @@ npm test
 
 The Node version is in `.node-version` (24). If you use a version manager (fnm and the like), run with that version. playwright-core is looked for in Node's global folder, so under another Node version it is not found and the browser tests are skipped. With fnm: `fnm exec npm test` (on Windows, `fnm exec npm.cmd test`).
 
+Mutation testing ([mizchi/mutator](https://github.com/mizchi/mutator)) checks that the tests of the calculation files notice errors. It is installed only in `mutation/` (`npm --prefix mutation ci`), and run with `node mutation/run.mjs` (all files in `include` of `mutation/mutator.config.json`), `node mutation/run.mjs src/report.mjs` (one file) or `node mutation/run.mjs --since HEAD` (only uncommitted changes). mutator runs the tests with Vitest, so the tests it uses import `test` from `test/test-api.mjs` instead of `node:test`. Results are recorded in `docs/mutation-runs.md`.
+
 The tests check Japanese messages, so `npm test` sets the output to Japanese with `test/setup-ja.mjs` first (whatever the OS or `DETOUR_LANG`). To run one file, also use `node --import ./test/setup-ja.mjs --test test/screen.test.mjs`. The English messages are checked by `test/i18n.test.mjs` (both catalogs have the same names, the English one has no Japanese, and reports in English contain no Japanese).
 
 `test/hit.test.mjs`, `test/act.test.mjs` and others open made-up screens in Chrome. They are skipped if playwright-core or Chrome is not found. `test/timing.test.mjs` runs the response timing check on a made-up app served locally, so it takes about a minute. `test/patterns.test.mjs` checks that the screen structure pages that should pass do, and that those decided not to fix stop where decided.

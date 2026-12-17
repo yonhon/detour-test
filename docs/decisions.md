@@ -14,6 +14,11 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 - **One entry point** (`src/index.mjs`), exporting only `watchPage`, `settle`, `stateOf`, `reloadCheck`, `undoRedo`, `cancelCheck` and `checkApp`. What a version upgrade keeps stable is this list and the rules for app parts (top of `src/app.mjs`). Add to it when something is missing. (2026-12-16)
 - **The parts used while developing on other apps (`trials/`) are not in the repository.** They were development examples (Actual Budget, Grocy), not the form for real use, and nothing ran them any more. Since 2026-12-17 they are ignored by git and kept only locally; they, and their trial records (`trials/*/README.md`), can be read at commit 49be8ff. The parts and goals for testing field_plan live in field_plan's repository (`tests/detour/`), and field_plan owns them. (2026-12-16, 2026-12-17)
 
+## Mutation testing
+
+- **Mutation testing uses mizchi/mutator, installed only in `mutation/`**, the same layout and version as field_plan (0.5.7 with Vitest 5.1.1), so the published package does not depend on it. Its targets are calculation files whose tests need no browser (`include` in `mutation/mutator.config.json`). Files that mix browser steps with calculation (`run-*.mjs`, `timing.mjs`, `act.mjs` and the like) are left out: mutating them is slow and tells little. (2026-12-17)
+- **The tests it uses run under both `node --test` and Vitest.** mutator 0.5.9 (2026-12-15) runs only Vitest, Vite+, Jest, Bun and Playwright, not `node:test`, because it needs to rewrite code while the runner loads it. Those tests import `test` from `test/test-api.mjs`, which hands over Vitest's when `VITEST` is set and `node:test`'s otherwise. If mutator comes to run `node:test`, drop the shim. (2026-12-17)
+
 ## TypeSafe and what is sent
 
 - **Each user runs Jev with their own key and contract.** Distributing a public tool used this way is not explicitly forbidden by TypeSafe's Master Customer Agreement, and tools of the same shape (jev-lint and others) are public. TypeSafe was not asked; if TypeSafe states a different view, follow it. (2026-12-16)

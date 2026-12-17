@@ -311,6 +311,8 @@ npm test
 
 Node の版は `.node-version`（24）にある。版を切り替える道具（fnm など）を使っているときは、その版で流す。Node のグローバルのフォルダーから playwright-core を探すので、別の版の Node で流すと見つからず、ブラウザーを使うテストが飛ばされる。fnm なら `fnm exec npm test`（Windows は `fnm exec npm.cmd test`）。
 
+Mutation testing（[mizchi/mutator](https://github.com/mizchi/mutator)）で、計算のファイルのテストが誤りに気づくかを確かめる。`mutation/` にだけ入れ（`npm --prefix mutation ci`）、`node mutation/run.mjs`（`mutation/mutator.config.json` の `include` を全部）、`node mutation/run.mjs src/report.mjs`（1 つのファイル）、`node mutation/run.mjs --since HEAD`（コミットしていない変更の所だけ）で流す。mutator はテストを Vitest で流すので、mutator が使うテストは `test` を `node:test` ではなく `test/test-api.mjs` から読む。結果は `docs/mutation-runs.md` に残す。
+
 テストは日本語の文を確かめるので、`npm test` は `test/setup-ja.mjs` で出力を日本語に決めてから流す（OS や `DETOUR_LANG` によらない）。1 つのファイルだけ流すときも `node --import ./test/setup-ja.mjs --test test/screen.test.mjs` とする。英語の一覧は `test/i18n.test.mjs` が確かめる（両方の一覧が同じ名前を持つ、英語の一覧に日本語がない、英語にした報告に日本語が出ない）。
 
 `test/hit.test.mjs`・`test/act.test.mjs` などは、作った画面を Chrome で開いて確かめる。playwright-core か Chrome が見つからなければ飛ばす。`test/timing.test.mjs` は、手元に立てた作り物のアプリで返事の時期の確かめを流すので、1 分ほどかかる。`test/patterns.test.mjs` は、画面の作りの確かめのページが、通るものは通り、直さないと決めたものは決めた所で止まるかを見る。

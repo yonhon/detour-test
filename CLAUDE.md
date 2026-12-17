@@ -2,6 +2,7 @@
 
 - Before writing or changing code, read `AGENTS.md` (the implementation rules) and follow it.
 - After changing code, even when not committing, run `npm test` from this repository's folder with the Node version in `.node-version`, and check that the summary shows `skipped 0` (under another Node version, the browser tests are skipped silently).
+- When changing a calculation file (`include` in `mutation/mutator.config.json`), also run `node mutation/run.mjs --since HEAD` before the commit (`AGENTS.md`, "Checks"). Install it once with `npm --prefix mutation ci`.
 - When adding or changing output text, change both `src/messages/en.mjs` and `src/messages/ja.mjs`.
 - When changing the README or the guide, change both the English (`README.md`, `docs/getting-started.md`) and the Japanese (`README.ja.md`, `docs/getting-started.ja.md`).
 - Before a commit, `git add` the changes and run `npx -y jev-lint@0.10.0 commits --staged` to check them against `AGENTS.md` (needs the environment variable `TYPESAFE_API_KEY`). Check each finding, and fix it if it is right.
