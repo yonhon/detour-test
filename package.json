@@ -2,10 +2,27 @@
   "name": "detour-test",
   "version": "0.1.0",
   "private": true,
+  "description": "Finds bugs in web apps by using them the way a person does: an AI user (TypeSafe's Jev) sent toward goals, detours, a fast fuzzer and shifted response timing.",
+  "keywords": [
+    "testing",
+    "e2e",
+    "fuzzing",
+    "usability",
+    "playwright",
+    "ai-agent"
+  ],
+  "homepage": "https://github.com/yonhon/detour-test#readme",
+  "bugs": {
+    "url": "https://github.com/yonhon/detour-test/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yonhon/detour-test.git"
+  },
   "license": "MIT",
   "type": "module",
   "bin": {
-    "detour": "./detour.mjs"
+    "detour": "detour.mjs"
   },
   "exports": {
     ".": "./src/index.mjs",

@@ -105,7 +105,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 
 ### 段 6: 公開（E の後半）
 
-- [ ] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）。履歴は残して公開する（Actual の差分は `THIRD_PARTY_NOTICES.md` で表示する）
+- [x] 公開の前に、履歴と中身を洗う: キーや個人の情報がないか、手元のパス（`C:/Users/...`）が残っていないか、`runs/` が入っていないか（コミットのメールは GitHub の noreply だけ。2026-12-16 に確かめた）。履歴は残して公開する（Actual の差分は `THIRD_PARTY_NOTICES.md` で表示する）（2026-12-17）
 - [ ] GitHub のリポジトリを公開にする
 - [ ] npm のアカウントと 2 段階認証を用意し、`npm publish` する
 - [ ] field_plan の部品を、パスか git の URL から、npm の版に替える
@@ -132,3 +132,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 6 の前 | `AGENTS.md`・`CLAUDE.md`・`docs/decisions.md` を英語で作り、公開のあとも続く決めを `docs/decisions.md` に移した |
 | 2026-12-17 | 6 の前 | `trials/` を git から外し、手元にだけ置く形にした（`.gitignore`）。記録はコミット 49be8ff で読める |
 | 2026-12-17 | 6 の前 | mizchi/mutator（0.5.7、field_plan と同じ）を `mutation/` に入れ、`src/report.mjs`（510 件）、`src/replay.mjs`（274 件、等価 4 件）、`src/survey.mjs`（373 件、等価 1 件）、`src/judge-check.mjs`（136 件）、`src/fault-check.mjs`（68 件）、`src/cli.mjs`（195 件）、`src/invariants.mjs` の報告の計算（286 件、等価 2 件）の変異をすべてテストが気づくようにした。決まりは `AGENTS.md` の Checks、記録は `docs/mutation-runs.md` |
+| 2026-12-17 | 6 | 全 120 コミットを洗った。キー、トークン、noreply 以外のメール、`runs/`、圃場の場所はなかった。消した `trials/` の古い 10 コミットに手元のパス（`C:/Users/<ユーザー名>/...`）が残るが、ユーザー名とフォルダーの並びだけなので、履歴は書き換えずに公開すると決めた。今の版にはない。npm に載るのは `LICENSE`、README 2 つ、`detour.mjs`、`src/` の 36 ファイル（137 kB）。`package.json` に `description`、`keywords`、`repository` などを足した（`private` は npm に出すときに外す） |
