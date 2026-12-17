@@ -288,7 +288,6 @@ node patterns/check.mjs date,range   # only the chosen pages
 - `src/browser.mjs`: finds and starts playwright-core and Chrome.
 - `src/i18n.mjs`, `src/messages/`: the output language, and the messages for each language.
 - `src/random.mjs`, `src/args.mjs`: seeded random numbers, option parsing.
-- `trials/actual/`, `trials/grocy/`: parts for Actual Budget and Grocy used while building detour-test (development examples; for the form to use in practice, see field_plan's `tests/detour/`).
 - `patterns/`: the screen structure checks (see "What the tool cannot do" above).
 
 The design of `src/screen.mjs` and `src/decide.mjs` follows `@e2e-dev/decision` of e2e-inc/e2e (Apache-2.0). No code was copied. Unlike e2e, it does not absorb getting lost by re-checking done or stopping when nothing changes; getting lost is counted and kept.

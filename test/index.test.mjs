@@ -1,6 +1,6 @@
-// 入口（src/index.mjs、package.json の exports の "."）が、部品の書き手に出すものだけを出すか。trials/ の部品が入口から読むか
+// 入口（src/index.mjs、package.json の exports の "."）が、部品の書き手に出すものだけを出すか。手元の trials/ の部品が入口から読むか
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import * as entry from "detour-test";
@@ -16,7 +16,8 @@ test("入口のほかのファイルは、名前では読めない", async () =>
   await assert.rejects(import("detour-test/src/invariants.mjs"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
 });
 
-test("trials/ の部品は、道具の中のファイルではなく入口から読む", () => {
+// trials/ は git に入れず、手元にだけ置く（docs/decisions.md）。ない所では確かめない
+test("trials/ の部品は、道具の中のファイルではなく入口から読む", { skip: !existsSync("trials") }, () => {
   const offenders = [];
   for (const app of readdirSync("trials", { withFileTypes: true }).filter((d) => d.isDirectory())) {
     const dir = join("trials", app.name);

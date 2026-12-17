@@ -2,6 +2,8 @@
 
 detour-test を作りながら、道具の側を直してきた経過。README.md は今のコードの説明だけにし、日付つきの結果と直した経過はここに置く（2026-12-16 に README.md から移した）。試しの記録は `docs/report-*.md`、公開までの工程は `docs/roadmap.md`。
 
+`trials/`（Actual Budget と Grocy の部品と、その試しの記録 `trials/*/README.md`）は、2026-12-17 に git から外し、手元にだけ置いている。下や `docs/report-*.md` で `trials/` のファイルを指している所は、コミット 49be8ff で読める（https://github.com/yonhon/detour-test/tree/49be8ff/trials）。
+
 ## 済んだもの
 
 1. ~~画面の読み取りを、要素の表・画面の文・通知に分けて全部渡す。~~（2026-12-12）

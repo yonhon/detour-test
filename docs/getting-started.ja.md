@@ -325,7 +325,26 @@ npx detour verify fit --app tests/detour/app.mjs
 
 下見のあとは、目的を書く前でも、異常を広く探せます（`fuzz`、3.6）。Jev も目的の判定も要りません（仮の目的の `values` は、打つ値の候補に使います）。下見で、押し損ねが多いなど道具が合わないと出たときは、先にそこを直してから流します。合わないままだと、手が空振りして、回れる画面が減ります。
 
-名前のない部品が多く、アプリをすぐには直せないときは、**名前を補った版**を作って比べられます。アプリはそのままにして、ページを開くたびに、アプリがすでに持っている文字（入力欄のラベル、ボタンのツールチップ）を `aria-label` として足すスクリプトを、`fresh` の中で `context.addInitScript` に渡します（例は detour-test の [trials/grocy/named.mjs](../trials/grocy/named.mjs)）。記録の版（`version()`）に、補った版だと分かる印を付けます。
+名前のない部品が多く、アプリをすぐには直せないときは、**名前を補った版**を作って比べられます。アプリはそのままにして、ページを開くたびに、アプリがすでに持っている文字（入力欄のラベル、ボタンのツールチップ）を `aria-label` として足すスクリプトを、`fresh` の中で `context.addInitScript` に渡します。記録の版（`version()`）に、補った版だと分かる印を付けます。
+
+
+```js
+// 文字のないボタンとリンクに、アプリがすでに持っているツールチップ（title）を名前として足す
+function addNames() {
+  const run = () => {
+    for (const el of document.querySelectorAll("button:not([aria-label]), a:not([aria-label])")) {
+      if (!el.textContent.trim() && el.title) el.setAttribute("aria-label", el.title);
+    }
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    run();
+    new MutationObserver(run).observe(document.body, { subtree: true, childList: true });
+  });
+}
+
+// fresh の中で、page.goto の前に:
+await context.addInitScript(addNames);
+```
 
 - 足すのは、アプリが画面のどこかにすでに持っている文字だけです。道具の側で名前を作ると、アプリの分かりにくさを測れなくなります。
 - 先にそのままの版で Jev を流し、次に名前を補った版で同じ目的を流して比べます（4.5）。届き方が変われば、その目的の迷いは名前のなさから来ています。変わらなければ、ほかに分かりにくい所があります。

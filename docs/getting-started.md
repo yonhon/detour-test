@@ -327,7 +327,26 @@ How to read the assessment is under "Survey assessment" in "6. Reading the resul
 
 After the survey, you can search widely for anomalies even before writing goals (`fuzz`, 3.6). It needs neither Jev nor goal judges (the provisional goal's `values` are used as values to type). If the survey says the tool does not fit (many failed actions, for example), fix that first. Otherwise the steps miss, and fewer screens are reached.
 
-If many elements have no name and the app cannot be fixed right away, you can make a **named version** to compare. Leave the app as it is, and in `fresh` pass `context.addInitScript` a script that, on every page open, adds text the app already has (input field labels, button tooltips) as `aria-label` (an example is detour-test's [trials/grocy/named.mjs](../trials/grocy/named.mjs)). Mark the record's version (`version()`) so the named version can be told apart.
+If many elements have no name and the app cannot be fixed right away, you can make a **named version** to compare. Leave the app as it is, and in `fresh` pass `context.addInitScript` a script that, on every page open, adds text the app already has (input field labels, button tooltips) as `aria-label`. Mark the record's version (`version()`) so the named version can be told apart.
+
+
+```js
+// Give buttons and links without text the name of their tooltip (title), which the app already has
+function addNames() {
+  const run = () => {
+    for (const el of document.querySelectorAll("button:not([aria-label]), a:not([aria-label])")) {
+      if (!el.textContent.trim() && el.title) el.setAttribute("aria-label", el.title);
+    }
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    run();
+    new MutationObserver(run).observe(document.body, { subtree: true, childList: true });
+  });
+}
+
+// In fresh, before page.goto:
+await context.addInitScript(addNames);
+```
 
 - Add only text the app already has somewhere on screen. If the tool makes names up, the app's confusingness can no longer be measured.
 - Run Jev on the app as it is first, then run the same goals on the named version and compare (4.5). If reaching changes, the confusion in that goal comes from the missing names. If not, something else is confusing.

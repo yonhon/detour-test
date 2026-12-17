@@ -288,7 +288,6 @@ node patterns/check.mjs date,range   # 選んだページだけ
 - `src/browser.mjs`: playwright-core と Chrome を探して起動する。
 - `src/i18n.mjs`、`src/messages/`: 出力の言語と、言語ごとの文の一覧。
 - `src/random.mjs`、`src/args.mjs`: 種から決まる乱数、引数の読み方。
-- `trials/actual/`、`trials/grocy/`: detour-test を作るときに使った、Actual Budget と Grocy の部品（開発用の例。実際に使う形の例は field_plan の `tests/detour/`）。
 - `patterns/`: 画面の作りの確かめ（上の「道具にできないこと」）。
 
 `src/screen.mjs` と `src/decide.mjs` の作りは、e2e-inc/e2e（Apache-2.0）の `@e2e-dev/decision` に倣った。コードは写していない。e2e と違い、done の確かめ直しや、変化がないときの打ち切りで迷いを吸い込まない。迷いは数えて残す。

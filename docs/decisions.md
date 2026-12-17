@@ -12,7 +12,7 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 - **Published on GitHub and npm, under the npm name `detour-test`** (not registered on npm when checked on 2026-12-16).
 - **Node 24 or later** (`engines` is `>=24`; only Node 24 has been tested. Lower it once an older version is confirmed to work). **`playwright-core` is a peer dependency, `^1.65.0`** (1.65.0 and 1.66.0 tested). The browser is the installed Google Chrome.
 - **One entry point** (`src/index.mjs`), exporting only `watchPage`, `settle`, `stateOf`, `reloadCheck`, `undoRedo`, `cancelCheck` and `checkApp`. What a version upgrade keeps stable is this list and the rules for app parts (top of `src/app.mjs`). Add to it when something is missing. (2026-12-16)
-- **`trials/` holds development examples** (Actual Budget, Grocy), not the form for real use. The parts and goals for testing field_plan live in field_plan's repository (`tests/detour/`), and field_plan owns them. (2026-12-16)
+- **The parts used while developing on other apps (`trials/`) are not in the repository.** They were development examples (Actual Budget, Grocy), not the form for real use, and nothing ran them any more. Since 2026-12-17 they are ignored by git and kept only locally; they, and their trial records (`trials/*/README.md`), can be read at commit 49be8ff. The parts and goals for testing field_plan live in field_plan's repository (`tests/detour/`), and field_plan owns them. (2026-12-16, 2026-12-17)
 
 ## TypeSafe and what is sent
 
@@ -22,6 +22,6 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 ## Languages
 
 - **English is the main language.** `README.md`, `docs/getting-started.md`, `docs/decisions.md`, `AGENTS.md` and `CLAUDE.md` are in English. The Japanese docs are `README.ja.md` and `docs/getting-started.ja.md`; each points to its English counterpart, and the two pairs are changed together. (2026-12-17)
-- **Development records stay in Japanese**: `docs/history.md`, `docs/roadmap.md`, `docs/report-*.md`, `trials/*/README.md`, and the comments in the code. Comments point to sections of `README.ja.md`. (2026-12-17)
+- **Development records stay in Japanese**: `docs/history.md`, `docs/roadmap.md`, `docs/report-*.md`, and the comments in the code. Comments point to sections of `README.ja.md`. (2026-12-17)
 - **Output is English or Japanese** (`--lang`, then `DETOUR_LANG`, then the OS language), from the catalogs `src/messages/en.mjs` and `ja.mjs`. The prompts to Jev are always English. (2026-12-16)
 - **Findings are called anomalies (異常) and notes (記録だけ).** What is planted, or the real defect, is a fault (不具合). In code the class is still `"break"` (`KINDS`, `isBreak`); records keep only the finding kind, not the class, so renaming it would not affect records. (2026-12-17; the Japanese word was 壊れ until 2026-12-16, and dated documents keep it.)
