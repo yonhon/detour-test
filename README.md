@@ -1,6 +1,6 @@
 # detour-test
 
-[日本語](README.ja.md)
+[日本語](README.ja.md) [![test](https://github.com/yonhon/detour-test/actions/workflows/test.yml/badge.svg)](https://github.com/yonhon/detour-test/actions/workflows/test.yml)
 
 A test tool that finds bugs in web apps by using them the way a person does. It shows an AI user (TypeSafe's Jev) only the screen and sends it toward a goal, catches failures deep along the path, and counts how it gets lost to measure how hard the UI is to follow. A goal-less fuzzer that clicks fast (`fuzz`) and a check that shifts when the app's responses arrive (`replay --late`) look for anomalies that come from orders and speeds people do not usually use. Each anomaly found is shrunk to the steps it needs, then sorted by whether it also happens at human speed.
 
@@ -316,7 +316,7 @@ The tests check Japanese messages, so `npm test` sets the output to Japanese wit
 
 `test/hit.test.mjs`, `test/act.test.mjs` and others open made-up screens in Chrome. They are skipped if playwright-core or Chrome is not found. `test/timing.test.mjs` runs the response timing check on a made-up app served locally, so it takes about a minute. `test/patterns.test.mjs` checks that the screen structure pages that should pass do, and that those decided not to fix stop where decided.
 
-While working, run only the tests for the files being changed. Before committing, run them all, browser tests included (nothing runs them automatically, so splitting them off means they do not get run).
+While working, run only the tests for the files being changed. Before committing, run them all, browser tests included. GitHub Actions runs the same suite on Linux and macOS on every push to main and every pull request (`.github/workflows/test.yml`), and fails unless the summary shows `skipped 0`. Nothing runs them on Windows, so splitting the browser tests off means they do not get run there.
 
 ## License
 

@@ -29,6 +29,7 @@ What it cannot do:
 
 | What | Versions tested | Notes |
 |---|---|---|
+| OS | Windows 11; Ubuntu and macOS | Windows by hand; Ubuntu and macOS run the tool's own tests on GitHub Actions on every push (`ubuntu-latest`, `macos-latest`) |
 | Node.js | 24.16.0 | 24 or later (`engines` in `package.json`) |
 | playwright-core (npm package) | 1.65.0, 1.66.0 | The version that does not download browsers. Install it where detour-test is, or `npm install -g playwright-core` |
 | Google Chrome | 159 | The installed one is used |

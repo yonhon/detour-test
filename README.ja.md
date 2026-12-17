@@ -1,6 +1,6 @@
 # detour-test
 
-[English](README.md)
+[English](README.md) [![test](https://github.com/yonhon/detour-test/actions/workflows/test.yml/badge.svg)](https://github.com/yonhon/detour-test/actions/workflows/test.yml)
 
 ウェブアプリの不具合を、利用者のように操作して見つけるテストの道具。AI の利用者（TypeSafe の Jev）に画面だけを見せて目的へ向かわせ、道の奥で起きる失敗を拾い、迷い方から UI の分かりにくさも数える。目的を持たずに速く押し続ける探索（`fuzz`）と、アプリの返事が届く時期をずらす確かめ（`replay --late`）で、人がふつうはしない順番や速さで起きる異常も探す。見つけた異常は、出るのに要る手だけに縮め、人の速さでも起きるかを分ける。
 
@@ -318,7 +318,7 @@ Mutation testing（[mizchi/mutator](https://github.com/mizchi/mutator)）で、�
 
 `test/hit.test.mjs`・`test/act.test.mjs` などは、作った画面を Chrome で開いて確かめる。playwright-core か Chrome が見つからなければ飛ばす。`test/timing.test.mjs` は、手元に立てた作り物のアプリで返事の時期の確かめを流すので、1 分ほどかかる。`test/patterns.test.mjs` は、画面の作りの確かめのページが、通るものは通り、直さないと決めたものは決めた所で止まるかを見る。
 
-作業の途中は、直しているファイルのテストだけを流す。コミットの前には、ブラウザーを使うテストも含めて全部を流す（自動で流れる仕組みはないので、分けると流されなくなる）。
+作業の途中は、直しているファイルのテストだけを流す。コミットの前には、ブラウザーを使うテストも含めて全部を流す。GitHub Actions が、main への push と PR のたびに、同じテストを Linux と macOS で流す（`.github/workflows/test.yml`）。集計が `skipped 0` でなければ落とす。Windows で流す仕組みはないので、ブラウザーのテストを分けると、Windows では流されなくなる。
 
 ## ライセンス
 

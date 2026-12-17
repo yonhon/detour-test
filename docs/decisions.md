@@ -20,6 +20,12 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 - **The tests it uses run under both `node --test` and Vitest.** mutator 0.5.9 (2026-12-15) runs only Vitest, Vite+, Jest, Bun and Playwright, not `node:test`, because it needs to rewrite code while the runner loads it. Those tests import `test` from `test/test-api.mjs`, which hands over Vitest's when `VITEST` is set and `node:test`'s otherwise. If mutator comes to run `node:test`, drop the shim. (2026-12-17)
 - **`src/invariants.mjs` is held to it only in its report calculation**: `normalize`, `diffSnapshots`, `treeDiff`, `undoFindings`, `reloadFindings`, `cancelFindings`, `breakTally`, `stackOf` and `breakReport`. mutator cannot pick functions, so the whole file is mutated, and the survivors in the rest (the page watchers and the checks they call) are left: they are driven by browser events and fakes, where mutants tell little. (2026-12-17)
 
+## Continuous integration
+
+- **GitHub Actions runs `npm test` on Linux and macOS** (`ubuntu-latest`, `macos-latest`) on every push to main and every pull request, and fails unless the summary shows `skipped 0`, so a missing playwright-core or Chrome cannot pass silently. Windows is the development machine and is checked by hand before each commit. The first run (2026-12-17) passed all 198 tests on both, about 3 minutes on Linux and 5 on macOS. (2026-12-17)
+- **jev-lint, Jev runs and mutation testing stay out of CI.** The first two need the TypeSafe key, which is not stored on GitHub; mutation testing takes long and is run when a calculation file changes. (2026-12-17)
+- **A test with nothing to check where it runs passes instead of skipping** (the `trials/` test in `test/index.test.mjs`), so `skipped 0` keeps meaning that no browser test was skipped. (2026-12-17)
+
 ## TypeSafe and what is sent
 
 - **Each user runs Jev with their own key and contract.** Distributing a public tool used this way is not explicitly forbidden by TypeSafe's Master Customer Agreement, and tools of the same shape (jev-lint and others) are public. TypeSafe was not asked; if TypeSafe states a different view, follow it. (2026-12-16)

@@ -46,7 +46,7 @@ detour-test を公開し、field_plan の乱数のテストを detour-test に�
 
 | いつまでに | 中身 |
 |---|---|
-| 段 6 | Linux・Mac で確かめるか（CI を足すか） |
+| ~~段 6~~ | ~~Linux・Mac で確かめるか（CI を足すか）~~ 足した（2026-12-17。`docs/decisions.md` の Continuous integration） |
 
 ## 工程
 
@@ -110,7 +110,7 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 - [x] npm のアカウントと 2 段階認証を用意し、`npm publish` する（2026-12-17、0.1.0）
 - [x] field_plan の部品を、パスか git の URL から、npm の版に替える（2026-12-17）
 - [x] `docs/getting-started.md` の 3 章（field_plan で一通り試す）を、公開した npm の版で、まっさらなフォルダーから流して確かめる（段 4 では、手元の detour-test を指す field_plan で確かめた。2026-12-17 に確かめた）
-- [ ] （決めたら）Linux・Mac の CI
+- [x] （決めたら）Linux・Mac の CI（2026-12-17。GitHub Actions の `ubuntu-latest`・`macos-latest`）
 
 ## 進捗の記録
 
@@ -138,3 +138,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 6 | field_plan の `tests/detour/` を npm の 0.1.0 に替えた（field_plan 6a28660）。npm が peer の playwright-core 1.66.0 も入れる。field_plan の通しテストと `verify goals` は通った。Jev の基準は、0.1.0 までの変更が Jev に見せるものと手の選び方に触れていないので取り直さず、field_plan の決まりを「Jev に見せるものか選び方が変わる版で取り直す」に直した |
 | 2026-12-17 | 6 | ガイドの 3 章を、GitHub から取ったまっさらな field_plan（6a28660）と npm の 0.1.0 で流した。3.2〜3.8 はどれもガイドのとおりに動いた（下見 59 秒、目的の判定 143 秒で指摘なし、Jev は g1・g4 とも届いて $0.0038、再生は記録どおり 1/1、返事の時期 80 秒で異常なし、fuzz は同じ field_plan の不具合（元に戻せませんでした）に当たって 358 秒、感度は 5 つとも指摘）。直したのは文書の 3 か所: npm が peer の playwright-core を入れるので 3.1 の別に入れる手順を消した、3.6 の時間が縮めるものしだいで 6 分かかったこと、3.7 は field_plan では道筋を流すが止める問い合わせがないこと |
 | 2026-12-17 | 6 | 0.1.1 を出す準備: `detour --help` と、使い方の誤りをスタックなしの 1 行で止める直し（d063f37）、README の `--help` の説明を入れる。Linux・Mac の CI は、0.1.1 のあとに足すと決めた |
+| 2026-12-17 | 6 | npm に 0.1.1 を出した（`detour --help` と使い方の誤りの直し）。GitHub Actions で、Linux と macOS の `npm test` を push と PR のたびに流すようにした。初回は両方とも 198 件すべて通り、skipped 0（Linux 3 分、macOS 5 分）。段 6 を終えた |
