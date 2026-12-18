@@ -46,7 +46,7 @@ npm install --save-dev detour-test playwright-core
 
 - Node 24 以上。ブラウザーはインストール済みの Google Chrome を使う（`playwright install` は要らない）。
 - playwright-core は、detour-test と同じ所に入れたものか、Node のグローバルのフォルダーのもの（`npm install -g playwright-core`）を使う。別の場所なら環境変数 `DETOUR_PLAYWRIGHT` でフォルダーを、Chrome が見つからなければ `DETOUR_CHROME` で実行ファイルを指す。
-- Jev を呼ぶコマンド（`scenario`・`chaos`）は、TypeSafe の API キーが要る（環境変数 `TYPESAFE_API_KEY`）。
+- Jev を呼ぶコマンド（`scenario`・`chaos`）は、TypeSafe の API キーが要る（環境変数 `TYPESAFE_API_KEY`）。使うモデルは `jev-1.16.0`（長く使える LTS のモデル）で、結果を比べられるように固定している。
 
 field_plan（畑の計画と作業の記録のアプリ）は、一番上に `package.json` を置かないので、部品と同じ `tests/detour/` に入れている（`npm install --prefix tests/detour`）。この README の例は、field_plan の部品で流すものにしている。
 

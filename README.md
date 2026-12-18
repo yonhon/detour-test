@@ -46,7 +46,7 @@ npm install --save-dev detour-test playwright-core
 
 - Node 24 or later. The browser is the installed Google Chrome (no `playwright install` needed).
 - playwright-core is taken from where detour-test is installed, or from Node's global folder (`npm install -g playwright-core`). If it is elsewhere, point `DETOUR_PLAYWRIGHT` at its folder; if Chrome is not found, point `DETOUR_CHROME` at its executable.
-- The commands that call Jev (`scenario`, `chaos`) need a TypeSafe API key (environment variable `TYPESAFE_API_KEY`).
+- The commands that call Jev (`scenario`, `chaos`) need a TypeSafe API key (environment variable `TYPESAFE_API_KEY`). They use the model `jev-1.16.0` (a long-term support model), fixed so that results stay comparable.
 
 field_plan (an app for farm field plans and work records) has no `package.json` at its top, so it installs detour-test in `tests/detour/`, next to its parts (`npm install --prefix tests/detour`). The examples in this README run field_plan's parts.
 

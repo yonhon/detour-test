@@ -9,8 +9,9 @@
 // - invalid: 答えの形が違う（JSON でない、choice でない、候補にない）。送り直さない（同じ問いには同じ誤りが返りやすい）
 import { t } from "./i18n.mjs";
 const URL = "https://api.typesafe.ai/v1/systemone";
-const MODEL = "jev-1.14.0";
-const USD_PER_MTOK = 0.042; // 入力トークンの値段（jev-lint 0.10.0 の記載）。出力は数えない
+// 長く使える LTS（LTSafe）のモデルに固定する（docs/decisions.md）。別名（jev-latest など）は指す先が動くので使わない
+const MODEL = "jev-1.16.0";
+const USD_PER_MTOK = 0.042; // 入力トークンの通常の値段（docs.typesafe.ai/models）。出力は無料なので数えない。2026 年末までの半額は見込みに入れない
 const NETWORK_TRIES = 4;
 const BUSY_TRIES = 6;
 
