@@ -23,7 +23,8 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 
 ## Continuous integration
 
-- **GitHub Actions runs `npm test` on Linux and macOS** (`ubuntu-latest`, `macos-latest`) on every push to main and every pull request, and fails unless the summary shows `skipped 0`, so a missing playwright-core or Chrome cannot pass silently. Windows is the development machine and is checked by hand before each commit. The first run (2026-12-17) passed all 198 tests on both, about 3 minutes on Linux and 5 on macOS. (2026-12-17)
+- **GitHub Actions runs `npm test` on Linux and macOS** (`ubuntu-26.04`, `macos-26`) on every push to main and every pull request, and fails unless the summary shows `skipped 0`, so a missing playwright-core or Chrome cannot pass silently. Windows is the development machine and is checked by hand before each commit. The first run (2026-12-17) passed all 198 tests on both, about 3 minutes on Linux and 5 on macOS. (2026-12-17)
+- **The runner images are pinned to a version** (`ubuntu-26.04`, `macos-26`, the images `-latest` pointed to on 2026-12-18), so that a failure is not a silent change of OS, as with the Jev model. Move them by hand before GitHub retires an image. Pinning does not shorten the wait for a macOS runner: every standard macOS label shares the same arm64 runners, and when GitHub reports that the job was not acquired, rerun the failed job. (2026-12-18)
 - **jev-lint, Jev runs and mutation testing stay out of CI.** The first two need the TypeSafe key, which is not stored on GitHub; mutation testing takes long and is run when a calculation file changes. (2026-12-17)
 - **A test with nothing to check where it runs passes instead of skipping** (the `trials/` test in `test/index.test.mjs`), so `skipped 0` keeps meaning that no browser test was skipped. (2026-12-17)
 

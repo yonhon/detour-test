@@ -27,7 +27,7 @@
 
 | もの | 確かめた版 | メモ |
 |---|---|---|
-| OS | Windows 11、Ubuntu、macOS | Windows は手で。Ubuntu と macOS は、道具そのもののテストを push のたびに GitHub Actions で流す（`ubuntu-latest`、`macos-latest`） |
+| OS | Windows 11、Ubuntu、macOS | Windows は手で。Ubuntu と macOS は、道具そのもののテストを push のたびに GitHub Actions で流す（`ubuntu-26.04`、`macos-26`） |
 | Node.js | 24.16.0 | 24 以上（`package.json` の `engines`） |
 | playwright-core（npm のパッケージ） | 1.65.0、1.66.0 | ブラウザーを落とさない版。detour-test と同じ所に入れるか、`npm install -g playwright-core` |
 | Google Chrome | 159 | インストール済みのものを使う |
