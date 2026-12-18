@@ -165,8 +165,11 @@ document.getElementById("save").onclick = async () => {
 };
 </script></body></html>`;
 
-// 速いときだけ起きる異常 2 つ。Load の返事（0.4 秒遅れて返る）が届く前に Use を押すと例外（返事の遅れで、人の速さでも起きる）。
-// Start から 0.4 秒たつ前に Finish を押すと例外（通信がない。速いときだけ）
+// 速いときだけ起きる異常 2 つ。Load の返事（1.5 秒遅れて返る）が届く前に Use を押すと例外（返事の遅れで、人の速さでも起きる）。
+// Start から 1.5 秒たつ前に Finish を押すと例外（通信がない。速いときだけ）。
+// 待つ間は、読み込み中の表示のように status の文を 0.1 秒ごとに変え続ける。人の速さは画面が変わらなくなるまで待つので、
+// 待ちの長さによらず終わったあとに押す。速い区切りは 1.5 秒のうちに次を押せばよい（0.4 秒で文を変えずにいたときは、
+// 遅い macOS の実行機で速い区切りが間に合わないことがあった。文を変えずに待ちだけを延ばすと、人の速さでも起きる）
 const RACES = `<!DOCTYPE html><html><body>
 <h1>Races</h1>
 <button id="load">Load</button>
@@ -178,10 +181,18 @@ const RACES = `<!DOCTYPE html><html><body>
 <script>
 let data = { items: [] };
 let ready = true;
-document.getElementById("load").onclick = async () => { data = null; data = await (await fetch("/api/data")).json(); };
-document.getElementById("use").onclick = () => { document.getElementById("status").textContent = "Used " + data.items.length; };
-document.getElementById("start").onclick = () => { ready = false; setTimeout(() => { ready = true; }, 400); };
-document.getElementById("finish").onclick = () => { if (!ready) throw new Error("finished before ready"); document.getElementById("status").textContent = "Finished"; };
+const status = (text) => { document.getElementById("status").textContent = text; };
+// 終わるまで、文を変え続ける
+const busy = async (label, work) => {
+  let n = 0;
+  status(label);
+  const tick = setInterval(() => status(label + " " + (n += 1)), 100);
+  try { return await work; } finally { clearInterval(tick); status(label + " done"); }
+};
+document.getElementById("load").onclick = async () => { data = null; data = await busy("Loading", fetch("/api/data").then((r) => r.json())); };
+document.getElementById("use").onclick = () => { status("Used " + data.items.length); };
+document.getElementById("start").onclick = async () => { ready = false; await busy("Starting", new Promise((done) => setTimeout(done, 1500))); ready = true; };
+document.getElementById("finish").onclick = () => { if (!ready) throw new Error("finished before ready"); status("Finished"); };
 </script></body></html>`;
 
 // データが積み重なって初めて起きる異常。Add で数を 1 つ足して保存し（localStorage）、数が 12 以上で Show を押すと例外。
@@ -219,7 +230,7 @@ before(async () => {
         setTimeout(() => {
           res.writeHead(200, { "content-type": "application/json" });
           res.end('{"items":[1,2]}');
-        }, 400);
+        }, 1500);
       } else if (req.url === "/api/save") {
         res.writeHead(200, { "content-type": "application/json" });
         res.end("{}");
