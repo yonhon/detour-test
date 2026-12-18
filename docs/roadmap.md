@@ -140,3 +140,4 @@ field_plan の作業は、field_plan の決まり（`AGENTS.md`、`CLAUDE.md` �
 | 2026-12-17 | 6 | 0.1.1 を出す準備: `detour --help` と、使い方の誤りをスタックなしの 1 行で止める直し（d063f37）、README の `--help` の説明を入れる。Linux・Mac の CI は、0.1.1 のあとに足すと決めた |
 | 2026-12-17 | 6 | npm に 0.1.1 を出した（`detour --help` と使い方の誤りの直し）。GitHub Actions で、Linux と macOS の `npm test` を push と PR のたびに流すようにした。初回は両方とも 198 件すべて通り、skipped 0（Linux 3 分、macOS 5 分）。段 6 を終えた |
 | 2026-12-17 | 6 | GitHub に v0.1.1 のタグとリリースを出した（npm の 0.1.1 を作った 5fa1c56）。これからは npm の版ごとに、同じ版の GitHub のリリースも出す（`docs/decisions.md`） |
+| 2026-12-18 | 6 のあと | 0.2.0 を出す準備: Jev を長期サポートのモデル jev-1.16.0 に固定した（a305ad2。1.14 は廃止の予告が出る）。field_plan の部品で 3 本の基準を取り直し、field_plan の `docs/jev-runs.md` に書いた。Jev の振る舞いが変わる変更は、公開の前にここで基準を取る決まりにした。前の版と結果を比べられなくなるので、0.1.2 でなく 0.2.0 にする |
