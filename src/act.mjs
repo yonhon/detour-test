@@ -82,7 +82,7 @@ export async function perform(page, screen, choice, { typed, fast = false } = {}
     await page.mouse.click(point[0], point[1]);
     return "ok";
   }
-  const loc = await locate(screen.root, choice.target.element);
+  const loc = await locate(screen, choice.target.element);
   if (!loc) {
     return "tool-miss";
   }

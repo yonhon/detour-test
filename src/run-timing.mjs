@@ -109,7 +109,7 @@ const lateAt = () => async ({ page, screen, choice, hold, watcher, calm }) => {
     await hold.release();
     return { outcome: await perform(page, screen, choice), late: t("timing.run.noRequest") };
   }
-  const loc = await locate(screen.root, choice.target.element);
+  const loc = await locate(screen, choice.target.element);
   // 読み込み中（aria-busy）か、書き換えられない欄なら、人に待つよう示している。返事を渡してから打つ
   const busy = loc
     ? await loc
@@ -163,7 +163,7 @@ async function pressAgain(page, screen, choice) {
       await page.keyboard.press("Enter");
       return t("timing.run.pressed");
     }
-    const loc = await locate(screen.root, choice.target.element);
+    const loc = await locate(screen, choice.target.element);
     if (!loc) {
       return t("timing.run.gone");
     }

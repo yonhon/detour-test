@@ -431,15 +431,35 @@ export async function settle(page, { quiet = 750, interval = 250, timeout = 8000
   return { ...screen, settled: false };
 }
 
-// 要素を指す。名前が木と違えば、指し方の誤り（道具の誤り）として null
-export async function locate(root, { role, nth, name, frame }) {
-  const loc = rootOf(root, frame).getByRole(role).nth(nth);
+// 画面（readScreen の返り）の要素を指す。指せなければ、指し方の誤り（道具の誤り）として null
+// getByRole(role).nth(nth) は、木に出ない部品も数えることがある（<optgroup> の中の項目は、木に出ないが option として
+// 数える）。そのときは nth がずれ、同じ名前の別の部品に当たっても名前の確かめを通ってしまう（2026-12-20、field_plan の g5。
+// 入力の窓の「追加する作付の品目」の「別の菜」を選ぶ手が、前の「この作付の品目」の「別の菜」を選んでいた。前に「直す相手」
+// 「作業の種類」の optgroup の項目がある）。ページで数えた同じ役割の部品の数が木と違えば、役割と名前がちょうど合う部品の中の
+// 何番目かで指し直す。それも数が木と違えば、どれが木の部品か分からないので null（当て推量で押さない）
+export async function locate(screen, element) {
+  const { role, nth, frame } = element;
+  const name = element.name ?? "";
+  const root = rootOf(screen.root, frame);
+  const same = screen.elements.filter((e) => (e.frame ?? null) === (frame ?? null) && e.role === role);
+  let loc;
+  if ((await root.getByRole(role).count()) === same.length) {
+    loc = root.getByRole(role).nth(nth);
+  } else {
+    const named = same.filter((e) => (e.name ?? "") === name);
+    const byName = root.getByRole(role, { name, exact: true });
+    const at = named.findIndex((e) => e.index === element.index);
+    if (name === "" || at < 0 || (await byName.count()) !== named.length) {
+      return null;
+    }
+    loc = byName.nth(at);
+  }
   if (!(await loc.count())) {
     return null;
   }
   // たどった先の 1 行目を、木と同じ読み方で読んで、役割と名前を比べる（行が引用符で包まれていても合う）
   const own = parseLine((await loc.ariaSnapshot({ timeout: 3000 }).catch(() => "")).split("\n")[0]);
-  return own && own.role === role && (own.name ?? "") === (name ?? "") ? loc : null;
+  return own && own.role === role && (own.name ?? "") === name ? loc : null;
 }
 
 // 部品が押せるかを、その真ん中の点で調べる。吹き出し（popover）や画面全体の覆いが上に重なった部品と、画面読み上げのための

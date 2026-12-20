@@ -3,7 +3,8 @@
 //
 // 1 つのページは { id, name, pages, steps }。
 //   pages: パス → HTML。"/" が始めのページ。cross: true のパスは、別の出どころ（別のポート）で出す
-//   steps: 人が目的を果たす手の順。{ op, role, name, value } は道具の手と同じ形（role を省くと、名前だけで探す）。
+//   steps: 人が目的を果たす手の順。{ op, role, name, value } は道具の手と同じ形（role を省くと、名前だけで探す。
+//          ordinal は、同じ役割と名前の部品の何番目か。0 から、省くと最初）。
 //          { offered: false, role, name } は、その部品が候補に出ないこと（押せない）を見る。
 //          { status } は、手のあと、どれかのフレームの #status がその文になったかを見る。
 //          { heard } は、手のあと、道具が読んだ通知（status・alert・log）にその文があるかを見る（Jev に届くか）
@@ -186,6 +187,17 @@ document.getElementById("save").onclick = () => { ${say("chosen ? 'Saved ' + cho
 <button onclick="${say("'Saved ' + document.getElementById('s').value + ' ' + document.getElementById('c').value")}">Save</button>${STATUS}`,
     },
     steps: [{ op: "tap", role: "option", name: "Large" }, { op: "tap", role: "option", name: "Tomato" }, { op: "tap", role: "button", name: "Save" }, { status: "Saved Large Tomato" }],
+  },
+  {
+    id: "select-optgroup",
+    name: "<optgroup> の中の項目（木に出ないが、Playwright は option として数える）のあとの、同じ名前の項目が 2 つある <select>（2026-12-20、field_plan の入力の窓）",
+    pages: {
+      "/": `<!DOCTYPE html><select aria-label="Target"><optgroup label="Area A"><option>Bed 1</option><option>Bed 2</option></optgroup></select>
+<select id="a" aria-label="Crop of this planting"><option>None</option><option>Bean</option></select>
+<select id="b" aria-label="Crop to add"><option>None</option><option>Bean</option></select>
+<button onclick="${say("'Saved ' + document.getElementById('a').value + ' ' + document.getElementById('b').value")}">Save</button>${STATUS}`,
+    },
+    steps: [{ op: "tap", role: "option", name: "Bean", ordinal: 1 }, { op: "tap", role: "button", name: "Save" }, { status: "Saved None Bean" }],
   },
   {
     id: "select-under-modal",

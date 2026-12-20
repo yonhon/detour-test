@@ -12,7 +12,7 @@ import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText, flatActions } from "./decide.mjs";
 import { randomOf } from "./random.mjs";
 import { shapeHash } from "./replay.mjs";
-import { locate, rootOf, screenForChoice, settle } from "./screen.mjs";
+import { locate, screenForChoice, settle } from "./screen.mjs";
 import { label, surveyReport, surveyTally, unnamedKey, unnamedOf } from "./survey.mjs";
 import { t } from "./i18n.mjs";
 
@@ -47,12 +47,10 @@ const hintOf = (el) => {
   };
 };
 
+// 名前のない部品は、ページで数えた数が木と違うと指せない（src/screen.mjs の locate）。そのときは手がかりなし
 async function hint(screen, element) {
-  return rootOf(screen.root, element.frame)
-    .getByRole(element.role)
-    .nth(element.nth)
-    .evaluate(hintOf, null, { timeout: 2000 })
-    .catch(() => null);
+  const loc = await locate(screen, element);
+  return loc ? loc.evaluate(hintOf, null, { timeout: 2000 }).catch(() => null) : null;
 }
 
 // 下見をする。args は src/args.mjs の parseArgs の形。out は記録を置くフォルダー。返すのはまとめ（src/survey.mjs の surveyTally）
@@ -91,7 +89,7 @@ export async function runSurvey(app, args, { out }) {
           for (const element of screen.elements.filter((e) => e.covered && !checked.has(label(e))).slice(0, 2)) {
             if (checked.size >= CHECKS) break;
             checked.add(label(element));
-            const loc = await locate(screen.root, element);
+            const loc = await locate(screen, element);
             const clickable = loc ? await loc.click({ trial: true, timeout: 1500 }).then(() => true, () => false) : null;
             coveredChecks.push({ label: label(element), clickable });
           }

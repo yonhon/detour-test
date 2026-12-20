@@ -58,6 +58,41 @@ test("選ぶ欄（<select>）に入れる手は、値と同じ表示か、値で
   }
 });
 
+// <optgroup> の中の項目は木に出ないが、getByRole("option") は数える（2026-12-20、field_plan の g5）
+const GROUPED = (target) => `<!DOCTYPE html><select aria-label="Target"><optgroup label="Area A">${target}<option>Bed 2</option></optgroup></select>
+<select id="a" aria-label="Crop of this planting"><option>None</option><option>Bean</option></select>
+<select id="b" aria-label="Crop to add"><option>None</option><option>Bean</option></select>`;
+
+test("木に出ない部品をページが数えて順番がずれても、同じ名前の別の部品に当てない。名前で指し直し、指せなければ tool-miss", async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const tapSecondBean = async () => {
+      const screen = await readScreen(page);
+      const beans = screen.elements.filter((e) => e.role === "option" && e.name === "Bean");
+      assert.equal(beans.length, 2);
+      assert.equal(screen.elements.some((e) => e.name === "Bed 2"), false);
+      return perform(page, screen, { op: "tap", target: { element: beans[1] } });
+    };
+    // 前の optgroup の項目のぶん nth がずれる。同じ名前の項目の中の 2 番目として、2 つ目の欄の Bean を選ぶ
+    await page.setContent(GROUPED("<option>Bed 1</option>"));
+    assert.equal(await tapSecondBean(), "ok");
+    assert.equal(await page.inputValue("#a"), "None");
+    assert.equal(await page.inputValue("#b"), "Bean");
+    // 木に出ない項目にも同じ名前（Bean）があると、どれが木の 2 番目か分からない。当て推量で選ばない
+    await page.setContent(GROUPED("<option>Bean</option>"));
+    assert.equal(await tapSecondBean(), "tool-miss");
+    assert.equal(await page.inputValue("#a"), "None");
+    assert.equal(await page.inputValue("#b"), "None");
+  } finally {
+    await context.close();
+  }
+});
+
 // Bootstrap のチェックボックスの形。本物の入力は透明（opacity: 0、z-index: -1）で、ラベルの左にずらしてあり、横のメニュー
 // （固定）の後ろに入っている。人はラベルを押す
 const CUSTOM = `<!DOCTYPE html><html><head><style>

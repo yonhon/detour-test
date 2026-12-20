@@ -28,8 +28,9 @@ function serve(handler) {
 
 const urlOf = (server) => `http://127.0.0.1:${server.address().port}`;
 
-// 道具が読んだ要素から、手の部品を探す。role を省けば名前だけで、name を省けば役割だけで探す
-const find = (screen, { role, name }) => screen.elements.find((e) => (!role || e.role === role) && (name === undefined || e.name === name));
+// 道具が読んだ要素から、手の部品を探す。role を省けば名前だけで、name を省けば役割だけで探す。ordinal は、合う部品の
+// 何番目か（0 から。省くと最初）
+const find = (screen, { role, name, ordinal = 0 }) => screen.elements.filter((e) => (!role || e.role === role) && (name === undefined || e.name === name))[ordinal];
 
 // どれかのフレームの #status の文
 async function statusText(page) {
