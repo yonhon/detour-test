@@ -1,7 +1,7 @@
 // アプリの部品の決まり（src/app.mjs）のテスト。部品は手で書いたもの（ブラウザーは使わない）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appInfo, capabilityNote, checkApp, goalIdsOf, hasData, hasUndo, openFor, snapshotOf } from "../src/app.mjs";
+import { appInfo, capabilityNote, checkApp, goalIdsOf, hasData, hasUndo, openFor, snapshotOf, versionChangedNote, versionWatch } from "../src/app.mjs";
 import { appMismatch } from "../src/replay.mjs";
 
 const goal = { text: "Do it", values: [], reached: async () => false };
@@ -72,4 +72,34 @@ test("再生は、別のアプリの記録を飛ばし、版の違いを知ら�
   assert.match(appMismatch({ app: { name: "actual", version: "1111111" } }, info).warn, /版が記録（1111111）と違う（いま 5c5dc04）/);
   assert.equal(appMismatch({ app: { name: "actual", version: "5c5dc04" } }, info), null);
   assert.equal(appMismatch({}, info), null);
+});
+
+test("versionWatch は、読み直した版が前と違うときだけ、前と後を返す。version がなければいつも null", async () => {
+  const versions = ["a", "a", "b", "b", "c"];
+  const app = { name: "x", version: () => versions.shift() };
+  const watch = versionWatch(app, (await appInfo(app)).version);
+  assert.equal(await watch(), null);
+  assert.deepEqual(await watch(), { before: "a", after: "b" });
+  assert.equal(await watch(), null);
+  assert.deepEqual(await watch(), { before: "b", after: "c" });
+  const none = versionWatch({ name: "y" }, null);
+  assert.equal(await none(), null);
+});
+
+test("versionWatch は、版を読めなくなったら、その訳との違いとして知らせる", async () => {
+  let fail = false;
+  const app = { name: "x", version: () => (fail ? Promise.reject(new Error("git が見つからない")) : "a") };
+  const watch = versionWatch(app, "a");
+  fail = true;
+  const change = await watch();
+  assert.equal(change.before, "a");
+  assert.match(change.after, /git が見つからない/);
+});
+
+test("versionChangedNote は、印のある回だけを並べる。なければ null", () => {
+  const runs = [{ goal: "g1", run: 1 }, { goal: "g2", run: 1, versionChanged: { before: "a", after: "b" } }, { goal: "g1", run: 2, versionChanged: { before: "b", after: "c" } }];
+  const note = versionChangedNote(runs, (r) => `${r.goal}#${r.run}`);
+  assert.match(note, /g2#1、g1#2/);
+  assert.doesNotMatch(note, /g1#1/);
+  assert.equal(versionChangedNote([{ goal: "g1", run: 1 }], (r) => r.goal), null);
 });

@@ -33,7 +33,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
-import { apiOriginsOf, appInfo, canCarry, openFor, snapshotOf } from "./app.mjs";
+import { apiOriginsOf, appInfo, canCarry, openFor, snapshotOf, versionChangedNote, versionWatch } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText } from "./decide.mjs";
 import { navOf, pickDetour, runDetour } from "./detour.mjs";
@@ -410,6 +410,8 @@ export async function runExplore(app, args, { out } = {}) {
   const api = apiOriginsOf(app);
   const browser = await launchFor(app);
   const info = await appInfo(app);
+  // 区切りごとに版を読み直す（src/app.mjs の versionWatch）
+  const versionChanged = versionWatch(app, info.version);
   const runs = [];
   const seen = new Set();
   const shapes = new Set();
@@ -448,11 +450,18 @@ export async function runExplore(app, args, { out } = {}) {
           run.novel = novel;
         }
         run.steps.forEach((step) => shapes.add(step.shape));
+        const change = await versionChanged();
+        if (change) {
+          run.versionChanged = change;
+        }
         runs.push(run);
         save(runs);
         const breaks = run.findings.filter(isBreak).length;
         const written = run.steps.filter((step) => step.writes).length;
         console.log(t("explore.segmentLine", { n, kind: segmentName(kind), carried: Boolean(run.startData || run.carried), carryError: run.carryError, steps: run.steps.length, seconds: run.seconds.toFixed(0), written, novel: novel.length, breaks, error: run.error }));
+        if (change) {
+          console.log(t("app.versionChanged", change));
+        }
         if (run.steps.length === 0 && (run.error || sizes[kind] === 0)) {
           break;
         }
@@ -467,6 +476,10 @@ export async function runExplore(app, args, { out } = {}) {
     console.log(`\n${t("explore.total", { segments: runs.length, steps: used, seconds: Math.round(seconds), fast: rate(runs.filter((r) => r.fast)), other: rate(runs.filter((r) => !r.fast)), shapes: shapes.size })}`);
     console.log(t("explore.novel", { n: runs.filter((r) => r.novel).length }));
     console.log(`${breakTally(runs)}\n${breakReport(runs)}`);
+    const changedNote = versionChangedNote(runs, (r) => t("explore.segmentName", { n: runs.indexOf(r) + 1 }));
+    if (changedNote) {
+      console.log(changedNote);
+    }
     const { shrunk, lines } = budget > 0 ? await shrinkBreaks(app, browser, runs, { wait, fastWait, budget }) : { shrunk: [], lines: [] };
     if (lines.length) {
       console.log(`\n${t("explore.shrunkHead")}:\n${lines.join("\n")}`);

@@ -17,7 +17,10 @@
 //     snapshot(page)  データの写し（{ 表: 行の並び }。読めなければ null）。ないと、データの確かめ
 //                     （読み直し・元に戻す・Escape でデータが変わらないか）をしない
 //     undo            元に戻す・やり直すのキー（{ undo: "Control+z", redo: "Control+Shift+z" }）。snapshot もないと使わない
-//     version()       アプリの版（git のコミットなど）。記録に残し、再生で版が違えば知らせる
+//     version()       アプリの版（git のコミットなど）。記録に残し、再生で版が違えば知らせる。scenario・chaos は回ごと、fuzz は
+//                     区切りごとにも読み直し、変わっていれば知らせて、その回の記録に印（versionChanged）を付ける。流している間に
+//                     アプリのファイルを直すと、あとの回は別のアプリを試すことになるため。コミットしていない変更も版に入れると
+//                     （差分のハッシュなど）、それも見分けられる。何度も呼ぶので、すぐ返るものにする
 //     launch()        ブラウザーの起動。なければ src/browser.mjs の launch
 //     apiOrigins()    画面と別の出どころにある、アプリの API の出どころの並び（["http://127.0.0.1:55321"] など）。
 //                     返事の時期の確かめ（src/run-timing.mjs）は、画面の出どころとこれらへの問い合わせを止めて数える。
@@ -133,15 +136,43 @@ export const hasUndo = (app) => hasData(app) && Boolean(app.undo?.undo && app.un
 // データの写し。なければ null（src/invariants.mjs は、null のときデータを比べない）
 export const snapshotOf = (app, page) => (hasData(app) ? app.snapshot(page) : null);
 
+// アプリの版。version がなければ null、読めなければその訳
+async function versionOf(app) {
+  if (!app.version) {
+    return null;
+  }
+  return Promise.resolve()
+    .then(() => app.version())
+    .catch((error) => t("app.versionUnread", { reason: error.message.split("\n")[0] }));
+}
+
 // 記録に残すアプリの情報
 export async function appInfo(app) {
-  let version = null;
-  if (app.version) {
-    version = await Promise.resolve()
-      .then(() => app.version())
-      .catch((error) => t("app.versionUnread", { reason: error.message.split("\n")[0] }));
-  }
-  return { name: app.name, version, data: hasData(app), undo: hasUndo(app) };
+  return { name: app.name, version: await versionOf(app), data: hasData(app), undo: hasUndo(app) };
+}
+
+// 流している途中に、アプリの版が変わったかを見る。first は始めの版（appInfo の version）。返す関数は、呼ぶたびに版を読み直し、
+// 前に読んだ版と違えば { before, after } を、同じなら null を返す（version がなければ、いつも null）
+export function versionWatch(app, first) {
+  let current = first;
+  return async () => {
+    if (!app.version) {
+      return null;
+    }
+    const now = await versionOf(app);
+    if (now === current) {
+      return null;
+    }
+    const change = { before: current, after: now };
+    current = now;
+    return change;
+  };
+}
+
+// 版が途中で変わった回の知らせ。runs は回の記録、label は回の名前を作る関数。印のある回がなければ null
+export function versionChangedNote(runs, label) {
+  const changed = runs.filter((r) => r.versionChanged).map(label);
+  return changed.length ? t("app.versionChangedRuns", { runs: changed.join(t("common.listSep")) }) : null;
 }
 
 // しなかった確かめの知らせ。全部できるなら null

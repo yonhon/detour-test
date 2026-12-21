@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { perform } from "./act.mjs";
 import { randomOf } from "./random.mjs";
-import { appInfo, capabilityNote, goalIdsOf, hasUndo, lookAroundOf, openFor, snapshotOf } from "./app.mjs";
+import { appInfo, capabilityNote, goalIdsOf, hasUndo, lookAroundOf, openFor, snapshotOf, versionChangedNote, versionWatch } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, changeNote, chooseWithJev, flatActions } from "./decide.mjs";
 import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
@@ -231,6 +231,8 @@ export async function runTrial(app, args, { out }) {
     }
   }
   const info = await appInfo(app);
+  // 回ごとに版を読み直す（src/app.mjs の versionWatch）
+  const versionChanged = versionWatch(app, info.version);
   const results = [];
   // Jev に断られて止めたときの文。記録を書いたあとに出す（道具の誤りではないので、スタックは出さない）
   let stopped = null;
@@ -245,9 +247,16 @@ export async function runTrial(app, args, { out }) {
             // 道具の誤り（待ち切れ、読み取りの失敗）。その回だけ記録して、残りは流す。届いた割合には数えない
             r = { app: info, driver, goal: goalId, run, result: "tool-error", error: error.message.split("\n")[0], steps: [], findings: [] };
           }
+          const change = await versionChanged();
+          if (change) {
+            r.versionChanged = change;
+          }
           results.push(r);
           save(results);
           console.log(summaryLine(r));
+          if (change) {
+            console.log(t("app.versionChanged", change));
+          }
           if (r.result === "jev:rejected") {
             // 402 はクレジット切れ。キーや頼みの形の誤りとは、直し方が違う
             const status = r.steps.at(-1)?.status;
@@ -272,6 +281,10 @@ export async function runTrial(app, args, { out }) {
       console.log(`\n${marked}`);
     }
     console.log(`\n${breakTally(results)}\n${breakReport(results)}`);
+    const changedNote = versionChangedNote(results, (r) => `${r.driver}:${r.goal}#${r.run}`);
+    if (changedNote) {
+      console.log(changedNote);
+    }
     const note = DRIVERS.includes("chaos") ? capabilityNote(app) : null;
     if (note) {
       console.log(note);
