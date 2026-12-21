@@ -563,7 +563,7 @@ For each run, it first runs twice without holding responses (the controls), and 
 | The command lists missing parts of the app | Add the listed parts to `app.mjs` (4.2) |
 | The wait runs out on the first screen | Whether the app is up. Whether the element `ready` waits for really appears |
 | A replay says the first screen differs from the record | The differing lines are shown; check for notices and the like. Numbers and IDs are masked in the comparison, even for apps whose data changes every time |
-| Stopped by trouble on Jev's side (`jev:kind`) | The key, the network. `jev:rejected` is a mistake in the key or the request, and it stops without running the remaining goals |
+| Stopped by trouble on Jev's side (`jev:kind`) | The key, the network. `jev:rejected` is a mistake in the key or the request, or HTTP 402 (out of TypeSafe credits; the message says so), and it stops without running the remaining goals. The finished runs stay, as the record is written after each run |
 | Worried about cost | `verify`, `replay`, `fuzz` and random steps do not call Jev. Run Jev with narrowed `--goals` and `--runs` |
 | In `replay --late`, every form has "no steps fit" or "no requests waiting for a response" | The app does not talk to a server (it works inside the browser), or the path is short. Use records of other goals too, or runs that did not reach with `--all` |
 

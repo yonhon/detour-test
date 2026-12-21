@@ -134,7 +134,7 @@ export async function runTrial(app, args, { out }) {
             if (!(error instanceof JevError)) {
               throw error;
             }
-            steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: null, asked: [], outcome: `jev:${error.kind}`, error: error.message });
+            steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: null, asked: [], outcome: `jev:${error.kind}`, error: error.message, ...(error.status ? { status: error.status } : {}) });
             result = `jev:${error.kind}`;
             break;
           }
@@ -217,6 +217,9 @@ export async function runTrial(app, args, { out }) {
   }
 
   mkdirSync(out, { recursive: true });
+  // 記録は、回が終わるたびに書き直す（途中で止まっても、終わった回が残る。広く探す src/run-explore.mjs と同じ）
+  const file = join(out, `${DRIVERS.join("+")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+  const save = (list) => writeFileSync(file, JSON.stringify(list, null, 1));
   const jev = DRIVERS.some((driver) => driver !== "random") ? jevClient() : null;
   const browser = await launchFor(app);
   if (LOOK) {
@@ -229,8 +232,10 @@ export async function runTrial(app, args, { out }) {
   }
   const info = await appInfo(app);
   const results = [];
+  // Jev に断られて止めたときの文。記録を書いたあとに出す（道具の誤りではないので、スタックは出さない）
+  let stopped = null;
   try {
-    for (let run = 1; run <= Math.max(...DRIVERS.map(runsOf)); run += 1) {
+    runs: for (let run = 1; run <= Math.max(...DRIVERS.map(runsOf)); run += 1) {
       for (const goalId of goalIds) {
         for (const driver of DRIVERS.filter((d) => run <= runsOf(d))) {
           let r;
@@ -241,9 +246,13 @@ export async function runTrial(app, args, { out }) {
             r = { app: info, driver, goal: goalId, run, result: "tool-error", error: error.message.split("\n")[0], steps: [], findings: [] };
           }
           results.push(r);
+          save(results);
           console.log(summaryLine(r));
           if (r.result === "jev:rejected") {
-            throw new Error(t("trial.rejectedStop"));
+            // 402 はクレジット切れ。キーや頼みの形の誤りとは、直し方が違う
+            const status = r.steps.at(-1)?.status;
+            stopped = status === 402 ? t("trial.creditsStop", { done: results.length - 1 }) : t("trial.rejectedStop");
+            break runs;
           }
         }
       }
@@ -268,13 +277,16 @@ export async function runTrial(app, args, { out }) {
       console.log(note);
     }
     await browser.close();
-    const file = join(out, `${DRIVERS.join("+")}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-    writeFileSync(file, JSON.stringify(results, null, 1));
+    save(results);
     console.log(t("common.record", { file }));
     if (jev) {
       const spent = jev.spent();
       console.log(t("trial.spent", { calls: spent.calls, tokens: spent.inputTokens, usd: spent.usd.toFixed(4) }));
     }
+  }
+  if (stopped) {
+    console.error(stopped);
+    process.exitCode = 1;
   }
   return results;
 }

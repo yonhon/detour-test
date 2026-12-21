@@ -60,6 +60,15 @@ test("断られたときは送り直さず rejected", async () => {
   assert.equal(calls.length, 1);
 });
 
+test("断られたときは HTTP の状態を持つ（402 のクレジット切れを見分けるため）", async () => {
+  const { jev, calls } = client([reply(402, "no credits"), choice("a")]);
+  const error = await jev.choose({}, "pick", OPTIONS).catch((e) => e);
+  assert.equal(error.kind, "rejected");
+  assert.equal(error.status, 402);
+  assert.equal(calls.length, 1);
+  assert.equal(new JevError("rejected", "no key").status, undefined);
+});
+
 test("答えるのを拒んだら refused、形が違えば invalid。どちらも送り直さない", async () => {
   const refusal = client([reply(200, { answers: { next: { type: "refusal", reason: "no" } } }), choice("a")]);
   assert.equal(await kindOf(refusal.jev.choose({}, "pick", OPTIONS)), "refused");

@@ -55,6 +55,7 @@ export const ja = {
   "places.summary": ({ tapped, found }) => `見回し: 始めの画面の部品 ${tapped} 個を押し、別の場所へ移るもの ${found} 個`,
   "common.record": ({ file }) => `記録: ${file}`,
   "trial.unknownDriver": ({ driver }) => `知らない動かし手です: ${driver}（jev、random、chaos）`,
+  "trial.creditsStop": ({ done }) => `Jev が HTTP 402 を返しました（TypeSafe のクレジット切れ）。残りの回は流しません。終わった ${done} 回は、上の記録に残っています`,
   "trial.rejectedStop": "Jev に頼みを断られたので、残りの目的は流しません（キーか頼みの形の誤り）",
   "trial.spent": ({ calls, tokens, usd }) => `Jev: ${calls} 回、入力 ${tokens} トークン、$${usd}`,
   "survey.runError": ({ run, reason }) => `${run} 回目: ${reason}`,

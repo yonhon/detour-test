@@ -4,7 +4,8 @@
 //
 // 失敗は JevError の kind で分ける（e2e-inc/e2e の @e2e-dev/decision に倣った）。Jev の都合で止まった回を、UI の迷いに数えないため。
 // - unreachable: つながらない、混んでいる（429）、向こうの誤り（5xx）。送り直しても続いたとき
-// - rejected: 頼みを断られた（401 のキーの誤り、400 の頼みの形の誤りなど）。送り直さない
+// - rejected: 頼みを断られた（401 のキーの誤り、400 の頼みの形の誤り、402 のクレジット切れなど）。送り直さない。
+//   status に HTTP の状態を持たせる（402 なら、止まった訳と続け方を知らせる。src/run-trial.mjs）
 // - refused: 問いに答えるのを拒んだ（答えの type が refusal）
 // - invalid: 答えの形が違う（JSON でない、choice でない、候補にない）。送り直さない（同じ問いには同じ誤りが返りやすい）
 import { t } from "./i18n.mjs";
@@ -16,10 +17,13 @@ const NETWORK_TRIES = 4;
 const BUSY_TRIES = 6;
 
 export class JevError extends Error {
-  constructor(kind, message) {
+  constructor(kind, message, status) {
     super(message);
     this.name = "JevError";
     this.kind = kind;
+    if (status !== undefined) {
+      this.status = status;
+    }
   }
 }
 
@@ -65,7 +69,7 @@ export function jevClient(apiKey = process.env.TYPESAFE_API_KEY, { fetch: send =
         continue;
       }
       if (!response.ok) {
-        throw new JevError("rejected", t("jev.rejected", { status: response.status, text: text.slice(0, 200) }));
+        throw new JevError("rejected", t("jev.rejected", { status: response.status, text: text.slice(0, 200) }), response.status);
       }
       let parsed;
       try {

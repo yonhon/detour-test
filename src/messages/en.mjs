@@ -55,6 +55,7 @@ export const en = {
   "places.summary": ({ tapped, found }) => `Look-around: tapped ${tapped} controls on the start screen; ${found} lead to another place`,
   "common.record": ({ file }) => `Record: ${file}`,
   "trial.unknownDriver": ({ driver }) => `Unknown driver: ${driver} (jev, random, chaos)`,
+  "trial.creditsStop": ({ done }) => `Jev answered HTTP 402 (out of TypeSafe credits), so the remaining runs are not run. The ${done} finished runs are in the record above`,
   "trial.rejectedStop": "Jev rejected the request, so the remaining goals are not run (wrong key or request shape)",
   "trial.spent": ({ calls, tokens, usd }) => `Jev: ${calls} calls, ${tokens} input tokens, $${usd}`,
   "survey.runError": ({ run, reason }) => `run ${run}: ${reason}`,
