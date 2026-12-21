@@ -27,6 +27,7 @@ import { runSurvey } from "./src/run-survey.mjs";
 import { runExplore } from "./src/run-explore.mjs";
 import { readRecords, runTiming, timingBreaks } from "./src/run-timing.mjs";
 import { runTrial } from "./src/run-trial.mjs";
+import { runCompare } from "./src/run-compare.mjs";
 import { resolveLang, setLang, t, takeLang } from "./src/i18n.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -37,7 +38,8 @@ function readCommand(argv) {
   const { lang: langArg, rest } = takeLang(argv);
   setLang(resolveLang({ arg: langArg }));
   const command = route(rest, parseArgs);
-  if (command.run === "help") {
+  // compare は記録だけを読むので、アプリの部品は要らない
+  if (command.run === "help" || command.run === "compare") {
     return command;
   }
   if (!command.args.app) {
@@ -66,6 +68,16 @@ if (command?.run === "help") {
   // --help は求められた出力なので標準出力に、引数なしは誤りなので標準エラーに出す
   (command.code === 0 ? console.log : console.error)(t("cli.usage"));
   process.exitCode = command.code;
+} else if (command?.run === "compare") {
+  try {
+    runCompare(command.args, command.files);
+  } catch (error) {
+    if (!(error instanceof UsageError)) {
+      throw error;
+    }
+    console.error(error.message);
+    process.exitCode = 2;
+  }
 } else if (command) {
   await runCommand(command);
 }

@@ -60,7 +60,7 @@ The other commands do not call Jev, and the tool sends nothing out. Every comman
 
 ## Usage
 
-There is one command, `detour`; the first word picks what to do. Pass the app's parts (`app.mjs`) with `--app`. Records and screenshots go to `runs/` next to that `app.mjs`.
+There is one command, `detour`; the first word picks what to do. Pass the app's parts (`app.mjs`) with `--app` (`compare` reads only records and needs none). Records and screenshots go to `runs/` next to that `app.mjs`.
 
 ```
 npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs N]
@@ -71,6 +71,7 @@ npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<record>.
 npx detour verify fit     --app tests/detour/app.mjs [--runs 5] [--steps 15] [--seed 1] [--checks 30]
 npx detour verify goals   --app tests/detour/app.mjs [--goals g1,g2]
 npx detour verify faults  --app tests/detour/app.mjs [--faults reload-data,undo-wrong]
+npx detour compare        tests/detour/runs/<baseline>.json tests/detour/runs/<new>.json [--goals g1,g2] [--drivers jev]
 ```
 
 - For a new app, run `verify fit` (the survey), then write goals and run `verify goals`, then Jev (`scenario`, `chaos`). `fuzz` can run any time after the survey. The order is explained in section 4.5 of [docs/getting-started.md](docs/getting-started.md).
@@ -225,6 +226,16 @@ Repeats the runs of a `scenario`, `chaos` or `fuzz` record with the same steps, 
 - For each run, it compares with the record: the steps replayed, the steps whose resulting screen matches the record, steps whose outcome differs, whether it reached, and the finding kinds. If the first screen, the number of steps, reaching and the finding kinds are the same, it "happened as recorded". Console errors from servers other than the app come and go for outside reasons, so they are not compared.
 - Driver names (`driver`) are `jev`, `random`, `chaos` and `fuzz`. Old records write `chaos` as `detour` and `fuzz` as `explore`; they are read as today's names.
 
+## Comparing records (`compare`)
+
+Compares a new `scenario` or `chaos` record with a baseline, goal by goal. Use it after changing the app or the tool, instead of reading the two reports side by side. It reads only the two records (the baseline first): it opens neither the app nor a browser, and does not call Jev.
+
+- Only goals and drivers that are in both records are compared; the others are listed by name. A new record often runs only the goals a change touched.
+- For each goal and driver: runs that reached out of the counted runs, the mean steps of the reaching runs, and the runs not counted (trouble on Jev's side, tool errors). The milestone table shows, for each milestone, the runs that met it at least once.
+- The first two lines show each record's version, goals, runs per goal and look-around, and the runs where the version changed during the run (`versionChanged`). Records with different `--runs`, or with and without look-around, still compare; read the difference from these lines.
+- A goal is marked only when every run reached before and none reaches now. With about three runs, a difference of one run is noise, so other changes are shown as counts only.
+- `--goals` and `--drivers` narrow what is compared. Old records are read with today's driver names, as in `replay`. A record that is not from `scenario` or `chaos` stops it with one line.
+
 ## Checking response timing (`replay --late`)
 
 Checks for anomalies when the app's responses arrive later than a person's next action, at human speed or on a slow connection. A Jev run waits for the screen to settle after each step, and Jev takes time to think, so responses always arrive before the next step. Running Jev alone does not find this kind of anomaly.
@@ -280,14 +291,14 @@ node patterns/check.mjs date,range   # only the chosen pages
 - `detour.mjs`: the command. `src/cli.mjs` turns the first word and options into the runner's name and options.
 - `src/index.mjs`: the entry point the parts read (seven names).
 - `src/app.mjs`: the rules for the app's parts, and the shape check.
-- `src/run-trial.mjs` (`scenario`, `chaos`), `src/run-explore.mjs` and `src/explore.mjs` (`fuzz`), `src/run-replay.mjs` and `src/replay.mjs` (`replay`), `src/run-timing.mjs` and `src/timing.mjs` (`replay --late`), `src/run-survey.mjs` and `src/survey.mjs` (`verify fit`), `src/run-goal-check.mjs` and `src/judge-check.mjs` (`verify goals`), `src/run-fault-check.mjs` and `src/fault-check.mjs` (`verify faults`): the commands' runners, and the parts that count and summarise.
+- `src/run-trial.mjs` (`scenario`, `chaos`), `src/run-explore.mjs` and `src/explore.mjs` (`fuzz`), `src/run-replay.mjs` and `src/replay.mjs` (`replay`), `src/run-compare.mjs` (`compare`), `src/run-timing.mjs` and `src/timing.mjs` (`replay --late`), `src/run-survey.mjs` and `src/survey.mjs` (`verify fit`), `src/run-goal-check.mjs` and `src/judge-check.mjs` (`verify goals`), `src/run-fault-check.mjs` and `src/fault-check.mjs` (`verify faults`): the commands' runners, and the parts that count and summarise.
 - `src/screen.mjs`: reads the screen as a table of elements (role, name, state, possible actions), the screen's text, and notices (status / alert / log). If a dialog is open, only inside it. Reads inside iframes too. Before steps are chosen, drops elements that cannot be pressed (under an overlay, invisible). Also makes the screen hash.
 - `src/decide.mjs`, `src/jev.mjs`: ask Jev in two parts (first the action or a final answer done, failed or blocked; then its target, or `none`). The prompts are in English.
 - `src/act.mjs`: performs steps (press, type one character at a time, select, Escape, Enter, back and forward).
 - `src/places.mjs`: the look-around before starting.
 - `src/milestones.mjs`: checks milestones.
 - `src/invariants.mjs`, `src/detour.mjs`: the anomaly checks, and the parts that run detour checks in the browser.
-- `src/report.mjs`: the summary of results (a line per run, outcome breakdown, tables, lostness, steps where it got lost, failures the app reported, milestone table).
+- `src/report.mjs`: the summary of results (a line per run, outcome breakdown, tables, lostness, steps where it got lost, failures the app reported, milestone table), and the comparison of two records.
 - `src/browser.mjs`: finds and starts playwright-core and Chrome.
 - `src/i18n.mjs`, `src/messages/`: the output language, and the messages for each language.
 - `src/random.mjs`, `src/args.mjs`: seeded random numbers, option parsing.

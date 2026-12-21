@@ -1,6 +1,9 @@
 // コマンド（detour.mjs）を本当に起動し、使い方の一覧と使い方の誤りの出し方を確かめる（README.ja.md の「動かし方」）
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -25,7 +28,8 @@ test("--help は、使い方の一覧を標準出力に出し、終了コード 
 
 test("使い方の誤りは、スタックなしの 1 行で、終了コード 2", () => {
   const cases = [
-    [["trail", "--app", "a.mjs", "--lang", "en"], "Choose a command: verify, scenario, chaos, fuzz, replay (detour scenario --app <app.mjs>)"],
+    [["trail", "--app", "a.mjs", "--lang", "en"], "Choose a command: verify, scenario, chaos, fuzz, replay, compare (detour scenario --app <app.mjs>)"],
+    [["compare", "a.json", "--lang", "en"], "compare takes two records (runs/*.json): the baseline, then the new one"],
     [["scenario", "--lang", "en"], "Pass the app to test with --app (the path of its app.mjs, or a folder name under trials/)"],
     [["scenario", "--lang", "fr"], "--lang: en or ja (got fr) / en か ja を選んでください（fr）"],
     [["scenario", "--lang"], "--lang needs en or ja / --lang には en か ja を渡してください"],
@@ -44,4 +48,22 @@ test("アプリの部品の誤り（ここでは既定の書き出しのない�
   const got = detour("fuzz", "--app", fileURLToPath(new URL("../src/random.mjs", import.meta.url)), "--lang", "en");
   assert.equal(got.status, 1);
   assert.match(got.stderr, /\n\s+at /);
+});
+
+test("compare は --app なしで 2 つの記録を比べ、scenario・chaos の記録でなければ 1 行で止まる", () => {
+  const dir = mkdtempSync(join(tmpdir(), "detour-entry-"));
+  const record = (name, value) => {
+    const path = join(dir, name);
+    writeFileSync(path, JSON.stringify(value));
+    return path;
+  };
+  const runs = record("a.json", [{ driver: "jev", goal: "g1", run: 1, result: "reached", steps: [] }]);
+  const got = detour("compare", runs, runs, "--lang", "en");
+  assert.equal(got.status, 0);
+  assert.match(got.stdout, /^Baseline: a\.json /);
+  assert.match(got.stdout, /\| g1 \| Jev \| 1\/1 → 1\/1 \|/);
+  const timing = record("timing.json", { app: {}, results: [] });
+  const bad = detour("compare", runs, timing, "--lang", "en");
+  assert.equal(bad.status, 2);
+  assert.equal(bad.stderr, `Not a scenario or chaos record: ${timing}\n`);
 });

@@ -204,3 +204,96 @@ export function milestoneTable(results) {
   }
   return lines.join("\n");
 }
+
+// 記録のあらまし（比べの表の頭）。版の並び（なければ null）、目的の数、1 つの目的と動かし手あたりの回数のいちばん少ない所と
+// 多い所、見回しのあり・なし（true、false、まざる "mixed"、2026-12-16 より前の記録で分からない null）、版が途中で変わった回の数
+export function recordSummary(runs) {
+  const per = new Map();
+  for (const r of runs) per.set(`${r.goal}\t${r.driver}`, (per.get(`${r.goal}\t${r.driver}`) ?? 0) + 1);
+  const counts = [...per.values()];
+  const looks = new Set(runs.map((r) => r.lookAround));
+  return {
+    versions: [...new Set(runs.map((r) => r.app?.version).filter((v) => v !== null && v !== undefined))],
+    goals: new Set(runs.map((r) => r.goal)).size,
+    fewest: counts.length ? Math.min(...counts) : 0,
+    most: counts.length ? Math.max(...counts) : 0,
+    lookAround: looks.size > 1 ? "mixed" : looks.has(true) ? true : looks.has(false) ? false : null,
+    changed: runs.filter((r) => r.versionChanged).length,
+  };
+}
+
+// 目的と動かし手ごとの、届いた回・数えた回・数えない回・届いた回の手数の平均（比べの表の 1 つ側。届いた回がなければ手数は null）
+export function reachOf(runs) {
+  const counted = runs.filter((r) => !isExcluded(r));
+  const reached = counted.filter((r) => r.result === "reached");
+  return { reached: reached.length, counted: counted.length, excluded: runs.length - counted.length, steps: mean(reached.map((r) => r.steps.length)) };
+}
+
+// 全部届いていた目的が、1 回も届かなくなったか。3 回ほどの回数では 1 回の違いはゆらぎなので、この場合だけ印を付ける
+export const lostAll = (before, after) => before.counted > 0 && before.reached === before.counted && after.counted > 0 && after.reached === 0;
+
+// 目印ごとの、1 度でも満たした回と、目印を持つ数えた回（比べの目印の表の 1 つ側）。{ 名前: { passed, runs } }
+export function milestonesOf(runs) {
+  const marked = runs.filter((r) => r.milestones && !isExcluded(r));
+  const out = {};
+  for (const r of marked) {
+    for (const m of r.milestones.passed) {
+      out[m.name] ??= { passed: 0, runs: 0 };
+      out[m.name].runs += 1;
+      if (m.step !== null && m.step !== undefined) out[m.name].passed += 1;
+    }
+  }
+  return out;
+}
+
+// 2 つの記録を比べる（compare。README.ja.md の「記録を比べる」）。before は基準、after は新しい記録（どちらも回の並び）。
+// names は表の頭に出す記録の名前。goals、drivers は絞り込み（並び。なければ全部）。両方にある目的と動かし手ごとに、届いた回と届いた回の手数を
+// 「基準 → 新規」で並べ、目印ごとの満たした回も並べる。回数や見回しの違う記録どうしも比べ、違いは頭のあらましで見せる
+export function compareRecords(before, after, { names = ["", ""], goals = null, drivers = null } = {}) {
+  const pick = (list) => list.filter((r) => (!goals || goals.includes(r.goal)) && (!drivers || drivers.includes(r.driver)));
+  const sides = [pick(before), pick(after)];
+  const lines = sides.map((runs, i) => msg("compare.side", { after: i === 1, name: names[i], ...recordSummary(runs) }));
+  // 比べるのは、両方の記録にある目的と動かし手だけ。片方にしかないものは、名前だけを挙げる（新しい記録は、直した所の目的だけを
+  // 流したものが多い）
+  const keysOf = (runs) => [...new Set(runs.map((r) => `${r.goal}\t${r.driver}`))];
+  const [beforeKeys, afterKeys] = sides.map(keysOf);
+  const keys = beforeKeys.filter((key) => afterKeys.includes(key));
+  const label = (key) => {
+    const [goal, driver] = key.split("\t");
+    return `${goal}${msg("common.paren", { text: driverName(driver) })}`;
+  };
+  const only = [beforeKeys.filter((key) => !afterKeys.includes(key)), afterKeys.filter((key) => !beforeKeys.includes(key))];
+  const onlyLines = only.flatMap((list, i) => (list.length ? [msg("compare.only", { after: i === 1, list: list.map(label).join(msg("common.listSep")) })] : []));
+  if (keys.length === 0) {
+    return [...lines, ...onlyLines, "", msg("compare.nothing")].join("\n");
+  }
+  const runsOf = (runs, key) => runs.filter((r) => `${r.goal}\t${r.driver}` === key);
+  lines.push("", msg("compare.head"), "|---|---|---|---|---|");
+  let lost = 0;
+  for (const key of keys) {
+    const [goal, driver] = key.split("\t");
+    // 両方の記録にある目的と動かし手なので、どちらの側にも回がある
+    const [b, a] = sides.map((runs) => reachOf(runsOf(runs, key)));
+    const mark = lostAll(b, a);
+    lost += mark ? 1 : 0;
+    const excluded = b.excluded || a.excluded ? `${b.excluded} → ${a.excluded}` : "";
+    lines.push(`| ${goal} | ${driverName(driver)} | ${b.reached}/${b.counted} → ${a.reached}/${a.counted}${mark ? ` ${msg("compare.lost")}` : ""} | ${fixed(b.steps)} → ${fixed(a.steps)} | ${excluded} |`);
+  }
+  const marked = keys.filter((key) => sides.some((runs) => runsOf(runs, key).some((r) => r.milestones)));
+  if (marked.length) {
+    lines.push("", msg("compare.msTitle"), "", msg("compare.msHead"), "|---|---|---|---|");
+    for (const key of marked) {
+      const [goal, driver] = key.split("\t");
+      const [b, a] = sides.map((runs) => milestonesOf(runsOf(runs, key)));
+      const cell = (m) => (m ? `${m.passed}/${m.runs}` : "—");
+      for (const name of [...new Set([...Object.keys(b), ...Object.keys(a)])]) {
+        lines.push(`| ${goal} | ${driverName(driver)} | ${name} | ${cell(b[name])} → ${cell(a[name])} |`);
+      }
+    }
+  }
+  if (onlyLines.length) {
+    lines.push("", ...onlyLines);
+  }
+  lines.push("", msg("compare.foot", { lost }));
+  return lines.join("\n");
+}

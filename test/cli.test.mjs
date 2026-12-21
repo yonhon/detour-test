@@ -95,3 +95,13 @@ test("使い方の誤りは UsageError で止める", () => {
     assert.throws(() => r(line), UsageError, line);
   }
 });
+
+test("compare は記録を 2 つ取り、--app は要らない。--goals と --drivers だけを受け付ける", () => {
+  assert.deepEqual(r("compare a.json b.json"), { run: "compare", args: {}, files: ["a.json", "b.json"] });
+  assert.deepEqual(r("compare a.json --goals g1,g2 b.json --drivers jev"), { run: "compare", args: { goals: "g1,g2", drivers: "jev" }, files: ["a.json", "b.json"] });
+  assert.throws(() => r("compare a.json"), (e) => e instanceof UsageError && /2 つ/.test(e.message));
+  assert.throws(() => r("compare a.json b.json c.json"), (e) => e instanceof UsageError && /2 つ/.test(e.message));
+  assert.throws(() => r("compare a.json b.json --runs 3"), (e) => e instanceof UsageError && e.message === "compare では使わない引数です: --runs（使えるのは --goals、--drivers）");
+  assert.deepEqual(r("compare --app x a.json b.json").files, ["a.json", "b.json"], "--app はどのコマンドでも受け付ける（使わない）");
+  assert.equal(r("replay --app x a.json b.json").file, "a.json", "replay は 1 つ目の記録だけを使う");
+});

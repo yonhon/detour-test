@@ -60,7 +60,7 @@ field_plan（畑の計画と作業の記録のアプリ）は、一番上に `pa
 
 ## 動かし方
 
-コマンドは `detour` 1 つで、最初の語ですることを選ぶ。試すアプリの部品（`app.mjs`）を `--app` で渡す。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
+コマンドは `detour` 1 つで、最初の語ですることを選ぶ。試すアプリの部品（`app.mjs`）を `--app` で渡す（`compare` は記録だけを読むので要らない）。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
 
 ```
 npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs 回数]
@@ -71,6 +71,7 @@ npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<記録>.
 npx detour verify fit     --app tests/detour/app.mjs [--runs 5] [--steps 15] [--seed 1] [--checks 30]
 npx detour verify goals   --app tests/detour/app.mjs [--goals g1,g2]
 npx detour verify faults  --app tests/detour/app.mjs [--faults reload-data,undo-wrong]
+npx detour compare        tests/detour/runs/<基準>.json tests/detour/runs/<新規>.json [--goals g1,g2] [--drivers jev]
 ```
 
 - 新しいアプリでは、`verify fit`（下見）→ 目的を書いて `verify goals` → Jev（`scenario`・`chaos`）の順に流す。`fuzz` は下見のあとならいつでも流せる。流す順の詳しい説明は [docs/getting-started.ja.md](docs/getting-started.ja.md) の 4.5。
@@ -225,6 +226,16 @@ npx detour fuzz --app <app.mjs> [--minutes 10] [--steps 上限] [--settled-minut
 - 回ごとに、再生できた手の数、手のあとの画面が記録と同じ手の数、手のできが違う手、届いたか、指摘の種類を記録と比べる。始めの画面・手の数・届いたか・指摘の種類が同じなら「記録どおりに起きた」。アプリと別のサーバーのコンソールのエラーは、外の都合で出たり出なかったりするので比べない。
 - 動かし手の名前（`driver`）は `jev`・`random`・`chaos`・`fuzz`。古い記録は `chaos` を `detour`、`fuzz` を `explore` と書いているので、読むところで今の名前に読み替える。
 
+## 記録を比べる（`compare`）
+
+`scenario`・`chaos` の新しい記録を、基準の記録と目的ごとに比べる。アプリや道具を直したあとに、2 つの結果の表を見比べる代わりに使う。読むのは 2 つの記録だけで（基準が先）、アプリもブラウザーも開かず、Jev も呼ばない。
+
+- 比べるのは、両方の記録にある目的と動かし手だけ。片方にしかないものは、名前だけを挙げる。新しい記録は、変更が響く目的だけを流したものが多い。
+- 目的と動かし手ごとに、数えた回のうち届いた回、届いた回の手数の平均、数えない回（Jev の都合、道具の誤り）を並べる。目印の表は、目印ごとに、1 度でも満たした回を並べる。
+- 頭の 2 行に、記録ごとの版、目的の数、1 つの目的あたりの回数、見回しのあり・なしと、流している間に版が変わった回（`versionChanged`）を出す。`--runs` や見回しのあり・なしが違う記録どうしも比べるので、違いはこの 2 行で読む。
+- 印を付けるのは、前に全部の回で届き、いま 1 回も届かない目的だけ。3 回ほどの回数では 1 回の違いはゆらぎなので、ほかの変化は回数を並べるだけにする。
+- `--goals` と `--drivers` で、比べるものを絞る。古い記録は、`replay` と同じく今の動かし手の名前で読む。`scenario`・`chaos` の記録でなければ、1 行の文で止まる。
+
 ## 返事の時期を確かめる（`replay --late`）
 
 人の速さや遅い回線で、アプリの返事が人の操作より遅れて届いたときに壊れないかを見る。Jev の試しは手のあとに画面が落ち着くのを待ち、Jev が考えるのにも時間がかかるので、返事はいつも次の手より先に届く。この形の異常は、Jev の試しを流すだけでは見つからない。
@@ -280,14 +291,14 @@ node patterns/check.mjs date,range   # 選んだページだけ
 - `detour.mjs`: コマンド。`src/cli.mjs` が最初の語と引数を、本体の名前と引数に直す。
 - `src/index.mjs`: 部品が読む入口（7 つ）。
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ。
-- `src/run-trial.mjs`（`scenario`、`chaos`）、`src/run-explore.mjs` と `src/explore.mjs`（`fuzz`）、`src/run-replay.mjs` と `src/replay.mjs`（`replay`）、`src/run-timing.mjs` と `src/timing.mjs`（`replay --late`）、`src/run-survey.mjs` と `src/survey.mjs`（`verify fit`）、`src/run-goal-check.mjs` と `src/judge-check.mjs`（`verify goals`）、`src/run-fault-check.mjs` と `src/fault-check.mjs`（`verify faults`）: コマンドの本体と、数えてまとめる部品。
+- `src/run-trial.mjs`（`scenario`、`chaos`）、`src/run-explore.mjs` と `src/explore.mjs`（`fuzz`）、`src/run-replay.mjs` と `src/replay.mjs`（`replay`）、`src/run-compare.mjs`（`compare`）、`src/run-timing.mjs` と `src/timing.mjs`（`replay --late`）、`src/run-survey.mjs` と `src/survey.mjs`（`verify fit`）、`src/run-goal-check.mjs` と `src/judge-check.mjs`（`verify goals`）、`src/run-fault-check.mjs` と `src/fault-check.mjs`（`verify faults`）: コマンドの本体と、数えてまとめる部品。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。iframe の中も読む。手を選ぶ前に、押せない部品（覆いの下、見えない部品）を候補から外す。画面のハッシュも作る。
 - `src/decide.mjs`、`src/jev.mjs`: Jev に 2 段で尋ねる（1 問目は操作と終わりの答え done・failed・blocked、2 問目はその対象と `none`）。問いの文は英語。
 - `src/act.mjs`: 手（押す、1 文字ずつ打つ、選ぶ、Escape、Enter、戻る・進む）を行う。
 - `src/places.mjs`: 始める前の見回し。
 - `src/milestones.mjs`: 途中の目印を調べる。
 - `src/invariants.mjs`、`src/detour.mjs`: 異常の確かめと、寄り道の確かめをブラウザーで行う部品。
-- `src/report.mjs`: 結果のまとめ（回ごとの行、結果の分け方、並べ表、lostness、迷った手、アプリが知らせた失敗、途中の目印の表）。
+- `src/report.mjs`: 結果のまとめ（回ごとの行、結果の分け方、並べ表、lostness、迷った手、アプリが知らせた失敗、途中の目印の表）と、2 つの記録の比べ。
 - `src/browser.mjs`: playwright-core と Chrome を探して起動する。
 - `src/i18n.mjs`、`src/messages/`: 出力の言語と、言語ごとの文の一覧。
 - `src/random.mjs`、`src/args.mjs`: 種から決まる乱数、引数の読み方。

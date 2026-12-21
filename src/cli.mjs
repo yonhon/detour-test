@@ -4,11 +4,12 @@
 //   chaos                         目的に向かう途中に、寄り道（乱れ）を混ぜる（寄り道つきの Jev）。壊れないかを見る
 //   fuzz                          目的なしに、でたらめに動かし、異常を広く探す（Jev は呼ばない）
 //   replay <記録.json> [--late]    記録を再生する。--late は、返事の時期を変えて流す（返事の時期の確かめ）
+//   compare <基準.json> <新規.json>  2 つの記録を、目的と目印ごとに比べる（アプリを開かないので、--app は要らない）
 // route は、コマンドの行を、本体（src/run-*.mjs）の名前と引数に直す。引数なしと --help（-h）は、使い方の一覧（run "help"）。
 import { UsageError } from "./args.mjs";
 import { t } from "./i18n.mjs";
 
-export const COMMANDS = ["verify", "scenario", "chaos", "fuzz", "replay"];
+export const COMMANDS = ["verify", "scenario", "chaos", "fuzz", "replay", "compare"];
 export const VERIFY = { fit: "survey", goals: "check-goals", faults: "check-faults" };
 
 // コマンドごとに受け付ける引数（--app は全部）
@@ -21,10 +22,11 @@ const KNOWN = {
   fuzz: ["minutes", "steps", "settled-minutes", "settled-steps", "segment", "fast-segment", "fast-wait", "seed", "quiet", "detour-rate", "shrink", "carry"],
   replay: ["goals", "only", "drivers", "fault", "latency", "force"],
   timing: ["goals", "only", "drivers", "forms", "all", "each"],
+  compare: ["goals", "drivers"],
 };
 
-// argv（node detour.mjs のあと）を、本体の名前（run）と引数に直す。返すのは { run, args, file }。
-// run は survey、check-goals、check-faults、scenario、chaos、fuzz、replay、timing。使い方の一覧は { run: "help", code }。
+// argv（node detour.mjs のあと）を、本体の名前（run）と引数に直す。返すのは { run, args, file }（compare は file の代わりに
+// files。基準、新規の順の 2 つ）。run は survey、check-goals、check-faults、scenario、chaos、fuzz、replay、timing、compare。使い方の一覧は { run: "help", code }。
 // code は終了コードで、--help なら 0、引数なしなら 2（使い方の誤り）。誤りは UsageError で止める
 export function route(argv, parse) {
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -43,11 +45,13 @@ export function route(argv, parse) {
     }
     rest = rest.slice(1);
   }
-  const file = rest.find((a) => !a.startsWith("--") && a.endsWith(".json")) ?? null;
-  let args = parse(rest.filter((a) => a !== file));
   if (!COMMANDS.includes(command)) {
     throw new UsageError(t("cli.command", { choices: COMMANDS }));
   }
+  // 記録のファイル。compare は 2 つ（基準、新規の順）を使い、replay は 1 つ目だけを使う
+  const records = rest.filter((a) => !a.startsWith("--") && a.endsWith(".json"));
+  const file = records[0] ?? null;
+  let args = parse(rest.filter((a) => !records.includes(a)));
   let run = command === "verify" ? VERIFY[sub] : command;
   if (run === "replay" && "late" in args) {
     const { late: _, ...restArgs } = args;
@@ -58,6 +62,12 @@ export function route(argv, parse) {
   if (unknown.length) {
     const name = command === "verify" ? `verify ${sub}` : run === "timing" ? "replay --late" : command;
     throw new UsageError(t("cli.unknownArgs", { name, unknown: unknown.map((k) => `--${k}`), known: KNOWN[run].map((k) => `--${k}`) }));
+  }
+  if (run === "compare") {
+    if (records.length !== 2) {
+      throw new UsageError(t("cli.compareTwo"));
+    }
+    return { run, args, files: records };
   }
   // scenario と chaos は、試しの本体（src/run-trial.mjs）の動かし手を決めて流す
   if (run === "scenario") {

@@ -182,6 +182,40 @@ Runs that happened as recorded (same first screen, steps, result and finding kin
 
 Even when the app version differs from the one recorded, the targets of steps are found by role and name, so a replay works as long as the screens have not changed much. When changing how the screens are presented, replay a baseline record before running Jev, to see at which step the path drifts.
 
+After running Jev again, compare the new record with the baseline (no Jev, no browser):
+
+```bash
+npx --prefix tests/detour detour compare tests/detour/runs/<baseline>.json tests/detour/runs/<new>.json --lang en
+```
+
+Comparing the baseline of 2026-12-18 with a record of 2026-12-20, taken after fixing the screens on the way to g6–g10 (narrowed with `--goals g6,g8`), gave this at once:
+
+```
+Baseline: jev-2026-12-18T12-07-04-501Z.json (version e2e005c 2026-12-18, 2 goals, 3 runs per goal, look-around)
+New: jev-2026-12-20T10-05-20-633Z.json (version bb52a8e 2026-12-20, 2 goals, 3 runs per goal, look-around)
+
+| Goal | Driver | Reached (baseline → new) | Mean steps of reached runs (baseline → new) | Not counted (baseline → new) |
+|---|---|---|---|---|
+| g6 | Jev | 0/3 → 3/3 | — → 5.0 |  |
+| g8 | Jev | 0/3 → 3/3 | — → 6.0 |  |
+
+Milestones (runs that met each at least once / counted runs with milestones; baseline → new)
+
+| Goal | Driver | Milestone | Met (baseline → new) |
+|---|---|---|---|
+| g6 | Jev | 工程の計画の窓を開いた | 0/3 → 3/3 |
+| g6 | Jev | 畝2 を選んだ | 0/3 → 3/3 |
+| g6 | Jev | 作付を削除して保存した | 0/3 → 3/3 |
+| g8 | Jev | 工程の計画の窓を開いた | 0/3 → 3/3 |
+| g8 | Jev | 畝2 を選んだ | 0/3 → 3/3 |
+| g8 | Jev | 品目に別の菜を選んだ | 0/3 → 3/3 |
+| g8 | Jev | 品目を替えて保存した | 0/3 → 3/3 |
+
+Goals reached in every run before and in none now: 0. With about three runs, read a difference of one run as noise
+```
+
+Only goals in both records are compared (the others are listed by name). A goal is marked only when it reached in every run before and in none now; with three runs, read a difference of one run as noise. The milestones show how far the runs got, even when the reach counts are the same.
+
 ### 3.6 Search widely for anomalies (no Jev)
 
 ```bash
@@ -397,6 +431,7 @@ The times are reference values for comparing commands with each other. They were
 | `fuzz` (default: 10 min fast stage and 2 min normal stage) | about 12 min (+ shrinking) | none | Anomalies from orders and values people do not use |
 | `fuzz --minutes 0.1 --settled-minutes 0.2` | about 20 s | none | A short net for end-to-end tests |
 | `replay` (1 run) | about 10 s | none | Reproducing anomalies found, and checking after a fix |
+| `compare` | under 1 s | none | A new record against the baseline, by goal and milestone |
 
 Recommended runs:
 
@@ -404,7 +439,7 @@ Recommended runs:
 |---|---|---|
 | **Starting on a new app (once)** | `verify fit` → write goals → `verify goals` → `scenario --runs 1` → (if it stopped at unnamed elements) `--runs 1` on a named version → as baseline records, `scenario --runs 3` and 3 runs each with `--no-look-around` and `chaos` → `replay --late` on the records of the reaching runs | Fix where the tool does not fit and mistakes in judges first. The baseline records are for later comparison |
 | **Regular tests** | A short `fuzz` (a new seed each time) | Hits anomalies a change brought in, at no cost. If it fails, rerun with the same seed; if it reproduces, it is a bug |
-| **After changing the app's screens** | `replay` the baseline records to see where the paths drift → `verify goals` → `scenario` or `chaos` on the goals related to the change, narrowed with `--goals`. After changing how data is saved or loaded, `replay --late` too | Replays cost nothing and show the step that drifted. Jev is used only where things changed |
+| **After changing the app's screens** | `replay` the baseline records to see where the paths drift → `verify goals` → `scenario` or `chaos` on the goals related to the change, narrowed with `--goals` → `compare` the new record with the baseline. After changing how data is saved or loaded, `replay --late` too | Replays cost nothing and show the step that drifted. Jev is used only where things changed |
 | **Looking for anomalies (now and then)** | `fuzz` (a few times with different seeds) → `replay --late` on its record | Each seed finds different anomalies |
 | **After upgrading the tool** | `verify fit --runs 2`, `verify goals`, a few `replay` runs of the baseline records | Check that changes in the tool do not skew the lost counts |
 
@@ -436,6 +471,7 @@ Guides for changing the runs:
 | `chaos` | yes | Mixes detours into Jev's way to the goal, and checks for anomalies | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` |
 | `fuzz` | no | Clicks fast without a goal to search for anomalies (a fast stage, then a normal stage). Records each segment; anomalies are shrunk and sorted into also at human speed, when responses are late, or only when fast | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
 | `replay` | no | Replays a record | `<record.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
+| `compare` | no | Compares a new record with a baseline, by goal and milestone | `<baseline.json> <new.json>` `--goals` `--drivers` |
 | `replay --late` | no | Checks response timing (on the record's paths) | `<record.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
 
 All take the form `npx detour <command> --app <app.mjs> [options]` (when installed in another folder, as in field_plan, `npx --prefix <folder> detour …`). Every command takes `--lang en|ja`, and `detour --help` lists the commands. In `replay`, runs are chosen with `--only` (the run number), `--goals` and `--drivers`. An option the command does not use stops it with a list of the ones it takes. `--latency` adds delay (milliseconds) to the network (kept in the record; a replay uses the same delay). By default `replay --late` uses only the reaching runs (`--all` adds those that did not reach), and runs a path only once (`--each` runs each). Given a `fuzz` record, it uses only the segments that contain a writing step not seen in earlier segments, cut after that step.

@@ -1,7 +1,7 @@
 // 結果のまとめ（1 回ごとの行、分け方、動かし手の並べ表）のテスト。結果は手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "./test-api.mjs";
-import { closeCalls, compareTable, failedReport, lostness, milestoneTable, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
+import { closeCalls, compareRecords, compareTable, failedReport, lostAll, lostness, milestonesOf, milestoneTable, reachOf, recordSummary, screensOf, shortestScreens, summaryLine, tally } from "../src/report.mjs";
 
 const step = (outcome, changed, p = 0.9) => ({ outcome, changed, actions: 10, asked: [{ top: [{ key: "x", p }] }] });
 const run = (driver, goal, n, result, steps) => ({ driver, goal, run: n, result, steps });
@@ -302,4 +302,115 @@ test("目印の表: 満たした手が 0 でも満たしたと数え、数えな
   );
   assert.equal(milestoneTable([results[3], results[4]]), null);
   assert.ok(milestoneTable([results[0]]).endsWith("| g1 | Jev | 窓 1/1、保存 1/1 | 2.0 / 2 |"), "判定の誤りがなければ、その見出しを出さない");
+});
+
+// 記録の比べ（compare）
+const trial = (goal, n, result, extra = {}) => ({ driver: "jev", goal, run: n, result, steps: Array.from({ length: extra.len ?? 2 }, () => step("ok", true)), app: { version: extra.version ?? "v1" }, lookAround: extra.look ?? true, ...(extra.milestones ? { milestones: extra.milestones } : {}), ...(extra.changed ? { versionChanged: { before: "v1", after: "v2" } } : {}) });
+const passedMarks = (...steps) => ({ passed: steps.map((s, i) => ({ name: `m${i + 1}`, step: s })), best: 0, total: steps.length });
+
+test("記録のあらまし: 版・目的の数・目的ごとの回数の幅・見回し・版が変わった回", () => {
+  const runs = [trial("g1", 1, "reached"), trial("g1", 2, "reached", { version: "v2", changed: true }), trial("g2", 1, "stuck")];
+  assert.deepEqual(recordSummary(runs), { versions: ["v1", "v2"], goals: 2, fewest: 1, most: 2, lookAround: true, changed: 1 });
+  assert.equal(recordSummary([trial("g1", 1, "reached", { look: false })]).lookAround, false);
+  assert.equal(recordSummary([trial("g1", 1, "reached"), trial("g1", 2, "reached", { look: false })]).lookAround, "mixed");
+  assert.deepEqual(recordSummary([{ ...trial("g1", 1, "reached"), lookAround: undefined, app: undefined }]), { versions: [], goals: 1, fewest: 1, most: 1, lookAround: null, changed: 0 });
+  assert.deepEqual(recordSummary([{ ...trial("g1", 1, "reached"), app: { version: null } }]).versions, []);
+  assert.deepEqual(recordSummary([]), { versions: [], goals: 0, fewest: 0, most: 0, lookAround: null, changed: 0 });
+});
+
+test("届いた回: 数えない回（Jev の都合、道具の誤り）を分け、手数は届いた回だけの平均", () => {
+  const runs = [trial("g1", 1, "reached", { len: 2 }), trial("g1", 2, "reached", { len: 4 }), trial("g1", 3, "stuck", { len: 9 }), trial("g1", 4, "jev:busy"), trial("g1", 5, "tool-error")];
+  assert.deepEqual(reachOf(runs), { reached: 2, counted: 3, excluded: 2, steps: 3 });
+  assert.deepEqual(reachOf([]), { reached: 0, counted: 0, excluded: 0, steps: null });
+  assert.equal(reachOf([trial("g1", 1, "stuck")]).steps, null);
+});
+
+test("印は、全部届いていたのが 1 回も届かなくなったときだけ", () => {
+  const s = (reached, counted) => ({ reached, counted });
+  assert.equal(lostAll(s(3, 3), s(0, 3)), true);
+  assert.equal(lostAll(s(3, 3), s(1, 3)), false, "1 回でも届けば付けない");
+  assert.equal(lostAll(s(2, 3), s(0, 3)), false, "前に全部届いていなければ付けない");
+  assert.equal(lostAll(s(0, 0), s(0, 3)), false, "前に数えた回がなければ付けない");
+  assert.equal(lostAll(s(3, 3), s(0, 0)), false, "後に数えた回がなければ付けない");
+});
+
+test("目印: 満たした手が 0 でも数え、null と undefined は満たしていない。数えない回は入れない", () => {
+  const runs = [trial("g1", 1, "reached", { milestones: passedMarks(0, 3) }), trial("g1", 2, "stuck", { milestones: passedMarks(2, null) }), trial("g1", 3, "stuck", { milestones: passedMarks(undefined, null) }), trial("g1", 4, "jev:busy", { milestones: passedMarks(1, 1) }), trial("g1", 5, "stuck")];
+  assert.deepEqual(milestonesOf(runs), { m1: { passed: 2, runs: 3 }, m2: { passed: 1, runs: 3 } });
+  assert.deepEqual(milestonesOf([]), {});
+});
+
+test("2 つの記録の比べ: 両方にある目的だけを並べ、片方だけの目的は名前を挙げ、全部届かなくなった目的に印を付ける", () => {
+  const before = [trial("g1", 1, "reached"), trial("g1", 2, "reached"), trial("g2", 1, "reached", { milestones: passedMarks(1, 2) }), trial("g3", 1, "stuck")];
+  const after = [trial("g1", 1, "stuck"), trial("g1", 2, "jev:busy"), trial("g2", 1, "reached", { len: 4, milestones: passedMarks(1, null) }), trial("g4", 1, "reached", { version: "v2" })];
+  const text = compareRecords(before, after, { names: ["a.json", "b.json"] });
+  const lines = text.split("\n");
+  assert.equal(lines[0], "基準: a.json（版 v1、目的 3、1 つの目的あたり 1〜2 回、見回しあり）");
+  assert.equal(lines[1], "新規: b.json（版 v1、v2、目的 3、1 つの目的あたり 1〜2 回、見回しあり）");
+  assert.ok(lines.includes("| g1 | Jev | 2/2 → 0/1 ← 全部届いていたのが、1 回も届かない | 2.0 → — | 0 → 1 |"));
+  assert.ok(lines.includes("| g2 | Jev | 1/1 → 1/1 | 2.0 → 4.0 |  |"));
+  assert.ok(!lines.some((l) => l.startsWith("| g3 ") || l.startsWith("| g4 ")), "片方だけの目的は表に入れない");
+  assert.ok(lines.includes("| g2 | Jev | m1 | 1/1 → 1/1 |"));
+  assert.ok(lines.includes("| g2 | Jev | m2 | 1/1 → 0/1 |"));
+  assert.ok(!lines.some((l) => l.startsWith("| g1 | Jev | m")), "目印のない目的は目印の表に入れない");
+  assert.ok(lines.includes("基準にだけある目的（比べない）: g3（Jev）"));
+  assert.ok(lines.includes("新規にだけある目的（比べない）: g4（Jev）"));
+  assert.equal(lines.at(-1), "全部届いていて、1 回も届かなくなった目的: 1。3 回ほどの回数では、1 回の違いはゆらぎとして読む");
+});
+
+test("2 つの記録の比べ: 目的と動かし手で絞る。両方にある目的がなければそう言う。目印がどちらにもなければ目印の表を出さない", () => {
+  const before = [trial("g1", 1, "reached"), { ...trial("g1", 1, "reached"), driver: "chaos" }, trial("g2", 1, "reached", { changed: true })];
+  const after = [trial("g1", 1, "reached"), { ...trial("g1", 1, "stuck"), driver: "chaos" }, trial("g2", 1, "reached")];
+  const goals = compareRecords(before, after, { goals: ["g2"] }).split("\n");
+  assert.ok(goals[0].endsWith("、版が途中で変わった回 1）"));
+  assert.ok(goals.some((l) => l.startsWith("| g2 ")));
+  assert.ok(!goals.some((l) => l.startsWith("| g1 ")));
+  const drivers = compareRecords(before, after, { drivers: ["chaos"] }).split("\n");
+  assert.ok(drivers.includes("| g1 | 寄り道つき Jev | 1/1 → 0/1 ← 全部届いていたのが、1 回も届かない | 2.0 → — |  |"));
+  assert.ok(!drivers.some((l) => l.startsWith("| g1 | Jev ")));
+  assert.ok(!drivers.some((l) => l.startsWith("途中の目印")));
+  const none = compareRecords(before, after, { goals: ["g9"] }).split("\n");
+  assert.equal(none.at(-1), "両方の記録にある目的がありません（--goals・--drivers の絞り込みと、記録の目的を確かめてください）");
+  const apart = compareRecords([trial("g1", 1, "reached")], [trial("g2", 1, "reached")]).split("\n");
+  assert.ok(apart.includes("基準にだけある目的（比べない）: g1（Jev）"));
+  assert.equal(apart.at(-1), "両方の記録にある目的がありません（--goals・--drivers の絞り込みと、記録の目的を確かめてください）");
+});
+
+test("2 つの記録の比べ: 出力の全体（空の行、表の区切り、片方だけの目的の行、目印が片方にしかないときの —）", () => {
+  const before = [trial("g1", 1, "reached", { milestones: passedMarks(1) }), trial("g2", 1, "stuck")];
+  const after = [trial("g1", 1, "reached", { milestones: { passed: [{ name: "m1", step: 1 }, { name: "m9", step: 2 }], best: 2, total: 2 } })];
+  assert.equal(
+    compareRecords(before, after),
+    [
+      "基準: （版 v1、目的 2、1 つの目的あたり 1 回、見回しあり）",
+      "新規: （版 v1、目的 1、1 つの目的あたり 1 回、見回しあり）",
+      "",
+      "| 目的 | 動かし手 | 届いた（基準 → 新規） | 届いた回の手数の平均（基準 → 新規） | 数えない回（基準 → 新規） |",
+      "|---|---|---|---|---|",
+      "| g1 | Jev | 1/1 → 1/1 | 2.0 → 2.0 |  |",
+      "",
+      "途中の目印（1 度でも満たした回 / 目印を持つ数えた回。基準 → 新規）",
+      "",
+      "| 目的 | 動かし手 | 目印 | 満たした回（基準 → 新規） |",
+      "|---|---|---|---|",
+      "| g1 | Jev | m1 | 1/1 → 1/1 |",
+      "| g1 | Jev | m9 | — → 1/1 |",
+      "",
+      "基準にだけある目的（比べない）: g2（Jev）",
+      "",
+      "全部届いていて、1 回も届かなくなった目的: 0。3 回ほどの回数では、1 回の違いはゆらぎとして読む",
+    ].join("\n")
+  );
+  const shared = [trial("g1", 1, "reached")];
+  assert.equal(
+    compareRecords(shared, shared, { names: ["a", "b"] }),
+    ["基準: a（版 v1、目的 1、1 つの目的あたり 1 回、見回しあり）", "新規: b（版 v1、目的 1、1 つの目的あたり 1 回、見回しあり）", "", "| 目的 | 動かし手 | 届いた（基準 → 新規） | 届いた回の手数の平均（基準 → 新規） | 数えない回（基準 → 新規） |", "|---|---|---|---|---|", "| g1 | Jev | 1/1 → 1/1 | 2.0 → 2.0 |  |", "", "全部届いていて、1 回も届かなくなった目的: 0。3 回ほどの回数では、1 回の違いはゆらぎとして読む"].join("\n"),
+    "片方だけの目的も目印もなければ、その行を出さない"
+  );
+  assert.equal(
+    compareRecords([trial("g1", 1, "reached")], [trial("g2", 1, "reached")], { names: ["a", "b"] }),
+    ["基準: a（版 v1、目的 1、1 つの目的あたり 1 回、見回しあり）", "新規: b（版 v1、目的 1、1 つの目的あたり 1 回、見回しあり）", "基準にだけある目的（比べない）: g1（Jev）", "新規にだけある目的（比べない）: g2（Jev）", "", "両方の記録にある目的がありません（--goals・--drivers の絞り込みと、記録の目的を確かめてください）"].join("\n")
+  );
+  const partly = compareRecords([trial("g1", 1, "reached"), trial("g1", 2, "reached", { milestones: passedMarks(1) })], [trial("g1", 1, "reached")]);
+  assert.ok(partly.includes("| g1 | Jev | m1 | 1/1 → — |"), "目印は、一部の回にだけあっても表に出す");
 });
