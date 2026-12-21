@@ -56,11 +56,11 @@ test("使えない引数で止めたとき、コマンドごとに使える引�
   assert.equal(known("verify faults --app a"), "verify faults では使わない引数です: --nope（使えるのは --faults）");
   assert.equal(
     known("scenario --app a"),
-    "scenario では使わない引数です: --nope（使えるのは --drivers、--goals、--steps、--runs、--baseline-runs、--seed、--latency、--look-around、--no-look-around）"
+    "scenario では使わない引数です: --nope（使えるのは --drivers、--goals、--steps、--runs、--baseline-runs、--seed、--latency、--look-around、--no-look-around、--resume）"
   );
   assert.equal(
     known("chaos --app a"),
-    "chaos では使わない引数です: --nope（使えるのは --goals、--steps、--runs、--seed、--detour-rate、--fault、--latency、--look-around、--no-look-around）"
+    "chaos では使わない引数です: --nope（使えるのは --goals、--steps、--runs、--seed、--detour-rate、--fault、--latency、--look-around、--no-look-around、--resume）"
   );
   assert.equal(
     known("fuzz --app a"),
@@ -104,4 +104,12 @@ test("compare は記録を 2 つ取り、--app は要らない。--goals と --d
   assert.throws(() => r("compare a.json b.json --runs 3"), (e) => e instanceof UsageError && e.message === "compare では使わない引数です: --runs（使えるのは --goals、--drivers）");
   assert.deepEqual(r("compare --app x a.json b.json").files, ["a.json", "b.json"], "--app はどのコマンドでも受け付ける（使わない）");
   assert.equal(r("replay --app x a.json b.json").file, "a.json", "replay は 1 つ目の記録だけを使う");
+});
+
+test("--resume は記録を 1 つ取り、ほかの引数は受け付けない（引数は記録から取る）", () => {
+  assert.deepEqual(r("scenario --app x --resume runs/a.json"), { run: "scenario", args: { app: "x", resume: undefined }, file: "runs/a.json" });
+  assert.deepEqual(r("chaos --app x --resume runs/a.json"), { run: "chaos", args: { app: "x", resume: undefined }, file: "runs/a.json" });
+  assert.throws(() => r("scenario --app x --resume runs/a.json --runs 3 --goals g1"), (e) => e instanceof UsageError && e.message === "--resume は、引数を記録から取るので、ほかの引数は渡せません: --runs、--goals");
+  assert.throws(() => r("scenario --app x --resume"), (e) => e instanceof UsageError && e.message === "続きを流す記録（runs/*.json）を渡してください（--resume runs/<記録>.json）");
+  assert.throws(() => r("fuzz --app x --resume runs/a.json"), (e) => e instanceof UsageError && /fuzz では使わない引数です: --resume/.test(e.message));
 });

@@ -65,6 +65,7 @@ field_plan（畑の計画と作業の記録のアプリ）は、一番上に `pa
 ```
 npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs 回数]
 npx detour chaos          --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--detour-rate 0.3] [--fault 名前]
+npx detour scenario       --app tests/detour/app.mjs --resume tests/detour/runs/<記録>.json
 npx detour fuzz           --app tests/detour/app.mjs [--minutes 10] [--settled-minutes 2] [--seed 1] [--shrink 20]
 npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<記録>.json --late [--forms late-response,reversed] [--all] [--each]
 npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
@@ -193,6 +194,16 @@ field_plan では、アプリのソースに差分を当てず、部品が配る
 
 寄り道つき Jev が仕込んだ不具合に行き当たるかは、`chaos --fault 名前` で見る。5xx はまだ仕込めていない。
 
+## 止まった試しの続きを流す（`--resume`）
+
+`scenario`・`chaos` が途中で止まったとき（TypeSafe のクレジットが切れて、Jev が HTTP 402 を返したときなど）、`--resume <記録>` で、記録を流したときの引数のまま、残りだけを流す。終わった回は流し直さないので、費用を二重に使わない。
+
+- 記録の回は、流したときの引数（`options`: 動かし手、目的、手数、回数、種、寄り道の割合、仕込む不具合、通信の遅れ）と、見回したかを持つ。`--resume` はそこから同じ回の並びを作るので、ほかの引数は渡せない。0.2.1 までの記録は `options` を持たないので、続きを流せない。
+- 流し直すのは、Jev の都合で止まった回（`jev:種類`）と、まだ流していない回。ほかの回（届かなかった回、道具の誤りの回も）は、記録から残す。
+- コマンドは、記録と同じものを使う（`chaos` の記録なら `chaos`）。でたらめの手は、種と回の番号と目的から決まるので、続きの回も、止まらずに流したときと同じでたらめの手を選ぶ。始める前の見回しは、残りの回がある目的について、もう 1 度行う。
+- 残した回と新しい回を、新しい記録に書く。前の記録はそのまま残る。
+- 記録は回ごとに書くので、途中でプロセスが止まっても、終わった回は残る。Jev が HTTP 402 を返したときは、そう知らせ、続きを流すコマンドを示す。
+
 ## 広く探す（`fuzz`）
 
 目的を持たずに、決めた時間のあいだ、でたらめな手を速く続けて異常を探す。Jev は呼ばない（キーも目的の判定も要らない。目的の `values` は打つ値の候補に使う）。
@@ -291,7 +302,7 @@ node patterns/check.mjs date,range   # 選んだページだけ
 - `detour.mjs`: コマンド。`src/cli.mjs` が最初の語と引数を、本体の名前と引数に直す。
 - `src/index.mjs`: 部品が読む入口（7 つ）。
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ。
-- `src/run-trial.mjs`（`scenario`、`chaos`）、`src/run-explore.mjs` と `src/explore.mjs`（`fuzz`）、`src/run-replay.mjs` と `src/replay.mjs`（`replay`）、`src/run-compare.mjs`（`compare`）、`src/run-timing.mjs` と `src/timing.mjs`（`replay --late`）、`src/run-survey.mjs` と `src/survey.mjs`（`verify fit`）、`src/run-goal-check.mjs` と `src/judge-check.mjs`（`verify goals`）、`src/run-fault-check.mjs` と `src/fault-check.mjs`（`verify faults`）: コマンドの本体と、数えてまとめる部品。
+- `src/run-trial.mjs` と `src/resume.mjs`（`scenario`、`chaos` と、その続き）、`src/run-explore.mjs` と `src/explore.mjs`（`fuzz`）、`src/run-replay.mjs` と `src/replay.mjs`（`replay`）、`src/run-compare.mjs`（`compare`）、`src/run-timing.mjs` と `src/timing.mjs`（`replay --late`）、`src/run-survey.mjs` と `src/survey.mjs`（`verify fit`）、`src/run-goal-check.mjs` と `src/judge-check.mjs`（`verify goals`）、`src/run-fault-check.mjs` と `src/fault-check.mjs`（`verify faults`）: コマンドの本体と、数えてまとめる部品。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。iframe の中も読む。手を選ぶ前に、押せない部品（覆いの下、見えない部品）を候補から外す。画面のハッシュも作る。
 - `src/decide.mjs`、`src/jev.mjs`: Jev に 2 段で尋ねる（1 問目は操作と終わりの答え done・failed・blocked、2 問目はその対象と `none`）。問いの文は英語。
 - `src/act.mjs`: 手（押す、1 文字ずつ打つ、選ぶ、Escape、Enter、戻る・進む）を行う。

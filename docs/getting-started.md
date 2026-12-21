@@ -467,8 +467,8 @@ Guides for changing the runs:
 | `verify fit` | no | Survey (whether the tool fits the app) | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
 | `verify goals` | no | Checks the goal judges | `--goals g1,g2` |
 | `verify faults` | no | Sensitivity of the anomaly checks (on an app with planted faults) | `--faults` |
-| `scenario` | with `jev` | Goes straight toward the goal (Jev; with `--drivers jev,random`, random steps too for comparison). Counts how it gets lost, and catches failures the app reports (`failed`) | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` |
-| `chaos` | yes | Mixes detours into Jev's way to the goal, and checks for anomalies | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` |
+| `scenario` | with `jev` | Goes straight toward the goal (Jev; with `--drivers jev,random`, random steps too for comparison). Counts how it gets lost, and catches failures the app reports (`failed`) | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` `--resume <record.json>` |
+| `chaos` | yes | Mixes detours into Jev's way to the goal, and checks for anomalies | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` `--resume <record.json>` |
 | `fuzz` | no | Clicks fast without a goal to search for anomalies (a fast stage, then a normal stage). Records each segment; anomalies are shrunk and sorted into also at human speed, when responses are late, or only when fast | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
 | `replay` | no | Replays a record | `<record.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
 | `compare` | no | Compares a new record with a baseline, by goal and milestone | `<baseline.json> <new.json>` `--goals` `--drivers` |
@@ -599,7 +599,7 @@ For each run, it first runs twice without holding responses (the controls), and 
 | The command lists missing parts of the app | Add the listed parts to `app.mjs` (4.2) |
 | The wait runs out on the first screen | Whether the app is up. Whether the element `ready` waits for really appears |
 | A replay says the first screen differs from the record | The differing lines are shown; check for notices and the like. Numbers and IDs are masked in the comparison, even for apps whose data changes every time |
-| Stopped by trouble on Jev's side (`jev:kind`) | The key, the network. `jev:rejected` is a mistake in the key or the request, or HTTP 402 (out of TypeSafe credits; the message says so), and it stops without running the remaining goals. The finished runs stay, as the record is written after each run |
+| Stopped by trouble on Jev's side (`jev:kind`) | The key, the network. `jev:rejected` is a mistake in the key or the request, or HTTP 402 (out of TypeSafe credits; the message says so), and it stops without running the remaining runs. The finished runs stay, as the record is written after each run; after fixing the cause, `--resume <record>` runs only the remaining runs (README, "Resuming a stopped run") |
 | Worried about cost | `verify`, `replay`, `fuzz` and random steps do not call Jev. Run Jev with narrowed `--goals` and `--runs` |
 | In `replay --late`, every form has "no steps fit" or "no requests waiting for a response" | The app does not talk to a server (it works inside the browser), or the path is short. Use records of other goals too, or runs that did not reach with `--all` |
 

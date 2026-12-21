@@ -65,6 +65,7 @@ There is one command, `detour`; the first word picks what to do. Pass the app's 
 ```
 npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs N]
 npx detour chaos          --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--detour-rate 0.3] [--fault NAME]
+npx detour scenario       --app tests/detour/app.mjs --resume tests/detour/runs/<record>.json
 npx detour fuzz           --app tests/detour/app.mjs [--minutes 10] [--settled-minutes 2] [--seed 1] [--shrink 20]
 npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<record>.json --late [--forms late-response,reversed] [--all] [--each]
 npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<record>.json [--goals g2] [--only 1] [--drivers jev] [--fault NAME] [--force]
@@ -193,6 +194,16 @@ field_plan does not patch the app's source; its parts rewrite the files they ser
 
 Whether Jev with detours runs into a planted fault is seen with `chaos --fault NAME`. 5xx cannot be planted yet.
 
+## Resuming a stopped run (`--resume`)
+
+When a `scenario` or `chaos` run stops partway (Jev answered HTTP 402 because the TypeSafe credits ran out, for example), `--resume <record>` runs only what is left, with the options the record was run with. The finished runs are not run again, so their cost is not spent twice.
+
+- Each run in a record keeps the options it was run with (`options`: drivers, goals, steps, runs, seed, detour rate, fault, latency) and whether it looked around. `--resume` builds the same order of runs from them, so no other options can be given with it. Records written by 0.2.1 and earlier have no `options` and cannot be resumed.
+- It runs again the runs stopped by trouble on Jev's side (`jev:kind`) and the runs not yet run. Other runs (including ones that did not reach, and tool errors) are kept from the record.
+- Use the same command as the record (`chaos` for a `chaos` record). Random choices come from the seed, the run number and the goal, so resumed runs make the same random choices as an uninterrupted run would have. The look-around before starting is done again, for the goals that have runs left.
+- It writes a new record with the kept runs and the new ones. The old record stays.
+- The record is written after each run, so the finished runs are kept even if the process stops. When Jev answers HTTP 402, the message says so and shows the command to resume.
+
 ## Searching widely (`fuzz`)
 
 Searches for anomalies with random steps, fast, for a set time and without a goal. Does not call Jev (no key and no goal judges needed; the goals' `values` are used as candidates to type).
@@ -291,7 +302,7 @@ node patterns/check.mjs date,range   # only the chosen pages
 - `detour.mjs`: the command. `src/cli.mjs` turns the first word and options into the runner's name and options.
 - `src/index.mjs`: the entry point the parts read (seven names).
 - `src/app.mjs`: the rules for the app's parts, and the shape check.
-- `src/run-trial.mjs` (`scenario`, `chaos`), `src/run-explore.mjs` and `src/explore.mjs` (`fuzz`), `src/run-replay.mjs` and `src/replay.mjs` (`replay`), `src/run-compare.mjs` (`compare`), `src/run-timing.mjs` and `src/timing.mjs` (`replay --late`), `src/run-survey.mjs` and `src/survey.mjs` (`verify fit`), `src/run-goal-check.mjs` and `src/judge-check.mjs` (`verify goals`), `src/run-fault-check.mjs` and `src/fault-check.mjs` (`verify faults`): the commands' runners, and the parts that count and summarise.
+- `src/run-trial.mjs` and `src/resume.mjs` (`scenario`, `chaos`, and resuming them), `src/run-explore.mjs` and `src/explore.mjs` (`fuzz`), `src/run-replay.mjs` and `src/replay.mjs` (`replay`), `src/run-compare.mjs` (`compare`), `src/run-timing.mjs` and `src/timing.mjs` (`replay --late`), `src/run-survey.mjs` and `src/survey.mjs` (`verify fit`), `src/run-goal-check.mjs` and `src/judge-check.mjs` (`verify goals`), `src/run-fault-check.mjs` and `src/fault-check.mjs` (`verify faults`): the commands' runners, and the parts that count and summarise.
 - `src/screen.mjs`: reads the screen as a table of elements (role, name, state, possible actions), the screen's text, and notices (status / alert / log). If a dialog is open, only inside it. Reads inside iframes too. Before steps are chosen, drops elements that cannot be pressed (under an overlay, invisible). Also makes the screen hash.
 - `src/decide.mjs`, `src/jev.mjs`: ask Jev in two parts (first the action or a final answer done, failed or blocked; then its target, or `none`). The prompts are in English.
 - `src/act.mjs`: performs steps (press, type one character at a time, select, Escape, Enter, back and forward).

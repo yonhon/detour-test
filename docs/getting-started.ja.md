@@ -465,8 +465,8 @@ field_plan が、変えたものごとに何を流しているかは、field_pla
 | `verify fit` | 呼ばない | 下見（道具がアプリに合っているか） | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
 | `verify goals` | 呼ばない | 目的の判定の確かめ | `--goals g1,g2` |
 | `verify faults` | 呼ばない | 異常の確かめの感度（不具合を仕込んだアプリで） | `--faults` |
-| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev。`--drivers jev,random` で、比べる相手のでたらめも）。迷い方を数え、アプリが知らせた失敗（`failed`）を拾う | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` |
-| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` |
+| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev。`--drivers jev,random` で、比べる相手のでたらめも）。迷い方を数え、アプリが知らせた失敗（`failed`）を拾う | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` `--resume <記録.json>` |
+| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` `--resume <記録.json>` |
 | `fuzz` | 呼ばない | 目的を持たずに速く押し続けて異常を探す（速い段のあと、ふつうの段）。区切りごとに記録し、異常は手を縮めて、人の速さでも出るか、返事が遅れると出るか、速いときだけかに分ける | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
 | `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
 | `compare` | 呼ばない | 新しい記録と基準の記録を、目的と目印ごとに比べる | `<基準.json> <新規.json>` `--goals` `--drivers` |
@@ -597,7 +597,7 @@ field_plan が、変えたものごとに何を流しているかは、field_pla
 | `アプリ … の部品が足りません` | 挙げられた部品を `app.mjs` に足す（4.2） |
 | 始めの画面で待ち切れる | アプリが立ち上がっているか。`ready` が待つ部品が、本当に出るか |
 | 再生で「始めの画面が記録と違う」 | 違う行が出るので、通知などが出ていないかを見る。データが毎回変わるアプリでも、数字と ID は伏せて比べている |
-| Jev の都合で止まる（`jev:種類`） | キー、通信。`jev:rejected` はキーか頼みの形の誤り、または HTTP 402（TypeSafe のクレジット切れ。そう知らせる）で、残りの目的も流さず止まる。終わった回は、回ごとに記録に書いてあるので残る |
+| Jev の都合で止まる（`jev:種類`） | キー、通信。`jev:rejected` はキーか頼みの形の誤り、または HTTP 402（TypeSafe のクレジット切れ。そう知らせる）で、残りの回は流さず止まる。終わった回は、回ごとに記録に書いてあるので残る。原因を直したら、`--resume <記録>` で残りの回だけを流す（README の「止まった試しの続きを流す」） |
 | 費用が気になる | `verify`・`replay`・`fuzz`・でたらめは Jev を呼ばない。Jev は `--goals` と `--runs` を絞って流す |
 | `replay --late` で、どの形も「当てはまる手なし」か「返事を待つ問い合わせがない」 | アプリがサーバーとやりとりしていない（ブラウザーの中で処理する）か、道筋が短い。ほかの目的の記録や、`--all` で届かなかった回も使う |
 

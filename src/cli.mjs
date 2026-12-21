@@ -17,8 +17,8 @@ const KNOWN = {
   survey: ["runs", "steps", "seed", "checks"],
   "check-goals": ["goals"],
   "check-faults": ["faults"],
-  scenario: ["drivers", "goals", "steps", "runs", "baseline-runs", "seed", "latency", "look-around", "no-look-around"],
-  chaos: ["goals", "steps", "runs", "seed", "detour-rate", "fault", "latency", "look-around", "no-look-around"],
+  scenario: ["drivers", "goals", "steps", "runs", "baseline-runs", "seed", "latency", "look-around", "no-look-around", "resume"],
+  chaos: ["goals", "steps", "runs", "seed", "detour-rate", "fault", "latency", "look-around", "no-look-around", "resume"],
   fuzz: ["minutes", "steps", "settled-minutes", "settled-steps", "segment", "fast-segment", "fast-wait", "seed", "quiet", "detour-rate", "shrink", "carry"],
   replay: ["goals", "only", "drivers", "fault", "latency", "force"],
   timing: ["goals", "only", "drivers", "forms", "all", "each"],
@@ -62,6 +62,18 @@ export function route(argv, parse) {
   if (unknown.length) {
     const name = command === "verify" ? `verify ${sub}` : run === "timing" ? "replay --late" : command;
     throw new UsageError(t("cli.unknownArgs", { name, unknown: unknown.map((k) => `--${k}`), known: KNOWN[run].map((k) => `--${k}`) }));
+  }
+  // 止まった試しの続き（--resume <記録.json>。受け付けるのは scenario と chaos だけ。KNOWN）。引数は記録から取るので、ほかの引数は
+  // 受け付けない（src/resume.mjs）
+  if ("resume" in args) {
+    const others = Object.keys(args).filter((key) => key !== "app" && key !== "resume");
+    if (others.length) {
+      throw new UsageError(t("cli.resumeAlone", { others: others.map((k) => `--${k}`) }));
+    }
+    if (!file) {
+      throw new UsageError(t("cli.recordToResume"));
+    }
+    return { run, args, file };
   }
   if (run === "compare") {
     if (records.length !== 2) {

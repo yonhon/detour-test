@@ -5,6 +5,7 @@
   "include": [
     "src/report.mjs",
     "src/replay.mjs",
+    "src/resume.mjs",
     "src/survey.mjs",
     "src/judge-check.mjs",
     "src/fault-check.mjs",

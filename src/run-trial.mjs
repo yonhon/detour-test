@@ -24,6 +24,7 @@ import { newMemo } from "./explore.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
+import { planOf, runKey } from "./resume.mjs";
 import { closeCalls, compareTable, failedReport, milestoneTable, summaryLine, tally } from "./report.mjs";
 import { milestoneTracker } from "./milestones.mjs";
 import { lookAround, placeMemory } from "./places.mjs";
@@ -32,8 +33,9 @@ import { t } from "./i18n.mjs";
 
 const STUCK = 5;
 
-// 試しを流す。args は src/args.mjs の parseArgs の形。out は記録とスクリーンショットを置くフォルダー。返すのは回ごとの結果
-export async function runTrial(app, args, { out }) {
+// 試しを流す。args は src/args.mjs の parseArgs の形。out は記録とスクリーンショットを置くフォルダー。返すのは回ごとの結果。
+// kept は、止まった試しの続き（--resume。src/resume.mjs）で記録から残す回。それらの回は流さず、新しい記録の頭に入れる
+export async function runTrial(app, args, { out, kept = [] }) {
   const DRIVERS = (args.drivers ?? "random").split(",");
   for (const driver of DRIVERS) {
     if (driver !== "jev" && driver !== "random" && driver !== "chaos") {
@@ -43,7 +45,6 @@ export async function runTrial(app, args, { out }) {
   const LIMIT = Number(args.steps ?? 15);
   const RUNS = Number(args.runs ?? 1);
   const RANDOM_RUNS = Number(args["baseline-runs"] ?? RUNS);
-  const runsOf = (driver) => (driver === "random" ? RANDOM_RUNS : RUNS);
   const SEED = Number(args.seed ?? 1);
   const FAULT = args.fault; // 仕込む不具合の名前（アプリの faults。fresh に渡す）。寄り道つき Jev が不具合に行き当たるかを見る
   const DETOUR = Number(args["detour-rate"] ?? 0.3); // detour の、寄り道の割合（field_plan の *-goal と同じ 3 割）
@@ -55,6 +56,10 @@ export async function runTrial(app, args, { out }) {
   const looked = new Map();
 
   const goalIds = goalIdsOf(app, args.goals);
+  // 流したときの引数。回ごとの記録に残し、止まった試しの続き（src/resume.mjs）で同じ並びを作り直す
+  const options = { drivers: DRIVERS, goals: goalIds, steps: LIMIT, runs: RUNS, baselineRuns: RANDOM_RUNS, seed: SEED, detourRate: DETOUR, fault: FAULT ?? null, latency: Number(args.latency ?? 0) };
+  const done = new Set(kept.map(runKey));
+  const todo = planOf(options).filter((r) => !done.has(runKey(r)));
   // 目的ごとの乱数の種。目的の番号が g1 のような形なら、その数（2026-12-12 までの記録と同じ並び）。ほかは並びの順
   const goalSeed = (goalId) => Number(goalId.match(/(\d+)$/)?.[1] ?? goalIds.indexOf(goalId) + 1);
 
@@ -213,7 +218,7 @@ export async function runTrial(app, args, { out }) {
     await context.close();
     const milestones = marks.result();
     const places = memory.lines();
-    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(milestones ? { milestones } : {}), lookAround: LOOK, ...(places ? { places } : {}), ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
+    return { app: info, driver, goal: goalId, run, result, ...(latency ? { latency } : {}), start, startShape, startTree, steps, findings, ...(milestones ? { milestones } : {}), lookAround: LOOK, options, ...(places ? { places } : {}), ...(endCheck ? { endCheck } : {}), ...(toolError ? { error: toolError } : {}) };
   }
 
   mkdirSync(out, { recursive: true });
@@ -222,8 +227,12 @@ export async function runTrial(app, args, { out }) {
   const save = (list) => writeFileSync(file, JSON.stringify(list, null, 1));
   const jev = DRIVERS.some((driver) => driver !== "random") ? jevClient() : null;
   const browser = await launchFor(app);
+  if (kept.length) {
+    console.log(t("trial.resuming", { kept: kept.length, todo: todo.length }));
+  }
   if (LOOK) {
-    for (const goalId of goalIds) {
+    // 見回しは、流す回のある目的だけ
+    for (const goalId of goalIds.filter((id) => todo.some((r) => r.goal === id))) {
       const key = app.goals[goalId].start ?? null;
       if (!looked.has(key)) {
         looked.set(key, await lookAround(app, browser, app.goals[goalId], { log: (line) => console.log(`${goalId}: ${line}`) }));
@@ -233,37 +242,33 @@ export async function runTrial(app, args, { out }) {
   const info = await appInfo(app);
   // 回ごとに版を読み直す（src/app.mjs の versionWatch）
   const versionChanged = versionWatch(app, info.version);
-  const results = [];
+  const results = [...kept];
   // Jev に断られて止めたときの文。記録を書いたあとに出す（道具の誤りではないので、スタックは出さない）
   let stopped = null;
   try {
-    runs: for (let run = 1; run <= Math.max(...DRIVERS.map(runsOf)); run += 1) {
-      for (const goalId of goalIds) {
-        for (const driver of DRIVERS.filter((d) => run <= runsOf(d))) {
-          let r;
-          try {
-            r = await solve(browser, goalId, run, driver, jev);
-          } catch (error) {
-            // 道具の誤り（待ち切れ、読み取りの失敗）。その回だけ記録して、残りは流す。届いた割合には数えない
-            r = { app: info, driver, goal: goalId, run, result: "tool-error", error: error.message.split("\n")[0], steps: [], findings: [] };
-          }
-          const change = await versionChanged();
-          if (change) {
-            r.versionChanged = change;
-          }
-          results.push(r);
-          save(results);
-          console.log(summaryLine(r));
-          if (change) {
-            console.log(t("app.versionChanged", change));
-          }
-          if (r.result === "jev:rejected") {
-            // 402 はクレジット切れ。キーや頼みの形の誤りとは、直し方が違う
-            const status = r.steps.at(-1)?.status;
-            stopped = status === 402 ? t("trial.creditsStop", { done: results.length - 1 }) : t("trial.rejectedStop");
-            break runs;
-          }
-        }
+    for (const { driver, goal: goalId, run } of todo) {
+      let r;
+      try {
+        r = await solve(browser, goalId, run, driver, jev);
+      } catch (error) {
+        // 道具の誤り（待ち切れ、読み取りの失敗）。その回だけ記録して、残りは流す。届いた割合には数えない
+        r = { app: info, driver, goal: goalId, run, result: "tool-error", error: error.message.split("\n")[0], steps: [], findings: [], lookAround: LOOK, options };
+      }
+      const change = await versionChanged();
+      if (change) {
+        r.versionChanged = change;
+      }
+      results.push(r);
+      save(results);
+      console.log(summaryLine(r));
+      if (change) {
+        console.log(t("app.versionChanged", change));
+      }
+      if (r.result === "jev:rejected") {
+        // 402 はクレジット切れ。キーや頼みの形の誤りとは、直し方が違う
+        const status = r.steps.at(-1)?.status;
+        stopped = status === 402 ? t("trial.creditsStop", { done: results.length - 1, command: DRIVERS.includes("chaos") ? "chaos" : "scenario", file }) : t("trial.rejectedStop");
+        break;
       }
     }
   } finally {

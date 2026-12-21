@@ -27,7 +27,8 @@ import { runSurvey } from "./src/run-survey.mjs";
 import { runExplore } from "./src/run-explore.mjs";
 import { readRecords, runTiming, timingBreaks } from "./src/run-timing.mjs";
 import { runTrial } from "./src/run-trial.mjs";
-import { runCompare } from "./src/run-compare.mjs";
+import { readTrialRecord, runCompare } from "./src/run-compare.mjs";
+import { resumeArgs, resumePlan } from "./src/resume.mjs";
 import { resolveLang, setLang, t, takeLang } from "./src/i18n.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,18 @@ function readCommand(argv) {
   const appFile = command.args.app.endsWith(".mjs") ? resolve(command.args.app) : join(ROOT, "trials", command.args.app, "app.mjs");
   if (!existsSync(appFile)) {
     throw new UsageError(t("cli.appMissing", { appFile }));
+  }
+  // 止まった試しの続き。記録を読み、続きの並びを作る（src/resume.mjs）。記録の誤りは、アプリを読む前に使い方の誤りで止める
+  if ("resume" in command.args) {
+    const plan = resumePlan(readTrialRecord(command.file));
+    if (!plan) {
+      throw new UsageError(t("cli.resumeNoOptions", { file: command.file }));
+    }
+    const chaos = plan.options.drivers.includes("chaos");
+    if (chaos !== (command.run === "chaos")) {
+      throw new UsageError(t("cli.resumeCommand", { command: chaos ? "chaos" : "scenario" }));
+    }
+    return { ...command, appFile, resume: plan };
   }
   return { ...command, appFile };
 }
@@ -82,11 +95,22 @@ if (command?.run === "help") {
   await runCommand(command);
 }
 
-async function runCommand({ run, args, file, appFile }) {
+async function runCommand({ run, args, file, appFile, resume }) {
   const app = checkApp((await import(pathToFileURL(appFile).href)).default);
   const out = join(dirname(appFile), "runs");
 
-  if (run === "scenario" || run === "chaos") {
+  if (resume) {
+    const other = resume.kept.find((r) => r.app?.name && r.app.name !== app.name);
+    if (other) {
+      console.error(t("cli.resumeOtherApp", { recorded: other.app.name, app: app.name }));
+      process.exitCode = 2;
+    } else if (resume.todo.length === 0) {
+      console.log(t("trial.resumeNothing", { file }));
+    } else {
+      mkdirSync(out, { recursive: true });
+      await runTrial(app, resumeArgs(resume.options, resume.lookAround), { out, kept: resume.kept });
+    }
+  } else if (run === "scenario" || run === "chaos") {
     mkdirSync(out, { recursive: true });
     await runTrial(app, args, { out });
   } else if (run === "survey") {
