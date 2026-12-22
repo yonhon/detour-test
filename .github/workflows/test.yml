@@ -3,10 +3,13 @@
 # jev-lint, Jev runs and mutation testing stay local: the first two need the TypeSafe key, which is not stored on GitHub.
 name: test
 
+# A push or pull request that changes only Markdown or docs/ does not run: the tests read none of it (docs/decisions.md).
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
 
 permissions:
   contents: read
