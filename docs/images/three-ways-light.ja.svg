@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 672" role="img" aria-labelledby="t d" font-family="'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif">
+<title id="t">3 つの試し方</title>
+<desc id="d">混ぜる乱れの量で並べた 3 つのコマンド。scenario は乱れなしで目的へ人と同じ道を進み、道の奥の異常を見つける。chaos は途中に寄り道を混ぜ、そこから違う道を進み、寄り道のあとの異常を見つける。fuzz は目的なしで速く押し続け、人がしない順番や値の異常を見つける。scenario と chaos は Jev を使い、fuzz は使わない。</desc>
+<style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}</style>
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="48" y1="0" x2="1152" y2="0"><stop offset=".3" stop-color="#1f5fd0"/><stop offset=".72" stop-color="#c96a00"/></linearGradient></defs>
+<rect width="1200" height="672" rx="14" fill="#fbfaf7"/>
+<text x="48" y="64" font-size="27" font-weight="600" fill="#17232e" text-anchor="start">3 つの試し方</text>
+<circle cx="640.0" cy="56.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<text x="656" y="63" font-size="20" font-weight="400" fill="#5b6772" text-anchor="start">目的へ進む手</text>
+<path d="M812.0 49.5l6.5 6.5l-6.5 6.5l-6.5 -6.5z" fill="#c96a00"/>
+<text x="828" y="63" font-size="20" font-weight="400" fill="#5b6772" text-anchor="start">寄り道・でたらめの手</text>
+<circle cx="1076.0" cy="56.0" r="19" fill="#fbfaf7"/><circle cx="1076.0" cy="56.0" r="15" fill="#fbfaf7" stroke="#d42a4b" stroke-width="2"/><path d="M1070.5 50.5l11.0 11.0m0 -11.0l-11.0 11.0" stroke="#d42a4b" stroke-width="2" stroke-linecap="round"/>
+<text x="1104" y="63" font-size="20" font-weight="400" fill="#5b6772" text-anchor="start">異常</text>
+<polyline points="48.0,138.0 430.0,138.0 434.0,138.1 438.0,138.2 442.0,138.5 446.0,138.9 450.0,139.3 454.0,139.8 458.0,140.2 462.0,140.5 466.0,140.7 470.0,140.8 474.0,140.7 478.0,140.4 482.0,139.9 486.0,139.2 490.0,138.4 494.0,137.4 498.0,136.3 502.0,135.2 506.0,134.1 510.0,133.0 514.0,132.1 518.0,131.3 522.0,131.0 526.0,131.1 530.0,131.5 534.0,132.2 538.0,133.1 542.0,134.2 546.0,135.4 550.0,136.8 554.0,138.2 558.0,139.6 562.0,141.0 566.0,142.2 570.0,143.3 574.0,144.1 578.0,144.7 582.0,145.0 586.0,145.0 590.0,144.7 594.0,144.1 598.0,143.3 602.0,142.3 606.0,141.1 610.0,139.8 614.0,138.4 618.0,136.9 622.0,135.6 626.0,134.3 630.0,133.2 634.0,132.2 638.0,131.6 642.0,131.1 646.0,131.0 650.0,131.2 654.0,131.6 658.0,132.3 662.0,133.2 666.0,134.4 670.0,135.7 674.0,137.1 678.0,138.5 682.0,139.9 686.0,141.2 690.0,142.4 694.0,143.4 698.0,144.2 702.0,144.7 706.0,145.0 710.0,144.9 714.0,144.6 718.0,144.0 722.0,143.2 726.0,142.1 730.0,140.9 734.0,139.5 738.0,138.1 742.0,136.7 746.0,135.3 750.0,134.1 754.0,133.0 758.0,132.1 762.0,131.5 766.0,131.1 770.0,131.0 774.0,131.2 778.0,131.7 782.0,132.4 786.0,133.4 790.0,134.6 794.0,135.9 798.0,137.3 806.0,148.7 816.8,126.4 827.4,128.2 838.8,130.7 850.0,146.9 859.5,127.4 867.9,125.8 878.5,127.1 885.0,143.1 891.0,132.1 898.3,126.1 906.0,129.1 916.1,132.4 927.9,125.3 939.2,142.2 947.7,131.6 955.7,128.6 966.0,131.2 976.9,148.3 984.0,148.3 990.3,125.5 998.5,142.2 1009.2,145.4 1020.2,142.4 1027.3,132.9 1034.8,145.1 1042.9,149.0 1049.6,149.7 1055.8,132.1 1064.9,150.3 1072.9,131.2 1080.8,126.8 1090.6,151.0 1097.6,133.3 1107.2,142.3 1117.6,149.4 1126.3,143.3 1138.2,126.8 1152.0,138.0" fill="none" stroke="url(#g)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="48" y="112" font-size="19" font-weight="600" fill="#17232e" text-anchor="start">混ぜる乱れ　なし</text>
+<g transform="translate(48 168)">
+<path d="M14 258C170 300 110 30 292 62" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="48.5" cy="262.4" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="80.6" cy="253.6" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="106.4" cy="230.8" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="124.7" cy="202.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="140.0" cy="170.7" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="155.0" cy="139.4" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="172.3" cy="110.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="195.1" cy="83.8" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="224.0" cy="66.3" r="19" fill="#fbfaf7"/><circle cx="224.0" cy="66.3" r="15" fill="#fbfaf7" stroke="#d42a4b" stroke-width="2"/><path d="M218.5 60.8l11.0 11.0m0 -11.0l-11.0 11.0" stroke="#d42a4b" stroke-width="2" stroke-linecap="round"/>
+<circle cx="257.2" cy="59.5" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="14" cy="258" r="6" fill="#17232e"/>
+<text x="0" y="292" font-size="19" font-weight="400" fill="#5b6772" text-anchor="start">スタート</text>
+<circle cx="292" cy="62" r="15" fill="#fbfaf7" stroke="#17232e" stroke-width="2"/><circle cx="292" cy="62" r="5" fill="#17232e"/>
+<text x="292" y="36" font-size="19" font-weight="400" fill="#5b6772" text-anchor="middle">ゴール</text>
+</g>
+<path d="M48 488H384" stroke="#dedcd5" stroke-width="1.25"/>
+<text x="48" y="532" font-size="28" font-weight="400" fill="#17232e" text-anchor="start" class="m">scenario</text>
+<text x="384" y="530" font-size="18" font-weight="400" fill="#1f5fd0" text-anchor="end">Jev を使う</text>
+<text x="48" y="568" font-size="19" font-weight="400" fill="#5b6772" text-anchor="start">目的へ、人と同じ道を進む</text>
+<text x="48" y="608" font-size="18" font-weight="400" fill="#5b6772" text-anchor="start">見つけるもの</text>
+<text x="48" y="640" font-size="22" font-weight="600" fill="#17232e" text-anchor="start">道の奥の異常</text>
+<text x="432" y="112" font-size="19" font-weight="600" fill="#17232e" text-anchor="start">少し</text>
+<g transform="translate(432 168)">
+<path d="M80.61 253.55C156.16 211.51 143.22 35.84 292.00 62.00" fill="none" stroke="#5b6772" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="1 6"/>
+<path d="M14.00 258.00C42.47 265.67 63.75 262.94 80.61 253.55" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<text x="146" y="104" font-size="19" font-weight="400" fill="#5b6772" text-anchor="end">寄り道なしの道</text>
+<path d="M80.61145290625001 253.55248184375C94.2 255.2 113.4 270.3 130 272" fill="none" stroke="#c96a00" stroke-width="2" stroke-linecap="round"/>
+<path d="M130 272C146.6 273.7 165.3 269.3 180 264" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<path d="M180 264C194.7 258.7 203.7 245.3 218 240" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<path d="M218 240C232.3 234.7 255.0 239.7 266 232" fill="none" stroke="#c96a00" stroke-width="2" stroke-linecap="round"/>
+<path d="M266 232C277.0 224.3 286.0 205.7 284 194" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<path d="M284 194C282.0 182.3 266.0 169.7 254 162" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<path d="M254 162C242.0 154.3 215.0 157.7 212 148" fill="none" stroke="#c96a00" stroke-width="2" stroke-linecap="round"/>
+<path d="M212 148C209.0 138.3 222.7 118.3 236 104" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<path d="M236 104C249.3 89.7 282.7 69.0 292 62" fill="none" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="48.5" cy="262.4" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="80.6" cy="253.6" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<path d="M130.0 264.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" fill="#c96a00"/>
+<circle cx="180.0" cy="264.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="218.0" cy="240.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<path d="M266.0 224.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" fill="#c96a00"/>
+<circle cx="284.0" cy="194.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<circle cx="254.0" cy="162.0" r="5.5" fill="#fbfaf7" stroke="#1f5fd0" stroke-width="2"/>
+<path d="M212.0 140.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" fill="#c96a00"/>
+<circle cx="236.0" cy="104.0" r="19" fill="#fbfaf7"/><circle cx="236.0" cy="104.0" r="15" fill="#fbfaf7" stroke="#d42a4b" stroke-width="2"/><path d="M230.5 98.5l11.0 11.0m0 -11.0l-11.0 11.0" stroke="#d42a4b" stroke-width="2" stroke-linecap="round"/>
+<text x="130" y="302" font-size="19" font-weight="600" fill="#c96a00" text-anchor="middle">寄り道</text>
+<circle cx="14" cy="258" r="6" fill="#17232e"/>
+<text x="0" y="292" font-size="19" font-weight="400" fill="#5b6772" text-anchor="start">スタート</text>
+<circle cx="292" cy="62" r="15" fill="#fbfaf7" stroke="#17232e" stroke-width="2"/><circle cx="292" cy="62" r="5" fill="#17232e"/>
+<text x="292" y="36" font-size="19" font-weight="400" fill="#5b6772" text-anchor="middle">ゴール</text>
+</g>
+<path d="M432 488H768" stroke="#dedcd5" stroke-width="1.25"/>
+<text x="432" y="532" font-size="28" font-weight="400" fill="#17232e" text-anchor="start" class="m">chaos</text>
+<text x="768" y="530" font-size="18" font-weight="400" fill="#1f5fd0" text-anchor="end">Jev を使う</text>
+<text x="432" y="568" font-size="19" font-weight="400" fill="#5b6772" text-anchor="start">寄り道をきっかけに、違う道を進む</text>
+<text x="432" y="608" font-size="18" font-weight="400" fill="#5b6772" text-anchor="start">見つけるもの</text>
+<text x="432" y="640" font-size="22" font-weight="600" fill="#17232e" text-anchor="start">寄り道のあとの異常</text>
+<text x="816" y="112" font-size="19" font-weight="600" fill="#17232e" text-anchor="start">すべて</text>
+<g transform="translate(816 168)">
+<polyline points="14.0,258.0 176.8,174.9 224.9,136.3 133.4,76.5 66.4,63.7 106.4,168.6 69.6,213.5 97.0,83.9 196.1,65.5 171.7,122.5 23.2,146.9 45.0,21.9 41.6,86.8 81.1,13.5 242.7,37.4 263.8,94.2 277.5,157.2 119.8,112.8 117.7,221.9 76.6,122.2 23.3,58.2 130.8,145.3 14.4,97.5 26.4,225.5 16.4,175.9 164.3,265.1 242.6,174.6 200.7,264.2 135.2,263.2 273.2,248.0 298.2,83.6 240.8,215.5 187.6,240.5 150.8,101.7 140.3,174.5 75.7,156.9" fill="none" stroke="#c96a00" stroke-width="1.25" stroke-linejoin="round" opacity=".5"/>
+<path d="M176.8 169.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M224.9 131.3l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M133.4 71.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M66.4 58.7l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M106.4 163.6l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M69.6 208.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M97.0 78.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M196.1 60.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M171.7 117.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M23.2 141.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M45.0 16.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M41.6 81.8l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M81.1 8.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M242.7 32.4l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M263.8 89.2l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M277.5 152.2l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M119.8 107.8l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M117.7 216.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M76.6 117.2l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M23.3 53.2l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M130.8 140.3l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M14.4 92.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M26.4 220.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M16.4 170.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M164.3 260.1l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M242.6 169.6l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M200.7 259.2l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M135.2 258.2l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M240.8 210.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M187.6 235.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M150.8 96.7l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M140.3 169.5l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<path d="M75.7 151.9l5 5l-5 5l-5 -5z" fill="#c96a00"/>
+<circle cx="298.2" cy="83.6" r="19" fill="#fbfaf7"/><circle cx="298.2" cy="83.6" r="15" fill="#fbfaf7" stroke="#d42a4b" stroke-width="2"/><path d="M292.7 78.1l11.0 11.0m0 -11.0l-11.0 11.0" stroke="#d42a4b" stroke-width="2" stroke-linecap="round"/>
+<circle cx="273.2" cy="248.0" r="19" fill="#fbfaf7"/><circle cx="273.2" cy="248.0" r="15" fill="#fbfaf7" stroke="#d42a4b" stroke-width="2"/><path d="M267.7 242.5l11.0 11.0m0 -11.0l-11.0 11.0" stroke="#d42a4b" stroke-width="2" stroke-linecap="round"/>
+<circle cx="14" cy="258" r="6" fill="#17232e"/>
+<text x="0" y="292" font-size="19" font-weight="400" fill="#5b6772" text-anchor="start">スタート</text>
+</g>
+<path d="M816 488H1152" stroke="#dedcd5" stroke-width="1.25"/>
+<text x="816" y="532" font-size="28" font-weight="400" fill="#17232e" text-anchor="start" class="m">fuzz</text>
+<text x="1152" y="530" font-size="18" font-weight="400" fill="#5b6772" text-anchor="end">Jev を使わない</text>
+<text x="816" y="568" font-size="19" font-weight="400" fill="#5b6772" text-anchor="start">目的なしで、速く押し続ける</text>
+<text x="816" y="608" font-size="18" font-weight="400" fill="#5b6772" text-anchor="start">見つけるもの</text>
+<text x="816" y="640" font-size="22" font-weight="600" fill="#17232e" text-anchor="start">人がしない順番や値の異常</text>
+</svg>

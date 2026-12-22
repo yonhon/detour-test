@@ -8,19 +8,27 @@ A test tool that finds bugs in web apps by using them the way a person does. It 
 
 New users start with [docs/getting-started.md](docs/getting-started.md): what to prepare, a walk-through on field_plan, how to write the parts for your own app, and how to read the results.
 
+![How detour-test works](docs/images/how-it-works-light.en.svg)
+
+How `scenario` and `chaos` run, with field_plan as the example. In `chaos`, some steps are detours instead of Jev's choice. Jev is also given the app's description and the places found by looking around before the start. Each app writes its own judge, which can also look at the screen. A run can also end without reaching the goal, at the step limit or when it gets stuck, for example. Commands that do not call Jev need playwright-core too, except `compare`.
+
 ## What it does
 
 Testing the app:
 
 | Command | Jev | Finds |
 |---|---|---|
-| `scenario` | yes | Bugs deep along the path, and confusing UI. Sends Jev toward a goal and, deep along the path a person takes, catches failures the app reports on screen and anomalies. Counts whether it reached the goal, the steps, lostness and steps that did nothing |
+| `scenario` | yes | Anomalies deep along the path, and confusing UI. Sends Jev toward a goal and, deep along the path a person takes, catches failures the app reports on screen and anomalies. Counts whether it reached the goal, the steps, lostness and steps that did nothing |
 | `chaos` | yes | Anomalies after detours. Mixes detours (reload, undo then redo, open a dialog and cancel, random steps) into Jev's way to the goal, and checks them with checks that need no knowledge of the app |
 | `fuzz` | no | Anomalies from orders and values people do not use. Clicks random steps fast, without a goal, to search widely. Each anomaly found is shrunk to the steps it needs |
 | `replay --late` | no | Anomalies from response timing. On a recorded path, holds responses back or reorders them, so the races of a slow connection or a fast clicker happen every time |
 | `replay` | no | Repeats a recorded run with the same steps (to reproduce a finding, and to check after a fix) |
 
 The three app tests (`scenario`, `chaos`, `fuzz`) are ordered by how much disorder they mix into the way to a goal (none, some, all). The base is `scenario`, where Jev takes the path a person takes and goes deeper than random steps reach.
+
+![Three ways to test: scenario, chaos and fuzz](docs/images/three-ways-light.en.svg)
+
+A detour does not always change the path: a reload, for example, usually comes back to the same screen.
 
 Checking before a run (none of these calls Jev):
 
@@ -115,7 +123,7 @@ Once the parts are written, run the survey with `verify fit`, write goals and pa
 
 ## Goals and judges
 
-A goal is the text given to Jev (`text`), the input values (`values`), and a judge not shown to Jev (`reached(page)`, code that inspects the screen). It can also have steps that move to where the goal starts (`start(page)`). The reach rate, the steps, lostness and "done before reaching" all rest on the judge, so when the judge drifts from the goal's text, they all drift with it.
+A goal is the text given to Jev (`text`), the input values (`values`), and a judge not shown to Jev (`reached(page)`, code that inspects the screen or the saved data). It can also have steps that move to where the goal starts (`start(page)`). The reach rate, the steps, lostness and "done before reaching" all rest on the judge, so when the judge drifts from the goal's text, they all drift with it.
 
 ### Checking judges (`verify goals`)
 
@@ -248,6 +256,14 @@ Compares a new `scenario` or `chaos` record with a baseline, goal by goal. Use i
 - `--goals` and `--drivers` narrow what is compared. Old records are read with today's driver names, as in `replay`. A record that is not from `scenario` or `chaos` stops it with one line.
 
 ## Checking response timing (`replay --late`)
+
+For example, take a screen that fills in the usual quantity, 100, when you choose an item:
+
+1. You choose an item, and the app asks the server for its quantity.
+2. Before the response arrives, you type 120 as the quantity.
+3. The response arrives late and silently overwrites your 120 with 100.
+
+When responses are fast this does not happen, so ordinary testing rarely finds it. `replay --late` holds the response and hands it over after the typing, so this order happens every time.
 
 Checks for anomalies when the app's responses arrive later than a person's next action, at human speed or on a slow connection. A Jev run waits for the screen to settle after each step, and Jev takes time to think, so responses always arrive before the next step. Running Jev alone does not find this kind of anomaly.
 
