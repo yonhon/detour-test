@@ -449,7 +449,7 @@ Runs with look-around (the default in apps with `resets: true`) and runs without
 
 #### How to estimate (for your own app)
 
-- **Time per step**: most of the time is waiting after each step until its requests have finished and the screen has not changed for 0.75 seconds. Jev takes less than a second to think. Time is roughly "runs × goals × steps × 1–2 seconds" on an app that responds at once (longer by the wait for responses on others), plus reopening and the look-around for each run.
+- **Time per step**: most of the time is waiting after each step until its requests have finished and the screen has not changed for 0.75 seconds. Jev takes less than a second to think. Time is roughly "runs × goals × steps × 1–2 seconds" on an app that responds at once (longer by the wait for responses on others), plus reopening and the look-around for each run. In an app where each run has data of its own, `--jobs 4` does four runs at the same time (README, "Usage").
 - **Jev cost**: Jev answers 2 questions per step (the action and the target). The input tokens per question depend on the size of the screen. Cost is roughly "Jev's steps × 2 × cost per question". Use the `Jev: …` line at the end to see the cost per run on your app, and estimate from that.
 - **Time for `replay --late`**: about a minute per path (it runs twice without holding responses and tries each form, so one path is run many times). The time depends on the number of paths, not the number of runs in the record.
 - **What depends on the app**: in an app that does not talk to a server, `replay --late` has almost no steps to try. In an app without undo keys, the undo then redo check does not work. In an app without a data copy (`snapshot`), the data checks do not work.
@@ -465,12 +465,12 @@ Guides for changing the runs:
 | Command | Jev | What it does | Main options |
 |---|---|---|---|
 | `verify fit` | no | Survey (whether the tool fits the app) | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
-| `verify goals` | no | Checks the goal judges | `--goals g1,g2` |
+| `verify goals` | no | Checks the goal judges | `--goals g1,g2` `--jobs 1` |
 | `verify faults` | no | Sensitivity of the anomaly checks (on an app with planted faults) | `--faults` |
-| `scenario` | with `jev` | Goes straight toward the goal (Jev; with `--drivers jev,random`, random steps too for comparison). Counts how it gets lost, and catches failures the app reports (`failed`) | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` `--resume <record.json>` |
-| `chaos` | yes | Mixes detours into Jev's way to the goal, and checks for anomalies | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` `--resume <record.json>` |
+| `scenario` | with `jev` | Goes straight toward the goal (Jev; with `--drivers jev,random`, random steps too for comparison). Counts how it gets lost, and catches failures the app reports (`failed`) | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` `--jobs 1` `--resume <record.json>` |
+| `chaos` | yes | Mixes detours into Jev's way to the goal, and checks for anomalies | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` `--jobs 1` `--resume <record.json>` |
 | `fuzz` | no | Clicks fast without a goal to search for anomalies (a fast stage, then a normal stage). Records each segment; anomalies are shrunk and sorted into also at human speed, when responses are late, or only when fast | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
-| `replay` | no | Replays a record | `<record.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
+| `replay` | no | Replays a record | `<record.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` `--jobs 1` |
 | `compare` | no | Compares a new record with a baseline, by goal and milestone | `<baseline.json> <new.json>` `--goals` `--drivers` |
 | `replay --late` | no | Checks response timing (on the record's paths) | `<record.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
 

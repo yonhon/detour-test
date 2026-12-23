@@ -6,6 +6,7 @@
 import { goalIdsOf, openFor } from "./app.mjs";
 import { launchFor } from "./browser.mjs";
 import { judgeFindings, judgeReport } from "./judge-check.mjs";
+import { jobsOf, runPool } from "./pool.mjs";
 import { settle } from "./screen.mjs";
 import { milestoneState } from "./milestones.mjs";
 import { t } from "./i18n.mjs";
@@ -47,13 +48,13 @@ async function observe(app, browser, goal, script) {
   }
 }
 
-// 判定を確かめる。args は src/args.mjs の parseArgs の形（--goals）。返すのは目的ごとの結果（src/judge-check.mjs の形）
+// 判定を確かめる。args は src/args.mjs の parseArgs の形（--goals、--jobs）。返すのは目的ごとの結果（src/judge-check.mjs の形）
 export async function runGoalCheck(app, args) {
   const goalIds = goalIdsOf(app, args.goals);
   const browser = await launchFor(app);
-  const results = [];
+  let results;
   try {
-    for (const goalId of goalIds) {
+    results = await runPool(goalIds, jobsOf(args), async (goalId) => {
       const goal = app.goals[goalId];
       if (!goal.checks) {
         throw new Error(t("goalCheck.noChecks", { goal: goalId }));
@@ -68,10 +69,10 @@ export async function runGoalCheck(app, args) {
       }
       const names = (goal.milestones ?? []).map((m) => m.name);
       const result = { goal: goalId, start, reach, misses, ...(names.length ? { milestones: { names, start: reachMarks.start, reach: reachMarks.end, misses: missMarks } } : {}) };
-      results.push(result);
       const n = judgeFindings([result]).length;
       console.log(`${goalId}: ${n === 0 ? "ok" : t("common.findings", { n })}`);
-    }
+      return result;
+    });
   } finally {
     await browser.close();
   }

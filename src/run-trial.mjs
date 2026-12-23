@@ -11,6 +11,7 @@
 //   （src/browser.mjs の slowNetwork）。裏の読み込みが入れた値を書き換える形（src/act.mjs の入れた値の確かめ）は、
 //   次の手が読み込みの返る前に行われたときだけ起きる。手のあとに画面が落ち着くのを待つので、Jev の流れで起こすには、
 //   遅れを数秒にする必要がある（2026-12-13、Grocy の Consume で、1 秒の遅れでは起きなかった）
+//   --jobs は、同時に流す回の数（既定 1。src/pool.mjs）。結果を変えないので、記録の options には残さない
 //   jev か detour を流すときだけ、環境変数 TYPESAFE_API_KEY が要る
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +24,7 @@ import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
 import { newMemo } from "./explore.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
+import { jobsOf, runPool } from "./pool.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
 import { planOf, runKey } from "./resume.mjs";
 import { closeCalls, compareTable, failedReport, milestoneTable, summaryLine, tally } from "./report.mjs";
@@ -237,18 +239,24 @@ export async function runTrial(app, args, { out, kept = [] }) {
     for (const goalId of goalIds.filter((id) => todo.some((r) => r.goal === id))) {
       const key = app.goals[goalId].start ?? null;
       if (!looked.has(key)) {
-        looked.set(key, await lookAround(app, browser, app.goals[goalId], { log: (line) => console.log(`${goalId}: ${line}`) }));
+        looked.set(key, await lookAround(app, browser, app.goals[goalId], { log: (line) => console.log(`${goalId}: ${line}`), jobs: jobsOf(args) }));
       }
     }
   }
   const info = await appInfo(app);
   // 回ごとに版を読み直す（src/app.mjs の versionWatch）
   const versionChanged = versionWatch(app, info.version);
-  const results = [...kept];
+  // 版の変わり目。同時に流しているときは、変わったときに流れていた回のどれにも印を付ける
+  const changes = [];
+  let results = [...kept];
+  const finished = new Array(todo.length);
   // Jev に断られて止めたときの文。記録を書いたあとに出す（道具の誤りではないので、スタックは出さない）
   let stopped = null;
+  // 断られたら新しい回は始めず、流れている回は終わりまで流す
+  let rejected = null;
   try {
-    for (const { driver, goal: goalId, run } of todo) {
+    await runPool(todo, jobsOf(args), async ({ driver, goal: goalId, run }, index) => {
+      const seen = changes.length;
       let r;
       try {
         r = await solve(browser, goalId, run, driver, jev);
@@ -258,20 +266,27 @@ export async function runTrial(app, args, { out, kept = [] }) {
       }
       const change = await versionChanged();
       if (change) {
-        r.versionChanged = change;
+        changes.push(change);
       }
-      results.push(r);
+      if (changes.length > seen) {
+        r.versionChanged = { before: changes[seen].before, after: changes.at(-1).after };
+      }
+      // 記録は、終わった順ではなく、流す並びの順に置く
+      finished[index] = r;
+      results = [...kept, ...finished.filter(Boolean)];
       save(results);
       console.log(summaryLine(r));
       if (change) {
         console.log(t("app.versionChanged", change));
       }
       if (r.result === "jev:rejected") {
-        // 402 はクレジット切れ。キーや頼みの形の誤りとは、直し方が違う
-        const status = r.steps.at(-1)?.status;
-        stopped = status === 402 ? t("trial.creditsStop", { done: results.length - 1, command: DRIVERS.includes("chaos") ? "chaos" : "scenario", file }) : t("trial.rejectedStop");
-        break;
+        rejected ??= r;
       }
+    }, { stop: () => rejected !== null });
+    if (rejected) {
+      // 402 はクレジット切れ。キーや頼みの形の誤りとは、直し方が違う
+      const done = results.filter((r) => r.result !== "jev:rejected").length;
+      stopped = rejected.steps.at(-1)?.status === 402 ? t("trial.creditsStop", { done, command: DRIVERS.includes("chaos") ? "chaos" : "scenario", file }) : t("trial.rejectedStop");
     }
   } finally {
     console.log(tally(results));

@@ -6,6 +6,7 @@ export const en = {
   "cli.command": ({ choices }) => `Choose a command: ${choices.join(", ")} (detour scenario --app <app.mjs>)`,
   "cli.unknownArgs": ({ name, unknown, known }) => `${name} does not take ${unknown.join(", ")} (it takes ${known.join(", ")})`,
   "cli.drivers": ({ bad }) => `scenario --drivers takes jev or random, not ${bad.join(", ")} (for detours use chaos)`,
+  "cli.jobs": "--jobs takes a whole number of 1 or more (how many runs go at the same time)",
   "cli.recordToReplay": "Pass the record to replay (runs/*.json)",
   "cli.recordForPaths": "Pass the record whose paths to use (runs/*.json)",
   "cli.compareTwo": "compare takes two records (runs/*.json): the baseline, then the new one",

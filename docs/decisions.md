@@ -29,6 +29,11 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 - **jev-lint, Jev runs and mutation testing stay out of CI.** The first two need the TypeSafe key, which is not stored on GitHub; mutation testing takes long and is run when a calculation file changes. (2026-12-17)
 - **A test with nothing to check where it runs passes instead of skipping** (the `trials/` test in `test/index.test.mjs`), so `skipped 0` keeps meaning that no browser test was skipped. (2026-12-17)
 
+## Speed and waiting
+
+- **`scenario`, `chaos` and `replay` wait for the requests a step started, not for a longer fixed time.** Watching only the screen for 750 milliseconds waits too long on an app that responds at once and not long enough on a slow one that shows nothing meanwhile. When the requests are done and the screen has not changed, the second wait before choosing the next step is skipped; on field_plan it never saw a change in 113 steps and took half the time. The 750 milliseconds stay. `fuzz` and `replay --late` do not wait for requests, because acting before the response is what they try. (2026-12-23)
+- **Runs go one at a time unless `--jobs` says otherwise.** The tool cannot tell whether an app's runs share data, and runs that change each other's data give wrong results without an error. The number is not kept in the record's `options`, as it does not change the results: on field_plan, 28 replayed runs gave the same screens with one job and four. (2026-12-23)
+
 ## TypeSafe and what is sent
 
 - **Each user runs Jev with their own key and contract.** Distributing a public tool used this way is not explicitly forbidden by TypeSafe's Master Customer Agreement, and tools of the same shape (jev-lint and others) are public. TypeSafe was not asked; if TypeSafe states a different view, follow it. (2026-12-16)

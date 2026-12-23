@@ -108,7 +108,7 @@ async function runCommand({ run, args, file, appFile, resume }) {
       console.log(t("trial.resumeNothing", { file }));
     } else {
       mkdirSync(out, { recursive: true });
-      await runTrial(app, resumeArgs(resume.options, resume.lookAround), { out, kept: resume.kept });
+      await runTrial(app, { ...resumeArgs(resume.options, resume.lookAround), ...("jobs" in args ? { jobs: args.jobs } : {}) }, { out, kept: resume.kept });
     }
   } else if (run === "scenario" || run === "chaos") {
     mkdirSync(out, { recursive: true });

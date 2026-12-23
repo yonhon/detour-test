@@ -4,6 +4,7 @@
 //   --goals、--only（回の番号）、--drivers で、再生する回を絞る（既定は全部）
 //   --fault は、不具合を仕込む差分の不具合。記録した回と同じものを渡す
 //   --latency は、通信の遅れ（ミリ秒）。既定は、記録した回の遅れ
+//   --jobs は、同時に再生する回の数（既定 1）
 //   --force は、始めの画面の形（数字と ID を伏せた画面のハッシュ）が記録と違っても再生する
 // 寄り道つきの回（detour）は、寄り道の確かめ（src/detour.mjs）も同じ手順でくり返し、指摘の種類を記録と比べる。
 // 別のアプリの記録は再生しない。アプリの版が記録と違えば知らせる。
@@ -12,6 +13,7 @@ import { perform } from "./act.mjs";
 import { appInfo, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
+import { jobsOf, runPool } from "./pool.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { appMismatch, choiceOf, currentDrivers, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
 import { trackRequests } from "./requests.mjs";
@@ -110,32 +112,33 @@ export async function runReplay(app, args, file) {
   );
   const browser = await launchFor(app);
     const info = await appInfo(app);
-  const replayed = [];
+  let replayed;
   let same = 0;
   try {
-    for (const run of records) {
+    const results = await runPool(records, jobsOf(args), async (run) => {
       const mismatch = appMismatch(run, info);
         if (mismatch?.skip) {
           console.log(`${t("replay.head", { driver: run.driver, goal: run.goal, run: run.run })}: ${mismatch.skip}`);
-          continue;
+          return null;
         }
         if (mismatch?.warn) {
           console.log(`${t("replay.head", { driver: run.driver, goal: run.goal, run: run.run })}: ${mismatch.warn}`);
         }
         if (!hasActs(run)) {
         console.log(`${t("replay.head", { driver: run.driver, goal: run.goal, run: run.run })}: ${t("replay.noActs")}`);
-        continue;
+        return null;
       }
       if (run.carried && !run.startData) {
         console.log(`${t("replay.head", { driver: run.driver, goal: run.goal ?? "-", run: run.run })}: ${t("replay.carried")}`);
       }
       const r = await replay(app, args, browser, run);
-      replayed.push({ ...run, result: r.result ?? "tool-error", findings: r.findings, milestones: r.milestones });
       console.log(replayLine(run, r));
       if (reproduced(run, r)) {
         same += 1;
       }
-    }
+      return { ...run, result: r.result ?? "tool-error", findings: r.findings, milestones: r.milestones };
+    });
+    replayed = results.filter(Boolean);
   } finally {
     await browser.close();
   }

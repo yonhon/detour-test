@@ -52,21 +52,21 @@ test("使えない引数で止めたとき、コマンドごとに使える引�
     return "no error";
   };
   assert.equal(known("verify fit --app a"), "verify fit では使わない引数です: --nope（使えるのは --runs、--steps、--seed、--checks）");
-  assert.equal(known("verify goals --app a"), "verify goals では使わない引数です: --nope（使えるのは --goals）");
+  assert.equal(known("verify goals --app a"), "verify goals では使わない引数です: --nope（使えるのは --goals、--jobs）");
   assert.equal(known("verify faults --app a"), "verify faults では使わない引数です: --nope（使えるのは --faults）");
   assert.equal(
     known("scenario --app a"),
-    "scenario では使わない引数です: --nope（使えるのは --drivers、--goals、--steps、--runs、--baseline-runs、--seed、--latency、--look-around、--no-look-around、--resume）"
+    "scenario では使わない引数です: --nope（使えるのは --drivers、--goals、--steps、--runs、--baseline-runs、--seed、--latency、--look-around、--no-look-around、--jobs、--resume）"
   );
   assert.equal(
     known("chaos --app a"),
-    "chaos では使わない引数です: --nope（使えるのは --goals、--steps、--runs、--seed、--detour-rate、--fault、--latency、--look-around、--no-look-around、--resume）"
+    "chaos では使わない引数です: --nope（使えるのは --goals、--steps、--runs、--seed、--detour-rate、--fault、--latency、--look-around、--no-look-around、--jobs、--resume）"
   );
   assert.equal(
     known("fuzz --app a"),
     "fuzz では使わない引数です: --nope（使えるのは --minutes、--steps、--settled-minutes、--settled-steps、--segment、--fast-segment、--fast-wait、--seed、--quiet、--detour-rate、--shrink、--carry）"
   );
-  assert.equal(known("replay --app a r.json"), "replay では使わない引数です: --nope（使えるのは --goals、--only、--drivers、--fault、--latency、--force）");
+  assert.equal(known("replay --app a r.json"), "replay では使わない引数です: --nope（使えるのは --goals、--only、--drivers、--fault、--latency、--force、--jobs）");
   assert.equal(known("replay --app a r.json --late"), "replay --late では使わない引数です: --nope（使えるのは --goals、--only、--drivers、--forms、--all、--each）");
 });
 
@@ -106,10 +106,18 @@ test("compare は記録を 2 つ取り、--app は要らない。--goals と --d
   assert.equal(r("replay --app x a.json b.json").file, "a.json", "replay は 1 つ目の記録だけを使う");
 });
 
-test("--resume は記録を 1 つ取り、ほかの引数は受け付けない（引数は記録から取る）", () => {
+test("--resume は記録を 1 つ取り、--jobs のほかの引数は受け付けない（引数は記録から取る）", () => {
+  assert.deepEqual(r("scenario --app x --resume runs/a.json --jobs 4").args, { app: "x", resume: undefined, jobs: "4" });
   assert.deepEqual(r("scenario --app x --resume runs/a.json"), { run: "scenario", args: { app: "x", resume: undefined }, file: "runs/a.json" });
   assert.deepEqual(r("chaos --app x --resume runs/a.json"), { run: "chaos", args: { app: "x", resume: undefined }, file: "runs/a.json" });
-  assert.throws(() => r("scenario --app x --resume runs/a.json --runs 3 --goals g1"), (e) => e instanceof UsageError && e.message === "--resume は、引数を記録から取るので、ほかの引数は渡せません: --runs、--goals");
+  assert.throws(() => r("scenario --app x --resume runs/a.json --runs 3 --goals g1"), (e) => e instanceof UsageError && e.message === "--resume は、引数を記録から取るので、--jobs のほかの引数は渡せません: --runs、--goals");
   assert.throws(() => r("scenario --app x --resume"), (e) => e instanceof UsageError && e.message === "続きを流す記録（runs/*.json）を渡してください（--resume runs/<記録>.json）");
   assert.throws(() => r("fuzz --app x --resume runs/a.json"), (e) => e instanceof UsageError && /fuzz では使わない引数です: --resume/.test(e.message));
+});
+
+test("--jobs は 1 以上の整数だけを受け付ける", () => {
+  for (const good of ["4", "12"]) assert.equal(r(`scenario --app x --jobs ${good}`).args.jobs, good);
+  for (const bad of ["--jobs 0", "--jobs 1.5", "--jobs many", "--jobs"]) {
+    assert.throws(() => r(`replay --app x a.json ${bad}`), (e) => e instanceof UsageError && /--jobs は 1 以上の整数/.test(e.message), bad);
+  }
 });

@@ -447,7 +447,7 @@ field_plan が、変えたものごとに何を流しているかは、field_pla
 
 #### 数え方（自分のアプリで見積もる）
 
-- **1 手の時間**: 手のたびに、通信が終わって画面が 0.75 秒変わらなくなるまで待つのが時間のほとんどです。Jev が考えるのは 1 秒もかかりません。時間はおおよそ、すぐに返事を返すアプリで「回数 × 目的の数 × 手数 × 1〜2 秒」（ほかのアプリでは、返事を待つ分だけ長くなります）に、回ごとの開き直しと見回しが足されます。
+- **1 手の時間**: 手のたびに、通信が終わって画面が 0.75 秒変わらなくなるまで待つのが時間のほとんどです。Jev が考えるのは 1 秒もかかりません。時間はおおよそ、すぐに返事を返すアプリで「回数 × 目的の数 × 手数 × 1〜2 秒」（ほかのアプリでは、返事を待つ分だけ長くなります）に、回ごとの開き直しと見回しが足されます。回ごとに別のデータを使うアプリなら、`--jobs 4` で 4 回ずつ同時に流せます（README の「動かし方」）。
 - **Jev の費用**: Jev は 1 手で 2 問（操作と対象）答えます。1 問の入力のトークンは、画面の大きさで決まります。費用はおおよそ「Jev の手の数 × 2 × 1 問の費用」です。最後に出る `Jev: …` の行で、自分のアプリの 1 回あたりを確かめて見積もります。
 - **`replay --late` の時間**: 道筋 1 つで 1 分ほど（返事を止めずに 2 回流し、形ごとに試すので、道筋 1 つを何回も流します）。かかる時間は、記録の回数ではなく道筋の数で決まります。
 - **アプリによって変わること**: サーバーとやりとりしないアプリでは、`replay --late` に試せる手がほとんどありません。元に戻すキーのないアプリでは、元に戻してやり直す確かめが動きません。データの写し（`snapshot`）がないアプリでは、データの確かめが動きません。
@@ -463,12 +463,12 @@ field_plan が、変えたものごとに何を流しているかは、field_pla
 | コマンド | Jev | 中身 | 主なオプション |
 |---|---|---|---|
 | `verify fit` | 呼ばない | 下見（道具がアプリに合っているか） | `--runs 5` `--steps 15` `--seed 1` `--checks 30` |
-| `verify goals` | 呼ばない | 目的の判定の確かめ | `--goals g1,g2` |
+| `verify goals` | 呼ばない | 目的の判定の確かめ | `--goals g1,g2` `--jobs 1` |
 | `verify faults` | 呼ばない | 異常の確かめの感度（不具合を仕込んだアプリで） | `--faults` |
-| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev。`--drivers jev,random` で、比べる相手のでたらめも）。迷い方を数え、アプリが知らせた失敗（`failed`）を拾う | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` `--resume <記録.json>` |
-| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` `--resume <記録.json>` |
+| `scenario` | `jev` のとき | 目的に向かって、まっすぐ進む（Jev。`--drivers jev,random` で、比べる相手のでたらめも）。迷い方を数え、アプリが知らせた失敗（`failed`）を拾う | `--drivers jev,random` `--goals` `--runs 1` `--baseline-runs` `--steps 15` `--seed 1` `--latency` `--no-look-around` `--jobs 1` `--resume <記録.json>` |
+| `chaos` | 呼ぶ | 目的に向かう Jev の途中に寄り道を混ぜ、壊れないかを見る | `--goals` `--runs 1` `--steps 15` `--seed 1` `--detour-rate 0.3` `--fault` `--latency` `--no-look-around` `--jobs 1` `--resume <記録.json>` |
 | `fuzz` | 呼ばない | 目的を持たずに速く押し続けて異常を探す（速い段のあと、ふつうの段）。区切りごとに記録し、異常は手を縮めて、人の速さでも出るか、返事が遅れると出るか、速いときだけかに分ける | `--minutes 10` `--steps` `--settled-minutes 2` `--settled-steps` `--fast-segment 200` `--fast-wait 50` `--segment 40` `--seed 1` `--quiet 200` `--detour-rate 0.2` `--carry 1` `--shrink 20` |
-| `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` |
+| `replay` | 呼ばない | 記録の再生 | `<記録.json>` `--goals` `--only` `--drivers` `--fault` `--force` `--latency` `--jobs 1` |
 | `compare` | 呼ばない | 新しい記録と基準の記録を、目的と目印ごとに比べる | `<基準.json> <新規.json>` `--goals` `--drivers` |
 | `replay --late` | 呼ばない | 返事の時期の確かめ（記録の道筋で） | `<記録.json>` `--forms late-response,reversed,double-action,navigate-away,lagged` `--goals` `--only` `--drivers` `--all` `--each` |
 

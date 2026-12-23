@@ -10,6 +10,7 @@
 import { perform } from "./act.mjs";
 import { openFor, snapshotOf } from "./app.mjs";
 import { diffSnapshots } from "./invariants.mjs";
+import { runPool } from "./pool.mjs";
 import { actOf, choiceOf } from "./replay.mjs";
 import { trackRequests } from "./requests.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
@@ -54,8 +55,9 @@ export function placeMemory(start) {
 }
 
 // 見回し。goal の始めの画面で、押せる部品（NAV_ROLES）を 1 つずつ新しい文脈で押し、別の場所へ移る部品を返す。
-// 返すのは [{ reachedBy, screen }]（screen は移った先の画面。placeMemory の add に渡す）。log は 1 行ずつの知らせ
-export async function lookAround(app, browser, goal, { log = () => {} } = {}) {
+// 返すのは [{ reachedBy, screen }]（screen は移った先の画面。placeMemory の add に渡す）。log は 1 行ずつの知らせ、
+// jobs は同時に押す部品の数
+export async function lookAround(app, browser, goal, { log = () => {}, jobs = 1 } = {}) {
   const first = await openFor(app, browser, goal);
   let start;
   let candidates;
@@ -66,29 +68,30 @@ export async function lookAround(app, browser, goal, { log = () => {} } = {}) {
     await first.context.close();
   }
   const base = controlsOf(start);
-  const found = [];
-  for (const element of candidates) {
+  const found = await runPool(candidates, jobs, async (element) => {
     const act = actOf({ op: "tap", target: { element } }, start.elements);
     const { context, page } = await openFor(app, browser, goal);
     trackRequests(page);
     try {
       const screen = await screenForChoice(page);
       const choice = choiceOf(act, screen.elements);
-      if (!choice) continue;
+      if (!choice) return null;
       const before = await snapshotOf(app, page);
       const outcome = await perform(page, screen, choice);
       const after = await settle(page);
       const data = await snapshotOf(app, page);
       const moved = outcome === "ok" && !after.modal && (before === null || data === null || diffSnapshots(before, data) === null) && similarity(base, controlsOf(after)) < SIMILAR;
       if (moved) {
-        found.push({ reachedBy: `on the start screen, tap ${controlKey(element)}`, screen: after });
+        return { reachedBy: `on the start screen, tap ${controlKey(element)}`, screen: after };
       }
     } catch (error) {
       log(t("places.tapFailed", { control: controlKey(element), reason: error.message.split("\n")[0] }));
     } finally {
       await context.close();
     }
-  }
-  log(t("places.summary", { tapped: candidates.length, found: found.length }));
-  return { start, found };
+    return null;
+  });
+  const places = found.filter(Boolean);
+  log(t("places.summary", { tapped: candidates.length, found: places.length }));
+  return { start, found: places };
 }

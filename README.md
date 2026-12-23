@@ -71,14 +71,14 @@ The other commands do not call Jev, and the tool sends nothing out. Every comman
 There is one command, `detour`; the first word picks what to do. Pass the app's parts (`app.mjs`) with `--app` (`compare` reads only records and needs none). Records and screenshots go to `runs/` next to that `app.mjs`.
 
 ```
-npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs N]
-npx detour chaos          --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--detour-rate 0.3] [--fault NAME]
-npx detour scenario       --app tests/detour/app.mjs --resume tests/detour/runs/<record>.json
+npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs N] [--jobs 1]
+npx detour chaos          --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--detour-rate 0.3] [--fault NAME] [--jobs 1]
+npx detour scenario       --app tests/detour/app.mjs --resume tests/detour/runs/<record>.json [--jobs 1]
 npx detour fuzz           --app tests/detour/app.mjs [--minutes 10] [--settled-minutes 2] [--seed 1] [--shrink 20]
 npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<record>.json --late [--forms late-response,reversed] [--all] [--each]
-npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<record>.json [--goals g2] [--only 1] [--drivers jev] [--fault NAME] [--force]
+npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<record>.json [--goals g2] [--only 1] [--drivers jev] [--fault NAME] [--force] [--jobs 1]
 npx detour verify fit     --app tests/detour/app.mjs [--runs 5] [--steps 15] [--seed 1] [--checks 30]
-npx detour verify goals   --app tests/detour/app.mjs [--goals g1,g2]
+npx detour verify goals   --app tests/detour/app.mjs [--goals g1,g2] [--jobs 1]
 npx detour verify faults  --app tests/detour/app.mjs [--faults reload-data,undo-wrong]
 npx detour compare        tests/detour/runs/<baseline>.json tests/detour/runs/<new>.json [--goals g1,g2] [--drivers jev]
 ```
@@ -87,6 +87,7 @@ npx detour compare        tests/detour/runs/<baseline>.json tests/detour/runs/<n
 - An option the command does not use stops it with a list of the ones it takes.
 - `detour --help` (or `-h`) lists the commands. With no arguments the same list goes to standard error. A mistake in the command line (an unknown command or option, no `--app`, no app at that path) stops with one line and exit code 2; an error in the app's parts or during a run shows its stack.
 - When there are anomalies or judge findings, `fuzz`, `replay --late`, `verify goals` and `verify faults` exit with code 1 (so they can go in an end-to-end test; see field_plan's `tests/e2e/fuzz.test.mjs`).
+- `--jobs N` (`scenario`, `chaos`, `replay`, `verify goals`; 1 by default) does N runs at the same time, each in a browser context of its own; the look-around uses it too. The steps shown to Jev and the order of the record do not change. Use it only when `fresh` gives every run data of its own: in an app whose runs share a server or a database, they would change each other's data. When Jev refuses a request (out of credits, for example), no new run starts and the ones under way finish. `fuzz` and `replay --late` depend on timing and always go one at a time.
 - `scenario`, `chaos` and `replay` wait after each step until the requests the step started have finished and the screen has not changed for 750 milliseconds, for at most 8 seconds. A step whose requests had not finished by then is marked `pending` in the record; an address that runs out the wait twice in a run (polling, a response that never ends) is no longer waited for in that run. Images, fonts and event streams are not waited for, and a delay that is not a request (a timer) cannot be seen. `fuzz` and `replay --late` do not wait for requests, because acting before the response is what they try.
 - `--latency` (milliseconds) adds delay to the network (`scenario`, `chaos`, `replay`; it is kept in the record, and a replay uses the same delay).
 
@@ -106,7 +107,7 @@ In `app.mjs`, export the app's parts as one object with `export default`. The ru
 | `name` | yes | The app's name. Kept in records, so a replay does not take another app's record by mistake |
 | `description` | yes | The app's description given to Jev (one sentence, in English) |
 | `goals` | yes | Goals (text, input values, the reached judge, the steps that check the judge). See "Goals and judges" below |
-| `fresh(browser, { fault, data })` | yes | Opens the first screen in a new context. Returns `{ context, page, watcher }`; create `watcher` with `watchPage(page)` right after creating the page. `data` is the data `fuzz` carries over (passed only when there is `dump`). If login is needed, do it here (keep passwords out of the repository) |
+| `fresh(browser, { fault, data })` | yes | Opens the first screen in a new context. Returns `{ context, page, watcher }`; create `watcher` with `watchPage(page)` right after creating the page. `data` is the data `fuzz` carries over (passed only when there is `dump`). If login is needed, do it here (keep passwords out of the repository). For `--jobs`, it must work when called several times at once, and give each run data of its own |
 | `ready(page, { timeout, soft })` | yes | Waits until the screen is complete. With `soft`, does not throw when the wait runs out (after a reload) |
 | `snapshot(page)` | no | A copy of the data (`{ table: rows }`, or `null` if unreadable). Without it, the data checks (whether reload, undo or cancel change data) are skipped, and the summary says so |
 | `dump(page)` | no | Returns all the app's data as one string. With it, `fuzz` keeps going with the data from the end of the previous segment even after reopening (reaching anomalies that come from data piling up) |
@@ -207,7 +208,7 @@ Whether Jev with detours runs into a planted fault is seen with `chaos --fault N
 
 When a `scenario` or `chaos` run stops partway (Jev answered HTTP 402 because the TypeSafe credits ran out, for example), `--resume <record>` runs only what is left, with the options the record was run with. The finished runs are not run again, so their cost is not spent twice.
 
-- Each run in a record keeps the options it was run with (`options`: drivers, goals, steps, runs, seed, detour rate, fault, latency) and whether it looked around. `--resume` builds the same order of runs from them, so no other options can be given with it. Records written by 0.2.1 and earlier have no `options` and cannot be resumed.
+- Each run in a record keeps the options it was run with (`options`: drivers, goals, steps, runs, seed, detour rate, fault, latency) and whether it looked around. `--resume` builds the same order of runs from them, so no other options than `--jobs` can be given with it. Records written by 0.2.1 and earlier have no `options` and cannot be resumed.
 - It runs again the runs stopped by trouble on Jev's side (`jev:kind`) and the runs not yet run. Other runs (including ones that did not reach, and tool errors) are kept from the record.
 - Use the same command as the record (`chaos` for a `chaos` record). Random choices come from the seed, the run number and the goal, so resumed runs make the same random choices as an uninterrupted run would have. The look-around before starting is done again, for the goals that have runs left.
 - It writes a new record with the kept runs and the new ones. The old record stays.
@@ -322,6 +323,7 @@ node patterns/check.mjs date,range   # only the chosen pages
 - `src/run-trial.mjs` and `src/resume.mjs` (`scenario`, `chaos`, and resuming them), `src/run-explore.mjs` and `src/explore.mjs` (`fuzz`), `src/run-replay.mjs` and `src/replay.mjs` (`replay`), `src/run-compare.mjs` (`compare`), `src/run-timing.mjs` and `src/timing.mjs` (`replay --late`), `src/run-survey.mjs` and `src/survey.mjs` (`verify fit`), `src/run-goal-check.mjs` and `src/judge-check.mjs` (`verify goals`), `src/run-fault-check.mjs` and `src/fault-check.mjs` (`verify faults`): the commands' runners, and the parts that count and summarise.
 - `src/screen.mjs`: reads the screen as a table of elements (role, name, state, possible actions), the screen's text, and notices (status / alert / log). If a dialog is open, only inside it. Reads inside iframes too. Before steps are chosen, drops elements that cannot be pressed (under an overlay, invisible). Also makes the screen hash.
 - `src/decide.mjs`, `src/jev.mjs`: ask Jev in two parts (first the action or a final answer done, failed or blocked; then its target, or `none`). The prompts are in English.
+- `src/requests.mjs`: counts the requests a step started, so that the tool can wait for them. `src/pool.mjs`: does runs at the same time (`--jobs`).
 - `src/act.mjs`: performs steps (press, type one character at a time, select, Escape, Enter, back and forward).
 - `src/places.mjs`: the look-around before starting.
 - `src/milestones.mjs`: checks milestones.

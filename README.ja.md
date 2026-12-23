@@ -71,14 +71,14 @@ field_plan（畑の計画と作業の記録のアプリ）は、一番上に `pa
 コマンドは `detour` 1 つで、最初の語ですることを選ぶ。試すアプリの部品（`app.mjs`）を `--app` で渡す（`compare` は記録だけを読むので要らない）。記録とスクリーンショットは、その `app.mjs` の隣の `runs/` に置く。
 
 ```
-npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs 回数]
-npx detour chaos          --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--detour-rate 0.3] [--fault 名前]
-npx detour scenario       --app tests/detour/app.mjs --resume tests/detour/runs/<記録>.json
+npx detour scenario       --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--no-look-around] [--drivers jev,random] [--baseline-runs 回数] [--jobs 1]
+npx detour chaos          --app tests/detour/app.mjs [--goals g1,g2] [--runs 1] [--steps 15] [--seed 1] [--detour-rate 0.3] [--fault 名前] [--jobs 1]
+npx detour scenario       --app tests/detour/app.mjs --resume tests/detour/runs/<記録>.json [--jobs 1]
 npx detour fuzz           --app tests/detour/app.mjs [--minutes 10] [--settled-minutes 2] [--seed 1] [--shrink 20]
 npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<記録>.json --late [--forms late-response,reversed] [--all] [--each]
-npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force]
+npx detour replay         --app tests/detour/app.mjs tests/detour/runs/<記録>.json [--goals g2] [--only 1] [--drivers jev] [--fault 名前] [--force] [--jobs 1]
 npx detour verify fit     --app tests/detour/app.mjs [--runs 5] [--steps 15] [--seed 1] [--checks 30]
-npx detour verify goals   --app tests/detour/app.mjs [--goals g1,g2]
+npx detour verify goals   --app tests/detour/app.mjs [--goals g1,g2] [--jobs 1]
 npx detour verify faults  --app tests/detour/app.mjs [--faults reload-data,undo-wrong]
 npx detour compare        tests/detour/runs/<基準>.json tests/detour/runs/<新規>.json [--goals g1,g2] [--drivers jev]
 ```
@@ -87,6 +87,7 @@ npx detour compare        tests/detour/runs/<基準>.json tests/detour/runs/<新
 - コマンドで使わない引数を渡すと、使えるものを挙げて止まる。
 - `detour --help`（か `-h`）で、コマンドの一覧を出す。引数なしでも、同じ一覧を標準エラーに出す。コマンドの行の誤り（知らないコマンドや引数、`--app` がない、そのパスにアプリがない）は、1 行の文と終了コード 2 で止まる。アプリの部品の誤りや、流している途中の例外は、スタックを出す。
 - 異常か判定の指摘があれば、`fuzz`・`replay --late`・`verify goals`・`verify faults` は終了コード 1 で終わる（通しテストに入れられる。field_plan の `tests/e2e/fuzz.test.mjs`）。
+- `--jobs N`（`scenario`・`chaos`・`replay`・`verify goals`。既定は 1）は、N 回を、それぞれ別のブラウザーの文脈で同時に流す。始める前の見回しにも使う。Jev に見せるものと記録の並びは変わらない。`fresh` が回ごとに別のデータを用意するアプリだけで使う（サーバーや DB を共有するアプリでは、回どうしがデータを書き換え合う）。Jev に断られたとき（クレジット切れなど）は、新しい回を始めず、流れている回を終えてから止まる。`fuzz` と `replay --late` は時間の具合で結果が変わるので、いつも 1 つずつ流す。
 - `scenario`・`chaos`・`replay` は、手のたびに、その手で始まった通信が終わり、画面が 750 ミリ秒変わらなくなるまで待つ（長くて 8 秒）。それまでに通信が終わらなかった手には、記録に `pending` を付ける。1 回の中で 2 度待ち切れた宛先（定期の問い合わせ、終わらない返事）は、その回ではもう待たない。画像・フォント・イベントの流れ（EventSource）は待たず、通信によらない遅れ（タイマー）は分からない。`fuzz` と `replay --late` は、返事の前に次の手を行うことを試すので、通信を待たない。
 - `--latency`（ミリ秒）で、通信に遅れを入れる（`scenario`・`chaos`・`replay`。記録に残し、再生も同じ遅れで流す）。
 
@@ -106,7 +107,7 @@ npx detour compare        tests/detour/runs/<基準>.json tests/detour/runs/<新
 | `name` | 要る | アプリの名前。記録に残し、再生で別のアプリの記録を取り違えないようにする |
 | `description` | 要る | Jev に渡すアプリの説明（1 文、英語） |
 | `goals` | 要る | 目的（文、入力の値、届いたかの判定、判定を確かめる手順）。下の「目的と判定」 |
-| `fresh(browser, { fault, data })` | 要る | 新しい文脈で、始めの画面を開く。返すのは `{ context, page, watcher }`。`watcher` はページを作った直後に `watchPage(page)` で作る。`data` は `fuzz` が持ち越すデータ（`dump` があるときだけ渡る）。ログインが要るなら、ここで行う（パスワードはリポジトリーに置かない） |
+| `fresh(browser, { fault, data })` | 要る | 新しい文脈で、始めの画面を開く。返すのは `{ context, page, watcher }`。`watcher` はページを作った直後に `watchPage(page)` で作る。`data` は `fuzz` が持ち越すデータ（`dump` があるときだけ渡る）。ログインが要るなら、ここで行う（パスワードはリポジトリーに置かない）。`--jobs` を使うなら、同時に呼ばれても動き、回ごとに別のデータになるように作る |
 | `ready(page, { timeout, soft })` | 要る | 画面が出そろうまで待つ。`soft` なら、待ち切れても投げない（読み直しのあと） |
 | `snapshot(page)` | なくてよい | データの写し（`{ 表: 行の並び }`、読めなければ `null`）。ないと、データの確かめ（読み直し・元に戻す・キャンセルでデータが変わらないか）をせず、まとめにそう出す |
 | `dump(page)` | なくてよい | アプリのデータを丸ごと 1 つの文字列で返す。あると `fuzz` は、区切りで開き直しても前の区切りの終わりのデータで続ける（データが積み重なって起きる異常に届く） |
@@ -207,7 +208,7 @@ field_plan では、アプリのソースに差分を当てず、部品が配る
 
 `scenario`・`chaos` が途中で止まったとき（TypeSafe のクレジットが切れて、Jev が HTTP 402 を返したときなど）、`--resume <記録>` で、記録を流したときの引数のまま、残りだけを流す。終わった回は流し直さないので、費用を二重に使わない。
 
-- 記録の回は、流したときの引数（`options`: 動かし手、目的、手数、回数、種、寄り道の割合、仕込む不具合、通信の遅れ）と、見回したかを持つ。`--resume` はそこから同じ回の並びを作るので、ほかの引数は渡せない。0.2.1 までの記録は `options` を持たないので、続きを流せない。
+- 記録の回は、流したときの引数（`options`: 動かし手、目的、手数、回数、種、寄り道の割合、仕込む不具合、通信の遅れ）と、見回したかを持つ。`--resume` はそこから同じ回の並びを作るので、`--jobs` のほかの引数は渡せない。0.2.1 までの記録は `options` を持たないので、続きを流せない。
 - 流し直すのは、Jev の都合で止まった回（`jev:種類`）と、まだ流していない回。ほかの回（届かなかった回、道具の誤りの回も）は、記録から残す。
 - コマンドは、記録と同じものを使う（`chaos` の記録なら `chaos`）。でたらめの手は、種と回の番号と目的から決まるので、続きの回も、止まらずに流したときと同じでたらめの手を選ぶ。始める前の見回しは、残りの回がある目的について、もう 1 度行う。
 - 残した回と新しい回を、新しい記録に書く。前の記録はそのまま残る。
@@ -322,6 +323,7 @@ node patterns/check.mjs date,range   # 選んだページだけ
 - `src/run-trial.mjs` と `src/resume.mjs`（`scenario`、`chaos` と、その続き）、`src/run-explore.mjs` と `src/explore.mjs`（`fuzz`）、`src/run-replay.mjs` と `src/replay.mjs`（`replay`）、`src/run-compare.mjs`（`compare`）、`src/run-timing.mjs` と `src/timing.mjs`（`replay --late`）、`src/run-survey.mjs` と `src/survey.mjs`（`verify fit`）、`src/run-goal-check.mjs` と `src/judge-check.mjs`（`verify goals`）、`src/run-fault-check.mjs` と `src/fault-check.mjs`（`verify faults`）: コマンドの本体と、数えてまとめる部品。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。iframe の中も読む。手を選ぶ前に、押せない部品（覆いの下、見えない部品）を候補から外す。画面のハッシュも作る。
 - `src/decide.mjs`、`src/jev.mjs`: Jev に 2 段で尋ねる（1 問目は操作と終わりの答え done・failed・blocked、2 問目はその対象と `none`）。問いの文は英語。
+- `src/requests.mjs`: 手で始まった通信を数え、終わるのを待てるようにする。`src/pool.mjs`: 回を同時に流す（`--jobs`）。
 - `src/act.mjs`: 手（押す、1 文字ずつ打つ、選ぶ、Escape、Enter、戻る・進む）を行う。
 - `src/places.mjs`: 始める前の見回し。
 - `src/milestones.mjs`: 途中の目印を調べる。

@@ -15,12 +15,12 @@ export const VERIFY = { fit: "survey", goals: "check-goals", faults: "check-faul
 // コマンドごとに受け付ける引数（--app は全部）
 const KNOWN = {
   survey: ["runs", "steps", "seed", "checks"],
-  "check-goals": ["goals"],
+  "check-goals": ["goals", "jobs"],
   "check-faults": ["faults"],
-  scenario: ["drivers", "goals", "steps", "runs", "baseline-runs", "seed", "latency", "look-around", "no-look-around", "resume"],
-  chaos: ["goals", "steps", "runs", "seed", "detour-rate", "fault", "latency", "look-around", "no-look-around", "resume"],
+  scenario: ["drivers", "goals", "steps", "runs", "baseline-runs", "seed", "latency", "look-around", "no-look-around", "jobs", "resume"],
+  chaos: ["goals", "steps", "runs", "seed", "detour-rate", "fault", "latency", "look-around", "no-look-around", "jobs", "resume"],
   fuzz: ["minutes", "steps", "settled-minutes", "settled-steps", "segment", "fast-segment", "fast-wait", "seed", "quiet", "detour-rate", "shrink", "carry"],
-  replay: ["goals", "only", "drivers", "fault", "latency", "force"],
+  replay: ["goals", "only", "drivers", "fault", "latency", "force", "jobs"],
   timing: ["goals", "only", "drivers", "forms", "all", "each"],
   compare: ["goals", "drivers"],
 };
@@ -63,10 +63,14 @@ export function route(argv, parse) {
     const name = command === "verify" ? `verify ${sub}` : run === "timing" ? "replay --late" : command;
     throw new UsageError(t("cli.unknownArgs", { name, unknown: unknown.map((k) => `--${k}`), known: KNOWN[run].map((k) => `--${k}`) }));
   }
-  // 止まった試しの続き（--resume <記録.json>。受け付けるのは scenario と chaos だけ。KNOWN）。引数は記録から取るので、ほかの引数は
-  // 受け付けない（src/resume.mjs）
+  // 同時に流す回の数
+  if ("jobs" in args && !/^[1-9]\d*$/.test(args.jobs)) {
+    throw new UsageError(t("cli.jobs"));
+  }
+  // 止まった試しの続き（--resume <記録.json>。受け付けるのは scenario と chaos だけ。KNOWN）。引数は記録から取るので、結果を変えない
+  // --jobs のほかは受け付けない（src/resume.mjs）
   if ("resume" in args) {
-    const others = Object.keys(args).filter((key) => key !== "app" && key !== "resume");
+    const others = Object.keys(args).filter((key) => !["app", "resume", "jobs"].includes(key));
     if (others.length) {
       throw new UsageError(t("cli.resumeAlone", { others: others.map((k) => `--${k}`) }));
     }
