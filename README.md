@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) [![test](https://github.com/yonhon/detour-test/actions/workflows/test.yml/badge.svg)](https://github.com/yonhon/detour-test/actions/workflows/test.yml)
 
-Version 0.3.0.
+Version 0.4.0.
 
 A test tool that finds bugs in web apps by using them the way a person does. It shows an AI user (TypeSafe's Jev) only the screen and sends it toward a goal, catches failures deep along the path, and counts how it gets lost to measure how hard the UI is to follow. A goal-less fuzzer that clicks fast (`fuzz`) and a check that shifts when the app's responses arrive (`replay --late`) look for anomalies that come from orders and speeds people do not usually use. Each anomaly found is shrunk to the steps it needs, then sorted by whether it also happens at human speed.
 
