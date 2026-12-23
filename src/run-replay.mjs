@@ -14,7 +14,8 @@ import { launchFor, slowNetwork } from "./browser.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
 import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
 import { appMismatch, choiceOf, currentDrivers, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
-import { screenForChoice, settle } from "./screen.mjs";
+import { trackRequests } from "./requests.mjs";
+import { screenAfter, settle } from "./screen.mjs";
 import { milestoneTracker } from "./milestones.mjs";
 import { milestoneTable } from "./report.mjs";
 import { t } from "./i18n.mjs";
@@ -24,6 +25,7 @@ async function replay(app, args, browser, run) {
   const { context, page, watcher } = await openFor(app, browser, goal, { fault: args.fault, data: run.startData });
   // 記録した回と同じ通信の遅れで流す（--latency で変えられる）
   await slowNetwork(page, Number(args.latency ?? run.latency ?? 0));
+  trackRequests(page);
   // 寄り道つきの回（detour と、広く探す回の確かめる区切り）は、寄り道の確かめもくり返す
   const checking = run.driver === "chaos" || run.steps.some((step) => step.detour);
   const findings = [];
@@ -50,7 +52,7 @@ async function replay(app, args, browser, run) {
     for (const recorded of run.steps.filter(replayable)) {
       collect(recorded.step - 1, watcher.drain());
       // 記録したときと同じく、マウスを隅へよけてから読む（マウスが載ると出る部品で、要素の表が変わる）
-      screen = await screenForChoice(page);
+      screen = await screenAfter(page, screen);
       const choice = recorded.act ? choiceOf(recorded.act, screen.elements) : null;
       if (recorded.act && !choice) {
         const { role, name, ordinal } = recorded.act;

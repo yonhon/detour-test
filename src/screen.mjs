@@ -6,6 +6,7 @@
 // ここでは、読み上げの木にあるものは全部渡す。e2e-inc/e2e（Apache-2.0）の @e2e-dev/decision の作りに倣った。
 // 画面のハッシュ（パスと木から作る）で、操作しても画面が変わらなかったことと、同じ画面に戻ったことを見る。
 import { createHash } from "node:crypto";
+import { gaveUp, isTracked, lastRequestAt, requestsIdle } from "./requests.mjs";
 
 // 操作できる役割と、その役割でできる操作。type と submit は、目的に入れる値があるときだけ候補になる
 export const INTERACTIVE = {
@@ -412,8 +413,11 @@ async function withFrames(root, tree, level = 0) {
 
 // 画面が落ち着くまで待ってから読む。quiet ミリ秒のあいだ画面のハッシュが変わらなければ落ち着いたとみる。timeout までに
 // 落ち着かなければ、そのときの画面を settled: false で返す（動き続ける画面もあるので、止めずに記録に残す）。
-// 読み込みの途中で少し止まる画面（要素 25 個のまま 2 秒近く止まってから 84 個になった画面があった）は、これでは
-// 見分けられない。最初の画面は、部品の ready が、アプリごとの「出そろった」印を待つ
+// 通信を数えているページ（src/requests.mjs の trackRequests）では、手のあとに始まった通信が終わり、それからも quiet ミリ秒
+// 変わらないのを待つ。timeout までに終わらなければ、画面が落ち着いていれば settled: true に、pending: true を付けて返す。
+// 数えていないページで、読み込みの途中で少し止まる画面（要素 25 個のまま 2 秒近く止まってから 84 個になった画面があった）は、
+// これでは見分けられない。通信によらない遅れ（タイマーなど）も同じ。最初の画面は、部品の ready が、アプリごとの「出そろった」
+// 印を待つ
 export async function settle(page, { quiet = 750, interval = 250, timeout = 8000 } = {}) {
   const started = Date.now();
   let screen = await readScreen(page);
@@ -424,9 +428,13 @@ export async function settle(page, { quiet = 750, interval = 250, timeout = 8000
     if (next.hash !== screen.hash) {
       screen = next;
       since = Date.now();
-    } else if (Date.now() - since >= quiet) {
+    } else if (Date.now() - Math.max(since, lastRequestAt(page)) >= quiet) {
       return { ...next, settled: true };
     }
+  }
+  if (isTracked(page) && Date.now() - since >= quiet) {
+    gaveUp(page, Date.now() - quiet);
+    return { ...screen, settled: true, pending: true };
   }
   return { ...screen, settled: false };
 }
@@ -719,6 +727,19 @@ async function rest(page) {
 export async function screenForChoice(page, options) {
   await rest(page);
   return hitTest(await settle(page, options));
+}
+
+// 直前に落ち着いた画面（last。settle か、この関数の返り）のあとの、手を選ぶ前の画面。マウスをよけて 1 回読み、画面が同じで
+// 通信も終わっていれば、もう 1 度は待たない（field_plan の 113 手で、2 度目の待ちの間に画面が変わったことはなかった。
+// 1 手 1.7 秒のうち 0.8 秒を占めていた。2026-12-23）。違えば screenForChoice と同じく待つ。通信を数えていないページでは、
+// 返事が届いたか分からないので、いつも待つ
+export async function screenAfter(page, last) {
+  await rest(page);
+  const screen = await readScreen(page);
+  if (last.settled && !last.pending && screen.hash === last.hash && requestsIdle(page)) {
+    return hitTest({ ...screen, settled: true });
+  }
+  return hitTest(await settle(page));
 }
 
 // 落ち着くのを待たずに、いまの画面を 1 回だけ読んで、押せるかを付ける（src/run-explore.mjs の速い区切り）。マウスは

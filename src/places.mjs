@@ -11,6 +11,7 @@ import { perform } from "./act.mjs";
 import { openFor, snapshotOf } from "./app.mjs";
 import { diffSnapshots } from "./invariants.mjs";
 import { actOf, choiceOf } from "./replay.mjs";
+import { trackRequests } from "./requests.mjs";
 import { screenForChoice, settle } from "./screen.mjs";
 import { t } from "./i18n.mjs";
 
@@ -69,6 +70,7 @@ export async function lookAround(app, browser, goal, { log = () => {} } = {}) {
   for (const element of candidates) {
     const act = actOf({ op: "tap", target: { element } }, start.elements);
     const { context, page } = await openFor(app, browser, goal);
+    trackRequests(page);
     try {
       const screen = await screenForChoice(page);
       const choice = choiceOf(act, screen.elements);

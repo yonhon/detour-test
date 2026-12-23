@@ -87,6 +87,7 @@ npx detour compare        tests/detour/runs/<baseline>.json tests/detour/runs/<n
 - An option the command does not use stops it with a list of the ones it takes.
 - `detour --help` (or `-h`) lists the commands. With no arguments the same list goes to standard error. A mistake in the command line (an unknown command or option, no `--app`, no app at that path) stops with one line and exit code 2; an error in the app's parts or during a run shows its stack.
 - When there are anomalies or judge findings, `fuzz`, `replay --late`, `verify goals` and `verify faults` exit with code 1 (so they can go in an end-to-end test; see field_plan's `tests/e2e/fuzz.test.mjs`).
+- `scenario`, `chaos` and `replay` wait after each step until the requests the step started have finished and the screen has not changed for 750 milliseconds, for at most 8 seconds. A step whose requests had not finished by then is marked `pending` in the record; an address that runs out the wait twice in a run (polling, a response that never ends) is no longer waited for in that run. Images, fonts and event streams are not waited for, and a delay that is not a request (a timer) cannot be seen. `fuzz` and `replay --late` do not wait for requests, because acting before the response is what they try.
 - `--latency` (milliseconds) adds delay to the network (`scenario`, `chaos`, `replay`; it is kept in the record, and a replay uses the same delay).
 
 ### Output language
@@ -265,7 +266,7 @@ For example, take a screen that fills in the usual quantity, 100, when you choos
 
 When responses are fast this does not happen, so ordinary testing rarely finds it. `replay --late` holds the response and hands it over after the typing, so this order happens every time.
 
-Checks for anomalies when the app's responses arrive later than a person's next action, at human speed or on a slow connection. A Jev run waits for the screen to settle after each step, and Jev takes time to think, so responses always arrive before the next step. Running Jev alone does not find this kind of anomaly.
+Checks for anomalies when the app's responses arrive later than a person's next action, at human speed or on a slow connection. A Jev run waits after each step for the responses and for the screen to settle, so responses arrive before the next step (unless they take longer than 8 seconds). Running Jev alone does not find this kind of anomaly.
 
 - Borrows the steps of the reaching runs in a record as paths (`--all` also takes runs that did not reach). Does not call Jev. Runs with detours and the fast segments of `fuzz` are not used. Of runs with the same path, only the first is run (`--each` runs each).
 - Holding responses: for xhr and fetch requests to the app's origin (and `apiOrigins`), the tool sends the request to the server, keeps the response, and hands it to the browser at a chosen time. The server receives requests in order; only when responses reach the browser is delayed. Loading the page and scripts is not held.

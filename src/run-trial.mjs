@@ -28,7 +28,8 @@ import { planOf, runKey } from "./resume.mjs";
 import { closeCalls, compareTable, failedReport, milestoneTable, summaryLine, tally } from "./report.mjs";
 import { milestoneTracker } from "./milestones.mjs";
 import { lookAround, placeMemory } from "./places.mjs";
-import { screenForChoice, settle } from "./screen.mjs";
+import { trackRequests } from "./requests.mjs";
+import { screenAfter, settle } from "./screen.mjs";
 import { t } from "./i18n.mjs";
 
 const STUCK = 5;
@@ -68,6 +69,7 @@ export async function runTrial(app, args, { out, kept = [] }) {
     const { context, page, watcher } = await openFor(app, browser, goal, { fault: FAULT });
     const latency = Number(args.latency ?? 0);
     await slowNetwork(page, latency);
+    trackRequests(page);
     const random = randomOf(SEED * 1000 + run * 100 + goalSeed(goalId));
     const steps = [];
     const history = [];
@@ -109,8 +111,8 @@ export async function runTrial(app, args, { out, kept = [] }) {
           result = "reached";
           break;
         }
-        // 吹き出しや覆いの後ろの部品と、見えない部品を、候補から外す（src/screen.mjs の screenForChoice）
-        screen = await screenForChoice(page);
+        // 吹き出しや覆いの後ろの部品と、見えない部品を、候補から外す（src/screen.mjs の screenAfter）
+        screen = await screenAfter(page, screen);
         const space = actionSpace(screen, goal.values);
         const flat = flatActions(space);
         const blocked = screen.elements.filter((element) => element.covered || element.invisible).length;
@@ -183,7 +185,7 @@ export async function runTrial(app, args, { out, kept = [] }) {
         // 何が変わったか（出た知らせ、開いた窓、新しい部品）を書く（src/decide.mjs の changeNote）
         const note = outcome !== "ok" ? `could not do it (${outcome})` : changeNote(shown, screen);
         history.push({ action: actionText(choice), result: note });
-        steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }) });
+        steps.push({ ...record, outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(screen.settled ? {} : { unsettled: true }), ...(screen.pending ? { pending: true } : {}) });
         if (same >= STUCK || Math.max(...visits.values()) >= STUCK) {
           result = "stuck";
           break;

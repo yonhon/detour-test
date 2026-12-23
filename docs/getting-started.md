@@ -449,7 +449,7 @@ Runs with look-around (the default in apps with `resets: true`) and runs without
 
 #### How to estimate (for your own app)
 
-- **Time per step**: most of the time is waiting after each step until the screen has not changed for 0.75 seconds. Jev takes 1–3 seconds to think. Time is roughly "runs × goals × steps × 3–4 seconds", plus reopening and the look-around for each run.
+- **Time per step**: most of the time is waiting after each step until its requests have finished and the screen has not changed for 0.75 seconds. Jev takes less than a second to think. Time is roughly "runs × goals × steps × 1–2 seconds" on an app that responds at once (longer by the wait for responses on others), plus reopening and the look-around for each run.
 - **Jev cost**: Jev answers 2 questions per step (the action and the target). The input tokens per question depend on the size of the screen. Cost is roughly "Jev's steps × 2 × cost per question". Use the `Jev: …` line at the end to see the cost per run on your app, and estimate from that.
 - **Time for `replay --late`**: about a minute per path (it runs twice without holding responses and tries each form, so one path is run many times). The time depends on the number of paths, not the number of runs in the record.
 - **What depends on the app**: in an app that does not talk to a server, `replay --late` has almost no steps to try. In an app without undo keys, the undo then redo check does not work. In an app without a data copy (`snapshot`), the data checks do not work.

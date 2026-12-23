@@ -1,5 +1,6 @@
 // 手を行う部品。src/run-trial.mjs（Jev・でたらめ・寄り道つき）、src/run-replay.mjs（記録の再生）、src/run-survey.mjs（下見）で使う。
 import { report, sameInput } from "./invariants.mjs";
+import { startAction } from "./requests.mjs";
 import { clearNotes, locate } from "./screen.mjs";
 import { t } from "./i18n.mjs";
 
@@ -61,6 +62,7 @@ export async function perform(page, screen, choice, { typed, fast = false } = {}
   const limit = fast ? 1000 : 5000;
   // 前の手のあとの通知（ブラウザーの窓、新しいタブ）は、この手を選ぶ画面までで Jev に渡した
   clearNotes(page);
+  startAction(page);
   if (choice.op === "escape" || choice.op === "enter") {
     await page.keyboard.press(choice.op === "escape" ? "Escape" : "Enter");
     return "ok";
