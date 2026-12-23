@@ -1,7 +1,7 @@
 // 回を同時に流すとき（--jobs）の、試しの本体（src/run-trial.mjs）のテスト。でたらめの動かし手で作り物の画面を流す（Jev は
 // 呼ばない）。Chrome を起動するので、playwright-core か Chrome が見つからなければ飛ばす
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -23,7 +23,16 @@ before(async () => {
     skip = `ブラウザーを起動できない: ${error.message.split("\n")[0]}`;
   }
 });
-after(() => browser?.close());
+// 記録とスクリーンショットを置く一時フォルダー。終わったら消す
+const outs = [];
+const newOut = () => {
+  outs.push(mkdtempSync(join(tmpdir(), "detour-jobs-")));
+  return outs.at(-1);
+};
+after(async () => {
+  await browser?.close();
+  for (const out of outs) rmSync(out, { recursive: true, force: true });
+});
 
 // open は、いま開いている文脈の数の記録。version は版を返す関数
 function fixture(version) {
@@ -59,10 +68,10 @@ test("同時に流しても、記録の並びと回ごとの手は、1 つずつ
   }
   const args = { drivers: "random", runs: "2", steps: "3" };
   const one = fixture(() => "v1");
-  const single = await runTrial(one.app, args, { out: mkdtempSync(join(tmpdir(), "detour-jobs-")) });
+  const single = await runTrial(one.app, args, { out: newOut() });
   assert.equal(one.open.most, 1);
   const many = fixture(() => "v1");
-  const out = mkdtempSync(join(tmpdir(), "detour-jobs-"));
+  const out = newOut();
   const parallel = await runTrial(many.app, { ...args, jobs: "3" }, { out });
   assert.equal(many.open.most, 3);
   assert.deepEqual(names(parallel), ["g1#1", "g2#1", "g1#2", "g2#2"]);
@@ -81,7 +90,7 @@ test("途中で版が変わったら、そのとき流れていた回のどれ�
   // 始めに 1 度読み、回が終わるたびに読む。はじめに終わった回で版が変わる
   let reads = 0;
   const { app } = fixture(() => ((reads += 1) === 1 ? "v1" : "v2"));
-  const runs = await runTrial(app, { drivers: "random", runs: "2", steps: "2", jobs: "2" }, { out: mkdtempSync(join(tmpdir(), "detour-jobs-")) });
+  const runs = await runTrial(app, { drivers: "random", runs: "2", steps: "2", jobs: "2" }, { out: newOut() });
   const marked = runs.filter((r) => r.versionChanged);
   assert.deepEqual(names(marked), ["g1#1", "g2#1"]);
   assert.ok(marked.every((r) => r.versionChanged.before === "v1" && r.versionChanged.after === "v2"));
