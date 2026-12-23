@@ -170,10 +170,15 @@ export function operationQuestion(goal, space, history) {
   return { task: framed("Choose the next operation.", goal, NEXT_ACTION, history), options };
 }
 
-// 対象の問い。上限を超えるときは、木の順に前から並べ、残りの数を返す
+// 対象の問い。上限を超えるときは、選ぶ欄の項目（option）を後ろから落とし、残りの数を返す。木の順に前から取ると、項目の多い
+// 欄がいくつもある窓で、終わりにある「保存する」が落ちる。項目を全部落としても超えるときは、木の順に前から取る
 export function targetQuestion(goal, space, op, history) {
   const list = space.targets[op];
-  const shown = list.slice(0, MAX_OPTIONS - 1);
+  const over = Math.max(0, list.length - (MAX_OPTIONS - 1));
+  const optionAt = list.flatMap((target, i) => (target.element.role === "option" ? [i] : []));
+  const dropped = new Set(over > 0 ? optionAt.slice(-over) : []);
+  const kept = list.filter((_, i) => !dropped.has(i));
+  const shown = kept.slice(0, MAX_OPTIONS - 1);
   const options = Object.fromEntries(shown.map((target) => [target.key, target.text]));
   options[NONE] = "No offered target fits the goal.";
   return {

@@ -58,10 +58,41 @@ test("選ぶ欄（<select>）に入れる手は、値と同じ表示か、値で
   }
 });
 
-// <optgroup> の中の項目は木に出ないが、getByRole("option") は数える（2026-12-20、field_plan の g5）
+// <optgroup> の中の項目は Playwright の木に出ないが、getByRole("option") は数える（2026-12-20、field_plan の g5）
 const GROUPED = (target) => `<!DOCTYPE html><select aria-label="Target"><optgroup label="Area A">${target}<option>Bed 2</option></optgroup></select>
 <select id="a" aria-label="Crop of this planting"><option>None</option><option>Bean</option></select>
 <select id="b" aria-label="Crop to add"><option>None</option><option>Bean</option></select>`;
+
+test("<optgroup> の中の項目も読み、押すとその項目を選ぶ。見出しか項目が隠れているものは出さず、押せないものは操作を持たない", async (t) => {
+  if (skip) {
+    t.skip(skip);
+    return;
+  }
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const page1 = `<select id="s" aria-label="Target"><option>None</option><optgroup label="A"><option>Bed: "1"</option><option hidden>Gone</option></optgroup>
+<optgroup label="B" disabled><option>Bed 2</option></optgroup><optgroup label="C" hidden><option>Bed 3</option></optgroup><option>Last</option></select><button>Save</button>`;
+    const check = async (root) => {
+      const screen = await screenForChoice(page);
+      const options = screen.elements.filter((e) => e.role === "option");
+      assert.deepEqual(options.map((e) => [e.name, e.operations.length > 0, Boolean(e.selected)]), [["None", true, true], ['Bed: "1"', true, false], ["Bed 2", false, false], ["Last", true, false]]);
+      assert.equal(await perform(page, screen, { op: "tap", target: { element: options[1] } }), "ok");
+      assert.equal(await root.locator("#s").inputValue(), 'Bed: "1"');
+    };
+    await page.setContent(`<!DOCTYPE html>${page1}`);
+    await check(page);
+    // モーダルの窓の中（後ろの欄は読まない）と、iframe の中
+    await page.setContent(`<!DOCTYPE html><select aria-label="Behind"><optgroup label="Z"><option>Z1</option></optgroup></select><dialog>${page1}</dialog>`);
+    await page.evaluate(() => document.querySelector("dialog").showModal());
+    await check(page);
+    await page.setContent(`<!DOCTYPE html><iframe srcdoc='${page1.replaceAll("'", "&#39;")}'></iframe>`);
+    await page.frameLocator("iframe").locator("#s").waitFor();
+    await check(page.frameLocator("iframe"));
+  } finally {
+    await context.close();
+  }
+});
 
 test("木に出ない部品をページが数えて順番がずれても、同じ名前の別の部品に当てない。名前で指し直し、指せなければ tool-miss", async (t) => {
   if (skip) {
@@ -71,8 +102,14 @@ test("木に出ない部品をページが数えて順番がずれても、同�
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
+    // 見出しの中の項目を木に入れられなかったときの形にする（項目を外し、順番を振り直す）
+    const withoutGrouped = (screen, count) => {
+      let nth = -1;
+      const options = screen.elements.filter((e) => e.role === "option").slice(count).map((e) => ({ ...e, nth: (nth += 1) }));
+      return { ...screen, elements: [...screen.elements.filter((e) => e.role !== "option"), ...options] };
+    };
     const tapSecondBean = async () => {
-      const screen = await readScreen(page);
+      const screen = withoutGrouped(await readScreen(page), 2);
       const beans = screen.elements.filter((e) => e.role === "option" && e.name === "Bean");
       assert.equal(beans.length, 2);
       assert.equal(screen.elements.some((e) => e.name === "Bed 2"), false);

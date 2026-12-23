@@ -190,14 +190,14 @@ document.getElementById("save").onclick = () => { ${say("chosen ? 'Saved ' + cho
   },
   {
     id: "select-optgroup",
-    name: "<optgroup> の中の項目（木に出ないが、Playwright は option として数える）のあとの、同じ名前の項目が 2 つある <select>（2026-12-20、field_plan の入力の窓）",
+    name: "<optgroup> の中の項目（Playwright の木には出ないので、道具が木に入れる）と、そのあとの、同じ名前の項目が 2 つある <select>（2026-12-20・23、field_plan の入力の窓）",
     pages: {
-      "/": `<!DOCTYPE html><select aria-label="Target"><optgroup label="Area A"><option>Bed 1</option><option>Bed 2</option></optgroup></select>
+      "/": `<!DOCTYPE html><select id="t" aria-label="Target"><optgroup label="Area A"><option>Bed 1</option><option>Bed 2</option></optgroup></select>
 <select id="a" aria-label="Crop of this planting"><option>None</option><option>Bean</option></select>
 <select id="b" aria-label="Crop to add"><option>None</option><option>Bean</option></select>
-<button onclick="${say("'Saved ' + document.getElementById('a').value + ' ' + document.getElementById('b').value")}">Save</button>${STATUS}`,
+<button onclick="${say("'Saved ' + ['t', 'a', 'b'].map((id) => document.getElementById(id).value).join(' ')")}">Save</button>${STATUS}`,
     },
-    steps: [{ op: "tap", role: "option", name: "Bean", ordinal: 1 }, { op: "tap", role: "button", name: "Save" }, { status: "Saved None Bean" }],
+    steps: [{ op: "tap", role: "option", name: "Bed 2" }, { op: "tap", role: "option", name: "Bean", ordinal: 1 }, { op: "tap", role: "button", name: "Save" }, { status: "Saved Bed 2 None Bean" }],
   },
   {
     id: "select-under-modal",

@@ -1,7 +1,7 @@
 // 読み上げの木を、要素の表・画面の文・通知に分けられるかのテスト。木は Playwright の ariaSnapshot の形を手で書いたもの
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyHits, parseLine, parseTree, screenHash } from "../src/screen.mjs";
+import { applyHits, insertOptions, parseLine, parseTree, screenHash } from "../src/screen.mjs";
 
 const TREE = [
   '- heading "Budget" [level=1]',
@@ -280,4 +280,17 @@ test("placeholder のある入力の値は、子の text から読む", () => {
   // 値のない欄の次の行は、画面の文のまま
   assert.equal(elements[1].value, undefined);
   assert.equal(pageText, "Below");
+});
+
+test("選ぶ欄の項目を、木のその欄の下に並べ直す。見出しのない欄は変えず、欄の数が合わなければ何も入れない", () => {
+  const tree = ['- list:', '  - combobox "A":', '    - option "none" [selected]', '  - button "Go"', '- combobox "B":', '  - option "k"', '- combobox "C"'].join("\n");
+  const list = [{ name: "none", selected: false, disabled: false }, { name: 'x "1" \\', selected: true, disabled: true }, { name: "", selected: false, disabled: false }];
+  const out = insertOptions(tree, [list, null, [list[1]]]);
+  assert.equal(
+    out,
+    ['- list:', '  - combobox "A":', '    - option "none"', '    - option "x \\"1\\" \\\\" [disabled] [selected]', "    - option", '  - button "Go"', '- combobox "B":', '  - option "k"', '- combobox "C":', '  - option "x \\"1\\" \\\\" [disabled] [selected]'].join("\n"),
+  );
+  assert.equal(parseLine(out.split("\n")[3]).name, 'x "1" \\');
+  assert.equal(insertOptions(tree, [list, null]), tree);
+  assert.equal(insertOptions(tree, [[], null, null]), tree);
 });

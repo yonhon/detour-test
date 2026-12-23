@@ -141,3 +141,17 @@ test("行の文字を、対象の文と手の文に出す", () => {
   assert.deepEqual(space.targets.tap.map((t) => t.text), ['[e1] link "Track", in row "Mop the floor"', '[e2] link "Track", in row "Take out the trash"']);
   assert.equal(actionText({ op: "tap", target: space.targets.tap[1] }), 'tap [e2] link "Track" in row "Take out the trash"');
 });
+
+test("対象が上限を超えたら、選ぶ欄の項目を後ろから落とし、終わりのボタンは残す", () => {
+  const target = (role, i) => ({ key: `${role}${i}`, element: { index: `${role}${i}`, role, name: "" }, text: `${role}${i}` });
+  const tap = [target("button", 0), ...Array.from({ length: 300 }, (_, i) => target("option", i)), target("button", 1)];
+  const q = targetQuestion({ text: "g" }, { targets: { tap } }, "tap", []);
+  const keys = Object.keys(q.options);
+  assert.equal(keys.length, 255);
+  assert.equal(q.omitted, 48);
+  assert.deepEqual([keys[0], keys[1], keys[252], keys[253], keys[254]], ["button0", "option0", "option251", "button1", NONE]);
+  // 上限ちょうどなら、何も落とさない
+  const all = targetQuestion({ text: "g" }, { targets: { tap: tap.slice(48) } }, "tap", []);
+  assert.equal(Object.keys(all.options).length, 255);
+  assert.equal(all.omitted, 0);
+});

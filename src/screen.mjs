@@ -338,7 +338,7 @@ export async function readScreen(page, retries = 2) {
   let tree;
   await markSummaries(page.locator("body"));
   try {
-    tree = await root.ariaSnapshot({ timeout: modal ? 2000 : 10000 });
+    tree = await withGroupedOptions(root, await root.ariaSnapshot({ timeout: modal ? 2000 : 10000 }));
   } catch (error) {
     // 窓を選んでから木を読むまでに窓が閉じると、ariaSnapshot は消えた窓を待ち続ける（2026-12-12、口座を作って窓が
     // 閉じる途中で 10 秒待って止まった）。窓のときは、読み直す
@@ -369,6 +369,58 @@ export function rootOf(root, frame) {
   return r;
 }
 
+// 閉じた <select> の <optgroup> の中の項目は、人には開けば見えるが、Playwright の木には出ない（getByRole("option") は数える）。
+// Jev は欄を押し続けるだけで選べなかった（2026-12-23、field_plan の g10 の「直す相手」）。見出しのある欄の項目をページから
+// 読み、木のその欄の下に、ページの順で並べ直す。見出しの文（label）は入れない（項目との対応を木で表せない）。
+// 木の選ぶ欄の数とページの数が合わなければ、どれがどれか分からないので差し込まない
+async function withGroupedOptions(root, tree) {
+  try {
+    if ((await root.locator("select optgroup").count()) === 0) {
+      return tree;
+    }
+    const lists = await root.getByRole("combobox").evaluateAll((els) =>
+      els.map((el) => {
+        if (el.tagName !== "SELECT" || !el.querySelector("optgroup")) return null;
+        const hidden = (node) => getComputedStyle(node).display === "none" || node.getAttribute("aria-hidden") === "true";
+        const groupOf = (option) => option.closest("optgroup");
+        return [...el.options]
+          .filter((option) => !hidden(option) && !(groupOf(option) && hidden(groupOf(option))))
+          .map((option) => ({
+            name: (option.getAttribute("aria-label")?.trim() || option.textContent).replace(/\s+/g, " ").trim(),
+            selected: option.selected,
+            disabled: option.disabled || Boolean(groupOf(option)?.disabled),
+          }));
+      }),
+    );
+    return insertOptions(tree, lists);
+  } catch {
+    return tree; // 読む途中で画面が変わった。項目なしで読むのを続ける（settle が読み直す）
+  }
+}
+
+// 木の combobox の行の下を、lists（欄の順。見出しのない欄は null）の項目で置き換える
+export function insertOptions(tree, lists) {
+  const lines = tree.split("\n");
+  const nodes = lines.map(parseLine);
+  const at = nodes.flatMap((node, i) => (node?.role === "combobox" ? [i] : []));
+  if (at.length !== lists.length) {
+    return tree;
+  }
+  for (let k = at.length - 1; k >= 0; k -= 1) {
+    const list = lists[k];
+    if (!list?.length) continue;
+    const i = at[k];
+    let end = i + 1;
+    while (end < lines.length && (!nodes[end] || nodes[end].depth > nodes[i].depth)) end += 1;
+    const indent = "  ".repeat(nodes[i].depth + 1);
+    const options = list.map(
+      ({ name, selected, disabled }) => `${indent}- option${name ? ` "${name.replace(/["\\]/g, "\\$&")}"` : ""}${disabled ? " [disabled]" : ""}${selected ? " [selected]" : ""}`,
+    );
+    lines.splice(i, end - i, lines[i].endsWith(":") ? lines[i] : `${lines[i]}:`, ...options);
+  }
+  return lines.join("\n");
+}
+
 // 読み上げの木（ariaSnapshot）は、iframe の中を読まず「- iframe」の 1 行だけを出す。Grocy の Add・Edit は iframe の
 // ダイアログで開き、中の欄とボタンが Jev に見えなかった（2026-12-13）。見える iframe を順に読み、その行の下に字下げして
 // 差し込む。木の iframe の行の数と、見える iframe の数が合わなければ、どれがどれか分からないので差し込まない。
@@ -393,7 +445,7 @@ async function withFrames(root, tree, level = 0) {
     let inner = null;
     await markSummaries(body);
     try {
-      const read = await withFrames(body, await body.ariaSnapshot({ timeout: 3000 }), level + 1);
+      const read = await withFrames(body, await withGroupedOptions(body, await body.ariaSnapshot({ timeout: 3000 })), level + 1);
       inner = read.tree;
       unread += read.unread;
     } catch {
@@ -440,8 +492,8 @@ export async function settle(page, { quiet = 750, interval = 250, timeout = 8000
 }
 
 // 画面（readScreen の返り）の要素を指す。指せなければ、指し方の誤り（道具の誤り）として null
-// getByRole(role).nth(nth) は、木に出ない部品も数えることがある（<optgroup> の中の項目は、木に出ないが option として
-// 数える）。そのときは nth がずれ、同じ名前の別の部品に当たっても名前の確かめを通ってしまう（2026-12-20、field_plan の g5。
+// getByRole(role).nth(nth) は、木に出ない部品も数えることがある（<optgroup> の中の項目。いまは withGroupedOptions が木に
+// 入れるが、入れられないことがある）。そのときは nth がずれ、同じ名前の別の部品に当たっても名前の確かめを通ってしまう（2026-12-20、field_plan の g5。
 // 入力の窓の「追加する作付の品目」の「別の菜」を選ぶ手が、前の「この作付の品目」の「別の菜」を選んでいた。前に「直す相手」
 // 「作業の種類」の optgroup の項目がある）。ページで数えた同じ役割の部品の数が木と違えば、役割と名前がちょうど合う部品の中の
 // 何番目かで指し直す。それも数が木と違えば、どれが木の部品か分からないので null（当て推量で押さない）
