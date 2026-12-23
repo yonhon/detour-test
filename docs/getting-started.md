@@ -269,7 +269,7 @@ field_plan's parts can plant 5 faults (an exception, data differing after reload
 
 ### 4.1 Check before starting
 
-- **Which app, account and data to run on**: every command really operates the app, and random steps and detours also press delete buttons, so data changes. `scenario` and `chaos` send the screen's content to Jev. Decide what to run on after reading chapter 8. field_plan's parts open the app with made-up data loaded again.
+- **Which app, account and data to run on**: every command really operates the app, and random steps and detours also press delete buttons, so data changes. `scenario` and `chaos` send the screen's content to Jev. Do not run it on a production environment or on data in actual use (chapter 8). field_plan's parts open the app with made-up data loaded again.
 - **Whether each run can start from the same state**: if a previous run's actions remain, runs cannot be compared or replayed. Decide how: reload seed data, use a new test account per run, restore the database, and so on. field_plan's parts load made-up data into the browser's storage on every open.
 - **Whether a reset fetches from outside every time**: in an app that fetches photos and the like from outside servers each time it builds demo data, rebuilding the app for every run puts load on those servers every time. Choose a way to reset that does not rebuild.
 - **Whether you can start it locally or similar**: it is opened many times, so run it locally or in a test environment.
@@ -605,10 +605,10 @@ For each run, it first runs twice without holding responses (the controls), and 
 
 ## 8. Decide before running
 
-Which app, account and data to run on is for the user to decide. The tool does not choose what is sent, and does not tell whether data is real. Things to weigh:
+**Do not run it on a production environment or on data in actual use.** Use it in a test environment or with a test account, filled with made-up data. The tool does not choose what is sent, does not tell whether data is real, and does not stop you from running it. Check and decide these before running:
 
-- **What is sent to Jev**: on every step, `scenario` and `chaos` send the screen's accessibility tree and text (including the data shown on screen and the values typed) to Jev (TypeSafe's service). Decide whether that may be sent against your agreements with the data's owners and your contract with TypeSafe. The other commands do not call Jev, and the tool sends nothing out.
-- **Data changes**: every command really operates the app. `fuzz`, the detours of `chaos`, the look-around and the survey also press delete buttons. To start each run from the same state, an environment where data can be loaded again (a demo, a test account, seed data) suits best.
+- **What is sent to Jev**: on every step, `scenario` and `chaos` send the screen's accessibility tree and text (including the data shown on screen and the values typed) to Jev (TypeSafe's service). When you use a copy of real data, too, decide whether it may be sent against your agreements with the data's owners and your contract with TypeSafe. The other commands do not call Jev, and the tool sends nothing out.
+- **Data changes**: every command except `compare`, including the `verify` checks, really operates the app. `fuzz`, the detours of `chaos`, the look-around and the survey also press delete buttons. The tool does not restore the data it changed. To start each run from the same state, an environment where data can be loaded again (a demo, a test account, seed data) suits best.
 - **Jev's key**: Jev is used with your own key and your contract with TypeSafe. Pass the key once, on the command line. Do not write it into a repository, a config file or a record.
 - Do not write passwords for apps that need login into the repository either.
 - Records (`runs/`) keep screen names and typed values. Look at their content before sharing them.

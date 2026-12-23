@@ -12,6 +12,15 @@ New users start with [docs/getting-started.md](docs/getting-started.md): what to
 
 How `scenario` and `chaos` run, with field_plan as the example. In `chaos`, some steps are detours instead of Jev's choice. Jev is also given the app's description and the places found by looking around before the start. Each app writes its own judge, which can also look at the screen. A run can also end without reaching the goal, at the step limit or when it gets stuck, for example. Commands that do not call Jev need playwright-core too, except `compare`.
 
+## Before you use it
+
+**Do not run it on a production environment or on data in actual use.** Use it in a test environment or with a test account, filled with made-up data.
+
+- **It changes data.** Every command except `compare`, including the `verify` checks, really operates the app: it types, saves, and may press delete buttons. The tool does not restore the data it changed.
+- **It sends the screen's content to an outside service.** On every step, `scenario` and `chaos` send the data shown on screen and the values typed to Jev (TypeSafe's service). When you use a copy of real data, too, check that it may be sent, against your agreements with the data's owners and your contract with TypeSafe.
+
+The tool does not tell whether data is real, and does not stop you from running it.
+
 ## What it does
 
 Testing the app:
@@ -62,9 +71,9 @@ field_plan (an app for farm field plans and work records) has no `package.json` 
 
 ## What is sent
 
-On every step, `scenario` and `chaos` send the screen's accessibility tree and text (including the data shown on screen and the values typed) to Jev (TypeSafe's service). The tool does not choose what is sent, and does not tell real data from made-up data. Which app, account and data to run on is for the user to decide, against their agreements with the data's owners and their contract with TypeSafe. Jev is used with the user's own key and contract. Pass the key once in the environment; do not write it into a repository or a record.
+On every step, `scenario` and `chaos` send the screen's accessibility tree and text (including the data shown on screen and the values typed) to Jev (TypeSafe's service). The tool does not choose what is sent (for the data to run on, see "Before you use it" above). Jev is used with the user's own key and contract. Pass the key once in the environment; do not write it into a repository or a record.
 
-The other commands do not call Jev, and the tool sends nothing out. Every command really operates the app, so data changes (`fuzz` and detours also press delete buttons).
+The other commands do not call Jev, and the tool sends nothing out.
 
 ## Usage
 
@@ -121,7 +130,7 @@ In `app.mjs`, export the app's parts as one object with `export default`. The ru
 
 The parts read from the tool only the seven names in its entry point (`import … from "detour-test"`; `src/index.mjs`): `watchPage` (required); `settle`, `stateOf`, `reloadCheck`, `undoRedo` and `cancelCheck` for writing fault steps; and `checkApp`, to check the parts' shape in your own tests. Files inside the tool (`src/` and the rest) change between versions.
 
-Once the parts are written, run the survey with `verify fit`, write goals and pass `verify goals`, then run Jev. Before starting, check that each run starts from the same state (nothing left over from the previous run), that the data may change, and that the content may be sent to Jev (see "What is sent" above).
+Once the parts are written, run the survey with `verify fit`, write goals and pass `verify goals`, then run Jev. Before starting, check that each run starts from the same state (nothing left over from the previous run), that the data may change, and that the content may be sent to Jev (see "Before you use it" above).
 
 ## Goals and judges
 
