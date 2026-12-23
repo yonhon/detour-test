@@ -370,7 +370,7 @@ Mutation testing（[mizchi/mutator](https://github.com/mizchi/mutator)）で、�
 
 `test/hit.test.mjs`・`test/act.test.mjs` などは、作った画面を Chrome で開いて確かめる。playwright-core か Chrome が見つからなければ飛ばす。`test/timing-*.test.mjs`（返事の時期の確かめ）と `test/explore-*.test.mjs`（広く探す）は、手元に立てた作り物のアプリで全体を流すので、1 件に 30 秒〜1 分半かかる。同時に流れるように、1 件ずつのファイルに分けている。`test/patterns.test.mjs` は、画面の作りの確かめのページが、通るものは通り、直さないと決めたものは決めた所で止まるかを見る。
 
-作業の途中は、直しているファイルのテストだけを流す。コミットの前には、ブラウザーを使うテストも含めて全部を流す。GitHub Actions が、main への push と PR のたびに、同じテストを Linux と macOS で流す（`.github/workflows/test.yml`）。集計が `skipped 0` でなければ落とす。Windows で流す仕組みはないので、ブラウザーのテストを分けると、Windows では流されなくなる。
+作業の途中は、直しているファイルのテストだけを流す。コミットの前には、ブラウザーを使うテストも含めて全部を流す。GitHub Actions が、main への push と PR のたびに、同じテストを Linux で流す（`.github/workflows/test.yml`）。集計が `skipped 0` でなければ落とす。Windows で流す仕組みはないので、ブラウザーのテストを分けると、Windows では流されなくなる。
 
 ## ライセンス
 

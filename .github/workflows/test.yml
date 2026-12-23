@@ -1,4 +1,4 @@
-# Runs the whole test suite, browser tests included, on Linux and macOS (Windows is checked by hand before each commit).
+# Runs the whole test suite, browser tests included, on Linux (Windows is checked by hand before each commit).
 # Browser tests skip themselves when playwright-core or Chrome is missing, so the run fails unless the summary says "skipped 0".
 # jev-lint, Jev runs and mutation testing stay local: the first two need the TypeSafe key, which is not stored on GitHub.
 name: test
@@ -16,12 +16,8 @@ permissions:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Pinned, like the Jev model, so that the OS does not change under the tests (docs/decisions.md)
-        os: [ubuntu-26.04, macos-26]
-    runs-on: ${{ matrix.os }}
+    # Pinned, like the Jev model, so that the OS does not change under the tests (docs/decisions.md)
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5

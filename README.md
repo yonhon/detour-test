@@ -368,7 +368,7 @@ The tests check Japanese messages, so `npm test` sets the output to Japanese wit
 
 `test/hit.test.mjs`, `test/act.test.mjs` and others open made-up screens in Chrome. They are skipped if playwright-core or Chrome is not found. `test/timing-*.test.mjs` (the response timing check) and `test/explore-*.test.mjs` (the wide search) run the whole check on made-up apps served locally, so each test takes 30 seconds to a minute and a half. Each is in a file of its own so that they run at the same time. `test/patterns.test.mjs` checks that the screen structure pages that should pass do, and that those decided not to fix stop where decided.
 
-While working, run only the tests for the files being changed. Before committing, run them all, browser tests included. GitHub Actions runs the same suite on Linux and macOS on every push to main and every pull request (`.github/workflows/test.yml`), and fails unless the summary shows `skipped 0`. Nothing runs them on Windows, so splitting the browser tests off means they do not get run there.
+While working, run only the tests for the files being changed. Before committing, run them all, browser tests included. GitHub Actions runs the same suite on Linux on every push to main and every pull request (`.github/workflows/test.yml`), and fails unless the summary shows `skipped 0`. Nothing runs them on Windows, so splitting the browser tests off means they do not get run there.
 
 ## License
 
