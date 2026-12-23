@@ -1,6 +1,6 @@
 // 次の一手を選ぶ部品。Jev には 2 段で尋ねる（e2e-inc/e2e の @e2e-dev/decision に倣った）。
 // 1 問目: 操作の種類（tap、type、submit、Escape、Enter、ブラウザーの戻る）と、終わりの答え（done、failed、blocked）
-// 2 問目: その操作の対象。必ず none（合う対象がない）を付ける
+// 2 問目: その操作の対象。必ず none（合う対象がない）を付ける。対象が 254 個を超えるときだけ、先に組を選ばせる（groupQuestion）
 // 候補を 1 問に全部並べると、大きな画面で TypeSafe の上限（1 問 255 個）に当たり、選択肢が多いほど迷いやすい。
 // 目的と直前の操作は、state だけでなく問いの文にも入れる（e2e のコメント: 分類のモデルは、証拠より先に問いを読む）。
 // 「求める状態の部品を切り替えない」も e2e の規則から。入れる前は、付けたチェックをもう一度押して外した（2026-12-12 の g2）。
@@ -11,7 +11,7 @@ export const NONE = "none";
 const BARE_OPS = ["escape", "enter", "back"];
 const BARE_TEXT = { escape: "press Escape", enter: "press Enter", back: "press the browser's Back" };
 const RECENT = 10;
-const MAX_OPTIONS = 255;
+const MAX_TARGETS = 254; // TypeSafe の上限（1 問 255 個）から、none の 1 つを引いた数
 
 const OPERATIONS = {
   // 入力欄も tap の対象だが、ここには書かない。e2e が Jev で測ったところ、書くと、文字を入れる欄を押す手が増えた
@@ -170,22 +170,25 @@ export function operationQuestion(goal, space, history) {
   return { task: framed("Choose the next operation.", goal, NEXT_ACTION, history), options };
 }
 
-// 対象の問い。上限を超えるときは、選ぶ欄の項目（option）を後ろから落とし、残りの数を返す。木の順に前から取ると、項目の多い
-// 欄がいくつもある窓で、終わりにある「保存する」が落ちる。項目を全部落としても超えるときは、木の順に前から取る
-export function targetQuestion(goal, space, op, history) {
-  const list = space.targets[op];
-  const over = Math.max(0, list.length - (MAX_OPTIONS - 1));
-  const optionAt = list.flatMap((target, i) => (target.element.role === "option" ? [i] : []));
-  const dropped = new Set(over > 0 ? optionAt.slice(-over) : []);
-  const kept = list.filter((_, i) => !dropped.has(i));
-  const shown = kept.slice(0, MAX_OPTIONS - 1);
-  const options = Object.fromEntries(shown.map((target) => [target.key, target.text]));
+// 対象の問い。list は示す対象（多くても MAX_TARGETS 個。超えるときは、先に groupQuestion で組を選ばせる）
+export function targetQuestion(goal, list, op, history) {
+  const options = Object.fromEntries(list.map((target) => [target.key, target.text]));
   options[NONE] = "No offered target fits the goal.";
-  return {
-    task: framed(`The chosen operation is "${op}": ${OPERATIONS[op]} Choose its target.`, goal, TARGET, history),
-    options,
-    omitted: list.length - shown.length,
-  };
+  return { task: framed(`The chosen operation is "${op}": ${OPERATIONS[op]} Choose its target.`, goal, TARGET, history), options };
+}
+
+// 対象が 1 問に入りきらないときの、組を選ぶ問い。対象を画面の順に、ほぼ同じ数の組に分ける。落とすと正しい対象が消えるので、
+// 落とさずに 2 問に分ける。組の文は番号の範囲だけだが、要素の表は state に全部あるので、Jev はそこから組を選べる（docs/decisions.md）
+export function groupQuestion(goal, list, op, history) {
+  const size = Math.ceil(list.length / Math.ceil(list.length / MAX_TARGETS));
+  const groups = {};
+  for (let i = 0; i < list.length; i += size) groups[`g${i / size + 1}`] = list.slice(i, i + size);
+  const options = Object.fromEntries(Object.entries(groups).map(([key, group]) => [key, `One of the targets from [${group[0].key}] to [${group.at(-1).key}]`]));
+  options[NONE] = "No offered target fits the goal.";
+  const lead =
+    `The chosen operation is "${op}": ${OPERATIONS[op]} The targets are split into groups. Choose the group that contains the best target; ` +
+    "the target itself is asked next. Every target is listed in the screen's elements.";
+  return { task: framed(lead, goal, TARGET, history), options, groups };
 }
 
 // 答えの上位。対象の問いでは、候補の文（text）も残す（迷った手の一覧で、どの部品とどの部品で迷ったかを読むため。src/report.mjs）
@@ -208,13 +211,23 @@ export async function chooseWithJev(jev, app, goal, screen, space, history, plac
   if (BARE_OPS.includes(a1.choice)) {
     return { op: a1.choice, asked, state };
   }
-  const second = targetQuestion(goal, space, a1.choice, history);
+  let list = space.targets[a1.choice];
+  if (list.length > MAX_TARGETS) {
+    const split = groupQuestion(goal, list, a1.choice, history);
+    const picked = await jev.choose(state, split.task, split.options);
+    asked.push({ question: "group", task: split.task, choice: picked.choice, top: top(picked, split.options) });
+    if (picked.choice === NONE) {
+      return { op: a1.choice, none: true, asked, state };
+    }
+    list = split.groups[picked.choice];
+  }
+  const second = targetQuestion(goal, list, a1.choice, history);
   const a2 = await jev.choose(state, second.task, second.options);
-  asked.push({ question: "target", task: second.task, choice: a2.choice, top: top(a2, second.options), omitted: second.omitted });
+  asked.push({ question: "target", task: second.task, choice: a2.choice, top: top(a2, second.options) });
   if (a2.choice === NONE) {
     return { op: a1.choice, none: true, asked, state };
   }
-  return { op: a1.choice, target: space.targets[a1.choice].find((target) => target.key === a2.choice), asked, state };
+  return { op: a1.choice, target: list.find((target) => target.key === a2.choice), asked, state };
 }
 
 // 手を言葉にする（直前の操作の欄と、記録に使う）

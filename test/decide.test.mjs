@@ -1,7 +1,7 @@
 // 2 段の問いの作りと、答えの読み方のテスト。Jev は呼ばず、決まった答えを返す偽物を使う
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NONE, actionSpace, actionText, changeNote, chooseWithJev, decisionState, flatActions, operationQuestion, targetQuestion } from "../src/decide.mjs";
+import { NONE, actionSpace, actionText, changeNote, chooseWithJev, decisionState, flatActions, groupQuestion, operationQuestion, targetQuestion } from "../src/decide.mjs";
 import { parseTree } from "../src/screen.mjs";
 
 const TREE = ['- button "Add account"', '- button "Delete" [disabled]', '- textbox "Name"', '- link "Budget":', "  - /url: /budget", "- text: Accounts"].join("\n");
@@ -26,20 +26,12 @@ test("1 問目は操作と終わりの答え、2 問目は対象と none。ど�
   const history = [{ action: "tap [e1]", result: "nothing changed" }];
   const q1 = operationQuestion(goal, space, history);
   assert.deepEqual(Object.keys(q1.options), ["tap", "type", "submit", "escape", "enter", "back", "done", "failed", "blocked"]);
-  const q2 = targetQuestion(goal, space, "tap", history);
+  const q2 = targetQuestion(goal, space.targets.tap, "tap", history);
   assert.deepEqual(Object.keys(q2.options), ["e1", "e3", "e4", NONE]);
   for (const q of [q1, q2]) {
     assert.match(q.task, /Goal: Add an account named "Wallet"\./);
     assert.match(q.task, /1\. tap \[e1\] \(nothing changed\)/);
   }
-});
-
-test("対象が 255 個を超えたら、前から 254 個と none にして、残りの数を返す", () => {
-  const many = Array.from({ length: 300 }, (_, i) => `- button "b${i}"`).join("\n");
-  const space = actionSpace({ path: "/", modal: false, ...parseTree(many) }, []);
-  const q = targetQuestion(goal, space, "tap", []);
-  assert.equal(Object.keys(q.options).length, 255);
-  assert.equal(q.omitted, 46);
 });
 
 test("state: 要素の表から nth を除き、画面の文と通知を入れる", () => {
@@ -142,16 +134,45 @@ test("行の文字を、対象の文と手の文に出す", () => {
   assert.equal(actionText({ op: "tap", target: space.targets.tap[1] }), 'tap [e2] link "Track" in row "Take out the trash"');
 });
 
-test("対象が上限を超えたら、選ぶ欄の項目を後ろから落とし、終わりのボタンは残す", () => {
-  const target = (role, i) => ({ key: `${role}${i}`, element: { index: `${role}${i}`, role, name: "" }, text: `${role}${i}` });
-  const tap = [target("button", 0), ...Array.from({ length: 300 }, (_, i) => target("option", i)), target("button", 1)];
-  const q = targetQuestion({ text: "g" }, { targets: { tap } }, "tap", []);
-  const keys = Object.keys(q.options);
-  assert.equal(keys.length, 255);
-  assert.equal(q.omitted, 48);
-  assert.deepEqual([keys[0], keys[1], keys[252], keys[253], keys[254]], ["button0", "option0", "option251", "button1", NONE]);
-  // 上限ちょうどなら、何も落とさない
-  const all = targetQuestion({ text: "g" }, { targets: { tap: tap.slice(48) } }, "tap", []);
-  assert.equal(Object.keys(all.options).length, 255);
-  assert.equal(all.omitted, 0);
+const buttons = (n) => {
+  const many = { path: "/", modal: false, ...parseTree(Array.from({ length: n }, (_, i) => `- button "b${i + 1}"`).join("\n")) };
+  return { many, space: actionSpace(many, []) };
+};
+
+test("対象が 1 問に入りきらないときは、画面の順にほぼ同じ数の組に分け、どの対象も落とさない", () => {
+  const { space } = buttons(762);
+  const q = groupQuestion(goal, space.targets.tap, "tap", []);
+  assert.deepEqual(q.options, {
+    g1: "One of the targets from [e1] to [e254]",
+    g2: "One of the targets from [e255] to [e508]",
+    g3: "One of the targets from [e509] to [e762]",
+    [NONE]: "No offered target fits the goal.",
+  });
+  assert.match(q.task, /Choose the group that contains the best target/);
+  assert.deepEqual(Object.values(q.groups).flat(), space.targets.tap);
+  // 1 つだけはみ出しても、1 個の組を作らない
+  assert.deepEqual(Object.values(groupQuestion(goal, buttons(255).space.targets.tap, "tap", []).groups).map((g) => g.length), [128, 127]);
+});
+
+test("254 個までは対象をそのまま尋ね、超えたら組を選ばせてから、その組の中だけを尋ねる", async () => {
+  const ask = async (n, answers) => {
+    const { many, space } = buttons(n);
+    const jev = fakeJev(answers);
+    return { result: await chooseWithJev(jev, "app", goal, many, space, []), shown: jev.asked };
+  };
+  const fits = await ask(254, ["tap", "e254"]);
+  assert.equal(fits.result.target.key, "e254");
+  assert.deepEqual(fits.result.asked.map((a) => a.question), ["operation", "target"]);
+  assert.equal(fits.shown[1].length, 255);
+
+  const second = await ask(762, ["tap", "g2", "e374"]);
+  assert.equal(second.result.target.element.name, "b374");
+  assert.deepEqual(second.result.asked.map((a) => [a.question, a.choice]), [["operation", "tap"], ["group", "g2"], ["target", "e374"]]);
+  assert.deepEqual([second.shown[2][0], second.shown[2].at(-2), second.shown[2].length], ["e255", "e508", 255]);
+  assert.equal(second.result.asked[1].top[0].text, "One of the targets from [e255] to [e508]");
+
+  const noGroup = await ask(300, ["tap", NONE]);
+  assert.equal(noGroup.result.none, true);
+  assert.equal(noGroup.result.asked.length, 2, "合う組がなければ、対象は尋ねない");
+  assert.equal((await ask(300, ["tap", "g1", NONE])).result.none, true);
 });

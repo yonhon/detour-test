@@ -331,7 +331,7 @@ node patterns/check.mjs date,range   # 選んだページだけ
 - `src/app.mjs`: アプリの部品の決まりと、形の確かめ。
 - `src/run-trial.mjs` と `src/resume.mjs`（`scenario`、`chaos` と、その続き）、`src/run-explore.mjs` と `src/explore.mjs`（`fuzz`）、`src/run-replay.mjs` と `src/replay.mjs`（`replay`）、`src/run-compare.mjs`（`compare`）、`src/run-timing.mjs` と `src/timing.mjs`（`replay --late`）、`src/run-survey.mjs` と `src/survey.mjs`（`verify fit`）、`src/run-goal-check.mjs` と `src/judge-check.mjs`（`verify goals`）、`src/run-fault-check.mjs` と `src/fault-check.mjs`（`verify faults`）: コマンドの本体と、数えてまとめる部品。
 - `src/screen.mjs`: 画面を、要素の表（役割、名前、状態、できる操作）・画面の文・通知（status / alert / log）に分けて読む。窓が開いていれば窓の中だけ。iframe の中と、選ぶ欄の見出し（`<optgroup>`）の中の項目も読む。手を選ぶ前に、押せない部品（覆いの下、見えない部品）を候補から外す。画面のハッシュも作る。
-- `src/decide.mjs`、`src/jev.mjs`: Jev に 2 段で尋ねる（1 問目は操作と終わりの答え done・failed・blocked、2 問目はその対象と `none`）。問いの文は英語。
+- `src/decide.mjs`、`src/jev.mjs`: Jev に 2 段で尋ねる（1 問目は操作と終わりの答え done・failed・blocked、2 問目はその対象と `none`。対象が 254 個を超えるときは、先に組を選ばせる）。問いの文は英語。
 - `src/requests.mjs`: 手で始まった通信を数え、終わるのを待てるようにする。`src/pool.mjs`: 回を同時に流す（`--jobs`）。
 - `src/act.mjs`: 手（押す、1 文字ずつ打つ、選ぶ、Escape、Enter、戻る・進む）を行う。
 - `src/places.mjs`: 始める前の見回し。
