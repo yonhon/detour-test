@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "./test-api.mjs";
-import { breakReport, breakTally, cancelFindings, diffSnapshots, failureLines, isExternal, reloadFindings, sameInput, stackOf, treeDiff, undoFindings, watchFailures, watchPage } from "../src/invariants.mjs";
+import { breakReport, breakTally, cancelFindings, changeTracker, diffSnapshots, failureLines, isExternal, reloadFindings, sameInput, stackOf, treeDiff, undoFindings, watchFailures, watchPage } from "../src/invariants.mjs";
 import { screenRead } from "../src/screen.mjs";
 
 const base = { accounts: [{ id: "a", name: "Cash" }, { id: "b", name: "Bank" }] };
@@ -36,6 +36,71 @@ test("undoFindings: 戻しても変わらないのは記録だけ（undo-none）
   const wrong = { accounts: [base.accounts[0]] };
   assert.deepEqual(undoFindings(change, wrong, base).map((f) => f.kind), ["undo-wrong", "redo-wrong"]);
   assert.deepEqual(undoFindings(change, base, base).map((f) => f.kind), ["redo-wrong"]);
+});
+
+const rows = (...ids) => ({ beds: ids.map((id) => ({ id })) });
+
+test("changeTracker: データが変わった手だけを、直前の変更にする", () => {
+  const changes = changeTracker(rows());
+  assert.equal(changes.last, null);
+  changes.record("足す", rows("a"));
+  assert.deepEqual(changes.last, { label: "足す", before: rows(), after: rows("a") });
+  changes.record("見るだけ", rows("a"));
+  assert.equal(changes.last.label, "足す");
+  changes.record("もう 1 つ足す", rows("a", "b"));
+  assert.deepEqual(changes.last, { label: "もう 1 つ足す", before: rows("a"), after: rows("a", "b") });
+  assert.deepEqual(changes.data, rows("a", "b"));
+  changes.forget();
+  assert.equal(changes.last, null);
+  assert.deepEqual(changes.data, rows("a", "b"));
+});
+
+test("changeTracker: 元に戻す・やり直すを続けて押して、前に見たデータに戻った変更は、直前の変更にしない", () => {
+  const changes = changeTracker(rows());
+  changes.record("足す", rows("a"));
+  changes.record("足す", rows("a", "b"));
+  // 保存が遅れて、次の手の変更に数えられても同じ（部品の名前では見分けない）
+  changes.record("計画", rows("a"));
+  assert.equal(changes.last, null);
+  changes.record("元に戻す", rows());
+  assert.equal(changes.last, null, "2 回目は、始めのデータに戻る");
+  changes.record("やり直す", rows("a"));
+  changes.record("やり直す", rows("b", "a"));
+  assert.equal(changes.last, null, "行の並びの違いは比べない");
+  changes.record("足す", rows("a", "b", "c"));
+  assert.deepEqual(changes.last, { label: "足す", before: rows("b", "a"), after: rows("a", "b", "c") }, "次の新しい変更から、また比べる");
+});
+
+test("changeTracker: sync は直前の変更を替えず、そのデータも見たものに数える", () => {
+  const changes = changeTracker(rows());
+  changes.record("足す", rows("a"));
+  changes.sync(rows("x"));
+  assert.equal(changes.last.label, "足す");
+  assert.deepEqual(changes.data, rows("x"));
+  changes.record("足す", rows("x", "y"));
+  changes.record("元に戻す", rows("x"));
+  assert.equal(changes.last, null);
+});
+
+test("changeTracker: 写しが取れない（null）手は、変更に数えない", () => {
+  const changes = changeTracker(null);
+  changes.record("足す", rows("a"));
+  assert.equal(changes.last, null);
+  changes.record("足す", rows("a", "b"));
+  assert.equal(changes.last.label, "足す");
+  changes.record("読めない", null);
+  assert.equal(changes.last.label, "足す");
+  assert.equal(changes.data, null);
+  changes.record("消す", rows());
+  assert.deepEqual(changes.last.after, rows("a", "b"));
+  // 読めなかった写しを、空のデータを見たことにはしない
+  changes.record("足す", rows("c"));
+  changes.record("空にする", {});
+  assert.equal(changes.last.label, "空にする");
+});
+
+test("undoFindings: 直前の変更がなければ比べない", () => {
+  assert.deepEqual(undoFindings(null, base, added), []);
 });
 
 test("reloadFindings・cancelFindings: データの違いは異常、画面の違いは記録だけの種類にする", () => {

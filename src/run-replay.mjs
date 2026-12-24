@@ -14,7 +14,7 @@ import { appInfo, hasUndo, openFor, snapshotOf } from "./app.mjs";
 import { launchFor, slowNetwork } from "./browser.mjs";
 import { runDetour, undoRedo } from "./detour.mjs";
 import { jobsOf, runPool } from "./pool.mjs";
-import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
+import { breakReport, breakTally, changeTracker } from "./invariants.mjs";
 import { appMismatch, choiceOf, currentDrivers, hasActs, masked, replayable, replayLine, reproduced, shapeHash, startDiff } from "./replay.mjs";
 import { trackRequests } from "./requests.mjs";
 import { screenAfter, settle } from "./screen.mjs";
@@ -48,8 +48,7 @@ async function replay(app, args, browser, run) {
     if (shapeHash(screen.path, screen.tree) !== run.startShape && !("force" in args)) {
       return { startDiffers: true, startDiff: startDiff(run.startTree, masked(screen.tree)), steps, findings };
     }
-    let data = checking ? await snapshotOf(app, page) : null;
-    let lastChange = null;
+    const changes = changeTracker(checking ? await snapshotOf(app, page) : null);
     await marks?.update(0, page);
     for (const recorded of run.steps.filter(replayable)) {
       collect(recorded.step - 1, watcher.drain());
@@ -62,10 +61,8 @@ async function replay(app, args, browser, run) {
         break;
       }
       if (recorded.detour) {
-        const d = await runDetour(page, app, screen, { kind: recorded.detour, choice }, data, lastChange);
+        const d = await runDetour(page, app, screen, { kind: recorded.detour, choice }, changes);
         screen = await settle(page);
-        data = d.data;
-        lastChange = d.lastChange;
         collect(recorded.step, d.findings);
         steps.push({ step: recorded.step, outcome: d.outcome, shape: shapeHash(screen.path, screen.tree) });
         await marks?.update(recorded.step, page);
@@ -74,11 +71,7 @@ async function replay(app, args, browser, run) {
       const outcome = await perform(page, screen, choice);
       screen = await settle(page);
       if (checking) {
-        const next = await snapshotOf(app, page);
-        if (data !== null && next !== null && diffSnapshots(data, next) !== null) {
-          lastChange = { label: recorded.chosen, before: data, after: next };
-        }
-        data = next;
+        changes.record(recorded.chosen, await snapshotOf(app, page));
       }
       steps.push({ step: recorded.step, outcome, shape: shapeHash(screen.path, screen.tree) });
       await marks?.update(recorded.step, page);
@@ -86,10 +79,10 @@ async function replay(app, args, browser, run) {
     // 広く探す回（src/run-explore.mjs）は目的を持たない
     result = goal && (await goal.reached(page)) ? "reached" : "not reached";
     // 記録した回が終わりに元に戻してやり直したなら、同じく行う（src/run-trial.mjs の endCheck）
-    if (run.endCheck && hasUndo(app) && lastChange && !screen.modal) {
+    if (run.endCheck && hasUndo(app) && changes.last && !screen.modal) {
       await page.keyboard.press("Escape");
       await settle(page);
-      collect(run.steps.length + 1, (await undoRedo(page, app, lastChange)).findings);
+      collect(run.steps.length + 1, (await undoRedo(page, app, changes.last)).findings);
     }
   } catch (e) {
     error = e.message.split("\n")[0];

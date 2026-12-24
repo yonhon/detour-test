@@ -144,9 +144,46 @@ export function treeDiff(a = "", b = "", limit = 3) {
 // データの写しが取れないとき（null）は、データを比べない
 const comparable = (a, b) => a !== null && a !== undefined && b !== null && b !== undefined;
 
-// 元に戻してやり直したときの指摘。change は直前のデータの変更（before と after）、undone・redone はそのあとの写し
+// 回のあいだの、データの写しと直前の変更を持つ。data は回の始めの写し（取れなければ null）。
+//   data:   いまの写し
+//   last:   直前のデータの変更（{ label, before, after }）。元に戻すの確かめで比べる。なければ null
+//   record: 手のあとの写しを渡す。データが変わっていれば、直前の変更にする
+//   sync:   手ではない確かめ（読み直し、元に戻してやり直す）のあとの写しを渡す。直前の変更は替えない
+//   forget: 直前の変更を忘れる（読み直すと、元に戻すの履歴が消える）
+// この回で一度見たデータに戻った変更は、アプリの元に戻す・やり直すを手として押したものとみて、直前の変更にしない（last を null に
+// する）。次の元に戻すは、その変更ではなく、もう 1 つ前の操作を戻すので、比べると誤って undo-wrong になる（2026-12-24、field_plan の
+// fuzz）。押した部品の名前では見分けない。保存が遅れると、変更が次の手のものに数えられる
+export function changeTracker(data) {
+  const seen = new Set();
+  const keyOf = (snapshot) => JSON.stringify(normalize(snapshot));
+  const tracker = {
+    data: null,
+    last: null,
+    record(label, next) {
+      const before = tracker.data;
+      if (comparable(before, next) && !same(before, next)) {
+        tracker.last = seen.has(keyOf(next)) ? null : { label, before, after: next };
+      }
+      tracker.sync(next);
+    },
+    sync(next) {
+      tracker.data = next;
+      if (next !== null) {
+        seen.add(keyOf(next));
+      }
+    },
+    forget() {
+      tracker.last = null;
+    },
+  };
+  tracker.sync(data);
+  return tracker;
+}
+
+// 元に戻してやり直したときの指摘。change は直前のデータの変更（before と after）、undone・redone はそのあとの写し。
+// 直前の変更がなければ（null。記録の再生で、記録したときと違って変更がないとき）比べない
 export function undoFindings(change, undone, redone) {
-  if (!comparable(undone, change.after) || !comparable(redone, change.before)) {
+  if (!change || !comparable(undone, change.after) || !comparable(redone, change.before)) {
     return [];
   }
   if (same(undone, change.after)) {

@@ -6,7 +6,7 @@ import { perform } from "./act.mjs";
 import { hasUndo, snapshotOf } from "./app.mjs";
 import { actionText, flatActions } from "./decide.mjs";
 import { newMemo, pickAction, valuePool } from "./explore.mjs";
-import { cancelFindings, diffSnapshots, reloadFindings, undoFindings } from "./invariants.mjs";
+import { cancelFindings, reloadFindings, undoFindings } from "./invariants.mjs";
 import { settle } from "./screen.mjs";
 
 // before と after の形: { data, hash, path, tree }（データの写しと、画面のハッシュ・パス・木）
@@ -22,7 +22,7 @@ export async function reloadCheck(page, app, before) {
 }
 
 // 元に戻してやり直す。戻すと直前の変更（lastChange: { label, before, after }）の前、やり直すと後のデータか。
-// 返すのは { findings, screen, data }
+// lastChange が null なら、キーは押し、データは比べない。返すのは { findings, screen, data }
 export async function undoRedo(page, app, lastChange) {
   await page.keyboard.press(app.undo.undo);
   await settle(page);
@@ -97,18 +97,22 @@ export async function pickDetour(app, page, screen, space, lastChange, random, {
 //   reload: 読み直す。データも画面も変わらないか
 //   undo:   元に戻してやり直す。戻すと直前の変更の前、やり直すと後のデータか
 //   cancel: 押して、窓が開いたら Escape で閉じる。データは変わらず、画面は押す前に戻るか
-// 返すのは { label, outcome, findings, data, lastChange }。data と lastChange は寄り道のあとのもの
-export async function runDetour(page, app, screen, pick, data, lastChange) {
+// changes は回のデータの写しと直前の変更（src/invariants.mjs の changeTracker）。寄り道のあとのものに進める。
+// 返すのは { label, outcome, findings }
+export async function runDetour(page, app, screen, pick, changes) {
   const { kind, choice } = pick;
-  const before = { data, hash: screen.hash, path: screen.path, tree: screen.tree };
+  const before = { data: changes.data, hash: screen.hash, path: screen.path, tree: screen.tree };
   if (kind === "reload") {
     const r = await reloadCheck(page, app, before);
     // 元に戻すの履歴は画面の中にだけあるので、読み直すと消える
-    return { label: "reload the page", outcome: "ok", findings: r.findings, data: r.data, lastChange: null };
+    changes.sync(r.data);
+    changes.forget();
+    return { label: "reload the page", outcome: "ok", findings: r.findings };
   }
   if (kind === "undo") {
-    const r = await undoRedo(page, app, lastChange);
-    return { label: "press undo, then redo", outcome: "ok", findings: r.findings, data: r.data, lastChange };
+    const r = await undoRedo(page, app, changes.last);
+    changes.sync(r.data);
+    return { label: "press undo, then redo", outcome: "ok", findings: r.findings };
   }
   const label = actionText(choice);
   let outcome;
@@ -123,12 +127,10 @@ export async function runDetour(page, app, screen, pick, data, lastChange) {
     await settle(page);
     r = { findings: [], cancelled: false, data: await snapshotOf(app, page) };
   }
-  const changed = data !== null && r.data !== null && diffSnapshots(data, r.data) !== null;
+  changes.record(label, r.data);
   return {
     label: r.cancelled ? `${label}, then Escape` : label,
     outcome,
     findings: r.findings,
-    data: r.data,
-    lastChange: changed ? { label, before: data, after: r.data } : lastChange,
   };
 }

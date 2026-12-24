@@ -19,7 +19,7 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 
 - **Mutation testing uses mizchi/mutator, installed only in `mutation/`**, the same layout and version as field_plan (0.5.7 with Vitest 5.1.1), so the published package does not depend on it. Its targets are calculation files whose tests need no browser (`include` in `mutation/mutator.config.json`). Files that mix browser steps with calculation (`run-*.mjs`, `timing.mjs`, `act.mjs` and the like) are left out: mutating them is slow and tells little. (2026-12-17)
 - **The tests it uses run under both `node --test` and Vitest.** mutator 0.5.9 (2026-12-15) runs only Vitest, Vite+, Jest, Bun and Playwright, not `node:test`, because it needs to rewrite code while the runner loads it. Those tests import `test` from `test/test-api.mjs`, which hands over Vitest's when `VITEST` is set and `node:test`'s otherwise. If mutator comes to run `node:test`, drop the shim. (2026-12-17)
-- **`src/invariants.mjs` is held to it only in its report calculation**: `normalize`, `diffSnapshots`, `treeDiff`, `undoFindings`, `reloadFindings`, `cancelFindings`, `breakTally`, `stackOf` and `breakReport`. mutator cannot pick functions, so the whole file is mutated, and the survivors in the rest (the page watchers and the checks they call) are left: they are driven by browser events and fakes, where mutants tell little. (2026-12-17)
+- **`src/invariants.mjs` is held to it only in its report calculation**: `normalize`, `diffSnapshots`, `treeDiff`, `changeTracker`, `undoFindings`, `reloadFindings`, `cancelFindings`, `breakTally`, `stackOf` and `breakReport`. mutator cannot pick functions, so the whole file is mutated, and the survivors in the rest (the page watchers and the checks they call) are left: they are driven by browser events and fakes, where mutants tell little. (2026-12-17)
 
 ## Continuous integration
 
@@ -29,6 +29,10 @@ Decisions about detour-test that hold beyond the release work, and the reasons f
 - **The runner image is pinned to a version** (`ubuntu-26.04`, the image `ubuntu-latest` pointed to on 2026-12-18), so that a failure is not a silent change of OS, as with the Jev model. Move it by hand before GitHub retires the image. When GitHub reports that the job was not acquired, rerun the failed job. (2026-12-18)
 - **jev-lint, Jev runs and mutation testing stay out of CI.** The first two need the TypeSafe key, which is not stored on GitHub; mutation testing takes long and is run when a calculation file changes. (2026-12-17)
 - **A test with nothing to check where it runs passes instead of skipping** (the `trials/` test in `test/index.test.mjs`), so `skipped 0` keeps meaning that no browser test was skipped. (2026-12-17)
+
+## The undo check
+
+- **A change that brings the data back to a state already seen in the run is not used for the undo check (2026-12-24).** `fuzz` pressed field_plan's own undo button, counted the result as a new change, and then reported a false `undo-wrong` when the next undo correctly took back the operation before it. The button's name is not used to tell: in the recorded run the save landed one step late and the change was counted as the next button's. Comparing only with the previous change is not enough either, since a second undo in a row looks new. A user putting the data back by hand also pauses the check until the next change; that is accepted, as a missed check costs less than a false anomaly. When a state was never seen (two operations within one step), a false `undo-wrong` is still possible.
 
 ## Speed and waiting
 

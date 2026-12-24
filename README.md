@@ -194,6 +194,7 @@ Makes 3 in 10 steps (`--detour-rate`) detours, and checks for anomalies while ge
 
 - A detour is shown to Jev with "(interruption, not chosen by you)" in the field for its previous action. Detour steps do not count toward dead ends.
 - Detours mid-run rarely pick undo, so at the end of the run the last change is always undone and redone once (the record's `endCheck`; not counted in the steps).
+- When a step brings the data back to a state already seen in the run (such as pressing the app's own undo or redo button), undo is not checked until the data changes again, because the next undo takes back the operation before that one. `fuzz` and `replay` do the same.
 - A goal reached less often with detours than without means there are few clues for getting back to the goal after a detour.
 - `--detour-rate 1` runs on detours only (does not call Jev; the key is still needed).
 

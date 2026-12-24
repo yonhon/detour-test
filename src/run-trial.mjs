@@ -22,7 +22,7 @@ import { launchFor, slowNetwork } from "./browser.mjs";
 import { actionText, actionSpace, changeNote, chooseWithJev, flatActions } from "./decide.mjs";
 import { pickDetour, runDetour, undoRedo } from "./detour.mjs";
 import { newMemo } from "./explore.mjs";
-import { breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
+import { breakReport, breakTally, changeTracker } from "./invariants.mjs";
 import { JevError, jevClient } from "./jev.mjs";
 import { jobsOf, runPool } from "./pool.mjs";
 import { actOf, masked, shapeHash } from "./replay.mjs";
@@ -85,7 +85,8 @@ export async function runTrial(app, args, { out, kept = [] }) {
     // 再生で始めの画面が違ったときに、どの行が違うかを出すため（数字と ID を伏せた木。2026-12-13、ときどき違ったが、
     // 30 回開いても起こせず、違う行が分からなかった）
     const startTree = masked(screen.tree);
-    let data = checking ? await snapshotOf(app, page) : null;
+    // データの写しと、直前のデータの変更（元に戻すの確かめに使う）
+    const changes = changeTracker(checking ? await snapshotOf(app, page) : null);
     // 見回しで見つけた場所（src/places.mjs）。その回で通った場所は足さない（直前の操作と重なる。足した版でも、10 手より前の
     // 場所へ戻ろうとした回はなく、何も変わらなかった。2026-12-16 の field_plan）
     const memory = placeMemory(screen);
@@ -97,7 +98,6 @@ export async function runTrial(app, args, { out, kept = [] }) {
     // 寄り道のでたらめの手の覚え（src/explore.mjs の newMemo。部品を選んだ回数と、前に打った欄）。回ごとに持つ
     const detourMemo = newMemo();
     await marks.update(0, page);
-    let lastChange = null; // 直前のデータの変更（元に戻すの確かめに使う）
     let result = "limit";
     const collect = (step, found) => findings.push(...found.map((f) => ({ step, ...f })));
     // 道具の誤り（待ち切れ、読み取りの失敗）は、その回を tool-error にして、そこまでの手の記録と、止まった所を残す
@@ -122,13 +122,11 @@ export async function runTrial(app, args, { out, kept = [] }) {
           // 寄り道は、行き詰まりの数には入れない。Jev には、直前の操作として見せる（画面が変わったわけが分かるように）
           const shown = screen;
           const before = screen.hash;
-          const pick = await pickDetour(app, page, screen, space, lastChange, random, { memo: detourMemo });
+          const pick = await pickDetour(app, page, screen, space, changes.last, random, { memo: detourMemo });
           // 再生できる形（src/replay.mjs）。対象の順番は、選んだ画面の要素の表で数える
           const act = pick.choice ? actOf(pick.choice, screen.elements) : undefined;
-          const d = await runDetour(page, app, screen, pick, data, lastChange);
+          const d = await runDetour(page, app, screen, pick, changes);
           screen = await settle(page);
-          data = d.data;
-          lastChange = d.lastChange;
           collect(step, d.findings);
           history.push({ action: `(interruption, not chosen by you) ${d.label}`, result: changeNote(shown, screen) });
           steps.push({ step, elements: screen.elements.length, actions: flat.length, ...(blocked ? { blocked } : {}), modal: screen.modal, chosen: d.label, ...(act ? { act } : {}), asked: [], detour: pick.kind, outcome: d.outcome, changed: screen.hash !== before, screen: screen.hash, shape: shapeHash(screen.path, screen.tree), statuses: screen.statuses, ...(d.findings.length ? { findings: d.findings.map((f) => f.kind) } : {}) });
@@ -176,11 +174,7 @@ export async function runTrial(app, args, { out, kept = [] }) {
         const outcome = await perform(page, screen, choice);
         screen = await settle(page);
         if (checking) {
-          const next = await snapshotOf(app, page);
-          if (data !== null && next !== null && diffSnapshots(data, next) !== null) {
-            lastChange = { label: actionText(choice), before: data, after: next };
-          }
-          data = next;
+          changes.record(actionText(choice), await snapshotOf(app, page));
         }
         same = screen.hash === before ? same + 1 : 0;
         visits.set(screen.hash, (visits.get(screen.hash) ?? 0) + 1);
@@ -202,12 +196,12 @@ export async function runTrial(app, args, { out, kept = [] }) {
       // 終わりに、直前のデータの変更を元に戻してやり直す。データが変わるのは目的に届く最後の手が多く、回の途中の寄り道では
       // 元に戻すがほとんど選ばれない（2026-12-12、寄り道 27 回のうち 0 回）。入力欄にいると効かないので、先に Escape で抜ける
       // 手の記録（steps）には入れない（手数や lostness に数えない）。回の記録の endCheck に残す
-      if (checking && hasUndo(app) && lastChange && !screen.modal) {
+      if (checking && hasUndo(app) && changes.last && !screen.modal) {
         await page.keyboard.press("Escape");
         await settle(page);
-        const { findings: found } = await undoRedo(page, app, lastChange);
+        const { findings: found } = await undoRedo(page, app, changes.last);
         collect(steps.length + 1, found);
-        endCheck = { chosen: `press undo, then redo (${lastChange.label})`, findings: found.map((f) => f.kind) };
+        endCheck = { chosen: `press undo, then redo (${changes.last.label})`, findings: found.map((f) => f.kind) };
       }
     } catch (error) {
       if (error instanceof JevError) {

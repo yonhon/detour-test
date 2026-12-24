@@ -38,7 +38,7 @@ import { launchFor } from "./browser.mjs";
 import { actionSpace, actionText } from "./decide.mjs";
 import { navOf, pickDetour, runDetour } from "./detour.mjs";
 import { isWrite, markNovel, newMemo, pickAction, shrink, signatureOf, valuePool } from "./explore.mjs";
-import { KINDS, breakReport, breakTally, diffSnapshots } from "./invariants.mjs";
+import { KINDS, breakReport, breakTally, changeTracker } from "./invariants.mjs";
 import { randomOf } from "./random.mjs";
 import { actOf, choiceOf, masked, shapeHash } from "./replay.mjs";
 import { runTiming } from "./run-timing.mjs";
@@ -193,8 +193,7 @@ async function segment(app, browser, n, o) {
   let screen = await screenForChoice(page, o.wait);
   const origin = originOf(page.url());
   const run = { app: o.info, driver: "fuzz", goal: null, run: n, result: "explored", ...(o.kind === "plain" ? {} : { [o.kind]: true }), start: screen.hash, startShape: shapeHash(screen.path, screen.tree), startTree: masked(screen.tree), ...(carried ? { startData: carried } : {}), ...(carryError ? { carryError } : {}), steps, findings };
-  let data = checked ? await snapshotOf(app, page) : null;
-  let lastChange = null;
+  const changes = changeTracker(checked ? await snapshotOf(app, page) : null);
   writes.take();
   collect(0, watcher.drain());
   const after = async (entry) => {
@@ -211,11 +210,9 @@ async function segment(app, browser, n, o) {
       if (checked && o.random() < o.detourRate) {
         // 寄り道の random の手は、速い区切りと同じ選び方（src/explore.mjs の pickAction）。cancel の押す手は actionSpace から
         const space = actionSpace(screen, o.pool);
-        const pick = await pickDetour(app, page, screen, space, lastChange, o.random, { memo: o.memo, pool: o.pool });
+        const pick = await pickDetour(app, page, screen, space, changes.last, o.random, { memo: o.memo, pool: o.pool });
         const act = pick.choice ? actOf(pick.choice, screen.elements) : undefined;
-        const d = await runDetour(page, app, screen, pick, data, lastChange);
-        data = d.data;
-        lastChange = d.lastChange;
+        const d = await runDetour(page, app, screen, pick, changes);
         collect(step, d.findings);
         await after({ step, before, chosen: d.label, ...(act ? { act } : {}), detour: pick.kind, outcome: d.outcome });
         o.memo.last = null;
@@ -228,11 +225,7 @@ async function segment(app, browser, n, o) {
         const outcome = await pace.act(page, screen, choice);
         await after({ step, before, chosen: actionText(choice), act, outcome });
         if (checked) {
-          const next = await snapshotOf(app, page);
-          if (data !== null && next !== null && diffSnapshots(data, next) !== null) {
-            lastChange = { label: actionText(choice), before: data, after: next };
-          }
-          data = next;
+          changes.record(actionText(choice), await snapshotOf(app, page));
         }
       }
       // アプリの外へ出たら（外へのリンクなど）、戻る。戻る手として記録する（再生でも同じく戻る）
@@ -265,8 +258,7 @@ async function reproduces(app, browser, steps, sig, pace, wait, data) {
   const found = [];
   const hit = () => found.some((f) => signatureOf(f) === sig);
   try {
-    let data = checked ? await snapshotOf(app, page) : null;
-    let lastChange = null;
+    const changes = changeTracker(checked ? await snapshotOf(app, page) : null);
     let screen = await screenForChoice(page, wait);
     found.push(...watcher.drain());
     for (const step of steps) {
@@ -278,9 +270,7 @@ async function reproduces(app, browser, steps, sig, pace, wait, data) {
         break;
       }
       if (step.detour) {
-        const d = await runDetour(page, app, screen, { kind: step.detour, choice }, data, lastChange);
-        data = d.data;
-        lastChange = d.lastChange;
+        const d = await runDetour(page, app, screen, { kind: step.detour, choice }, changes);
         found.push(...d.findings);
       } else {
         await pace.act(page, screen, choice);
@@ -288,11 +278,7 @@ async function reproduces(app, browser, steps, sig, pace, wait, data) {
       screen = await pace.look(page);
       found.push(...watcher.drain());
       if (checked && !step.detour) {
-        const next = await snapshotOf(app, page);
-        if (data !== null && next !== null && diffSnapshots(data, next) !== null) {
-          lastChange = { label: step.chosen, before: data, after: next };
-        }
-        data = next;
+        changes.record(step.chosen, await snapshotOf(app, page));
       }
     }
   } catch {
