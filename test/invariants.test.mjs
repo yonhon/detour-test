@@ -93,10 +93,28 @@ test("changeTracker: 写しが取れない（null）手は、変更に数えな�
   assert.equal(changes.data, null);
   changes.record("消す", rows());
   assert.deepEqual(changes.last.after, rows("a", "b"));
-  // 読めなかった写しを、空のデータを見たことにはしない
-  changes.record("足す", rows("c"));
-  changes.record("空にする", {});
+});
+
+test("changeTracker: 読めなかった写しを、空のデータを見たことにはしない", () => {
+  const changes = changeTracker(null);
+  changes.record("読めた", rows("a"));
+  changes.record("空にする", rows());
   assert.equal(changes.last.label, "空にする");
+});
+
+test("changeTracker: 行のない表は、表がないのと同じデータとみる", () => {
+  const changes = changeTracker({});
+  changes.record("足す", rows("a"));
+  changes.record("元に戻す", rows());
+  assert.equal(changes.last, null);
+});
+
+test("changeTracker: 表の並びの違いは比べない", () => {
+  const [beds, crops] = [[{ id: "a" }], [{ id: "b" }]];
+  const changes = changeTracker({ beds, crops });
+  changes.record("消す", { beds });
+  changes.record("元に戻す", { crops, beds });
+  assert.equal(changes.last, null);
 });
 
 test("undoFindings: 直前の変更がなければ比べない", () => {

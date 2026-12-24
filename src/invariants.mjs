@@ -155,7 +155,8 @@ const comparable = (a, b) => a !== null && a !== undefined && b !== null && b !=
 // fuzz）。押した部品の名前では見分けない。保存が遅れると、変更が次の手のものに数えられる
 export function changeTracker(data) {
   const seen = new Set();
-  const keyOf = (snapshot) => JSON.stringify(normalize(snapshot));
+  // 行のない表は、表がないのと同じに扱い、表の並びの違いは比べない（diffSnapshots と揃える）
+  const keyOf = (snapshot) => JSON.stringify(Object.entries(normalize(snapshot)).filter(([, rows]) => rows.length).sort());
   const tracker = {
     data: null,
     last: null,
